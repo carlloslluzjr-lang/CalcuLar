@@ -45,7 +45,7 @@
       <div class="sidebar-foot"><span id="userLabel"></span><br><button id="signOut">Sair da conta</button></div></aside>
     <main class="right"><header class="topbar"><div class="breadcrumb"><button type="button" class="breadcrumb-home" id="homeLink">CalcuLar</button> / <span id="crumb">Visão geral</span></div><div class="profile"><div class="avatar" id="avatar">CL</div><span class="name" id="profileName">Conta</span><button class="mobile-menu" id="mobileMenu">☰</button></div></header><div class="content">
       <section class="view" id="dashboardView"><div class="heading"><div><div class="eyebrow">Painel da empresa</div><h1>Visão geral</h1><p>Resumo da operação e atalhos para o próximo atendimento.</p></div><button class="btn primary" data-goto="simulator">＋ Nova simulação</button></div><div class="result-grid" id="dashMetrics"></div><div class="grid"><div class="card cardpad col8"><div class="section-head"><div><h2>Atividade recente</h2><p>Simulações salvas nesta empresa.</p></div><button class="btn small" data-goto="proposals">Ver propostas</button></div><div id="recentSims"></div></div><div class="card cardpad col4"><div class="section-head"><div><h2>Comece por aqui</h2><p>Configure a conta para sua operação.</p></div></div><div class="actions" style="display:grid"><button class="btn" data-goto="rates">Cadastrar ou importar taxas</button><button class="btn" data-goto="developments">Cadastrar empreendimento</button><button class="btn" data-goto="team">Convidar equipe</button></div></div></div><div class="grid" style="margin-top:14px"><div class="card cardpad col8"><div class="section-head"><div><h2>Desempenho por corretor</h2><p>Simulações, volume financiado e propostas.</p></div></div><div id="brokerPerformance"></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Desempenho por filial</h2><p>Compare simulações e volume por unidade.</p></div></div><div id="branchPerformance"></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Avisos da operação</h2><p>Propostas aprovadas, pendentes e documentos.</p></div></div><div id="noticeFeed"></div></div><div class="card cardpad col12"><div class="section-head"><div><h2>Guia rápido</h2><p>Passos para organizar o atendimento.</p></div></div><div class="grid"><div class="col4"><b>1. Configure</b><p class="mini">Cadastre taxas, custos locais e empreendimentos.</p></div><div class="col4"><b>2. Simule e salve</b><p class="mini">Vincule o cliente para formar o histórico.</p></div><div class="col4"><b>3. Acompanhe</b><p class="mini">Atualize a proposta e trate os documentos pendentes.</p></div></div></div></div></section>
-      <section class="view hidden" id="simulatorView"><div class="heading"><div><div class="eyebrow">Calcule e compare cenários</div><h1>Simulador</h1><p>Escolha o produto, o método e uma taxa da sua empresa.</p></div><button class="btn" id="printSim">Imprimir / PDF</button></div><div class="card cardpad" id="simInputCard"><div class="tabbar" id="productTabs"><button class="active" data-product="imovel">Imóvel</button><button data-product="terreno">Terreno</button><button data-product="loteamento">Loteamento</button><button data-product="comercial">Imóvel comercial</button></div>
+      <section class="view hidden" id="simulatorView"><div class="heading"><div><div class="eyebrow">Calcule e compare cenários</div><h1>Simulador</h1><p>Escolha o produto, o método e uma taxa da sua empresa.</p></div><button class="btn" id="printSim">Imprimir tela</button><button class="btn primary" id="btnCommercialProposalSheet" style="background:#0f172a;border-color:#0f172a;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px">📄 Folha de Proposta Comercial</button></div><div class="card cardpad" id="simInputCard"><div class="tabbar" id="productTabs"><button class="active" data-product="imovel">Imóvel</button><button data-product="terreno">Terreno</button><button data-product="loteamento">Loteamento</button><button data-product="comercial">Imóvel comercial</button></div>
     <!-- Aba de Tipo de Imóvel: Visível exclusivamente na simulação de imóvel (opcional) -->
     <div class="imovel-only-field" id="imovelTypeTabWrapper" style="margin-top:14px;margin-bottom:14px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:6px">
@@ -82,14 +82,80 @@
               <div id="unitPricingBreakdown" style="font-size:12px;color:#334155;margin-top:4px"></div>
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn small" id="btnSimLockUnit" style="background:#fef9c3;color:#854d0e;border-color:#fde047;font-weight:700" title="Trava a unidade exclusivamente para seu atendimento durante 15 minutos">🔒 Trava de Atendimento (15m)</button>
               <button type="button" class="btn small" id="btnSimReserveUnit" style="background:#fef3c7;color:#92400e;border-color:#fde68a">Reservar</button>
               <button type="button" class="btn small" id="btnSimSellUnit" style="background:#dbeafe;color:#1e40af;border-color:#bfdbfe">Vender</button>
               <button type="button" class="btn small" id="btnSimClearUnit">Limpar unidade</button>
             </div>
           </div>
         </div>
+        <!-- Seção de Condições Especiais de Incorporação & Loteamento (Balões, Intermediárias e Chaves) -->
+        <div class="field col12" id="commercialFlowSection" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;margin:8px 0">
+          <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" id="toggleCommercialFlow">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:16px">💼</span>
+              <strong style="font-size:13px;color:#1e293b">Condições Especiais Construtora: Balões, Intermediárias & Chaves</strong>
+              <span class="tag blue" style="font-size:10px">Opcional</span>
+            </div>
+            <span id="commercialFlowChevron" style="font-size:12px;color:#0284c7;font-weight:700">＋ Expandir opções</span>
+          </div>
+
+          <div id="commercialFlowContent" class="hidden" style="margin-top:14px;border-top:1px dashed #cbd5e1;padding-top:12px">
+            <div class="grid">
+              <!-- Balões / Intermediárias -->
+              <div class="field col12" style="margin-bottom:6px">
+                <label class="check" style="font-weight:700;color:#0f172a">
+                  <input type="checkbox" id="chkEnableBalloons"> Incluir parcelas intermediárias (balões / reforços periódicos)
+                </label>
+              </div>
+              <div class="field col4 balloon-field hidden">
+                <label for="balloonFreq">Frequência dos balões</label>
+                <select id="balloonFreq">
+                  <option value="6">Semestral (a cada 6 meses)</option>
+                  <option value="12" selected>Anual (a cada 12 meses)</option>
+                  <option value="3">Trimestral (a cada 3 meses)</option>
+                </select>
+              </div>
+              <div class="field col4 balloon-field hidden">
+                <label for="balloonCount">Quantidade de balões</label>
+                <input id="balloonCount" type="number" min="1" max="60" value="4" placeholder="Ex.: 4">
+              </div>
+              <div class="field col4 balloon-field hidden">
+                <label for="balloonAmount">Valor de cada balão (R$)</label>
+                <input id="balloonAmount" inputmode="decimal" placeholder="Ex.: 15.000,00">
+              </div>
+
+              <!-- Parcela de Chaves -->
+              <div class="field col12" style="margin-top:6px;margin-bottom:6px">
+                <label class="check" style="font-weight:700;color:#0f172a">
+                  <input type="checkbox" id="chkEnableKeys"> Incluir parcela única de entrega das chaves / conclusão
+                </label>
+              </div>
+              <div class="field col6 keys-field hidden">
+                <label for="keysAmount">Valor da parcela de chaves (R$)</label>
+                <input id="keysAmount" inputmode="decimal" placeholder="Ex.: 35.000,00">
+              </div>
+              <div class="field col6 keys-field hidden">
+                <label for="keysMonth">Mês de vencimento das chaves</label>
+                <input id="keysMonth" type="number" min="1" max="480" placeholder="Ex.: 36 (mês da entrega)">
+              </div>
+
+              <!-- Resumo Estruturado do Fluxo -->
+              <div class="field col12" id="flowLiveSummary" style="background:#f1f5f9;border-radius:8px;padding:10px 14px;font-size:12px;color:#334155;margin-top:8px">
+                <div style="font-weight:700;color:#0f172a;margin-bottom:4px">Resumo da Composição do Fluxo Comercial:</div>
+                <div style="display:flex;gap:16px;flex-wrap:wrap">
+                  <div>Entrada: <b id="flowSummaryEntry">R$ 0,00</b></div>
+                  <div>Intermediárias: <b id="flowSummaryBalloons">R$ 0,00</b></div>
+                  <div>Chaves: <b id="flowSummaryKeys">R$ 0,00</b></div>
+                  <div>Saldo p/ Parcelas Mensais: <b id="flowSummaryFinanced" style="color:#0284c7">R$ 0,00</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="field col6" id="actionButtonsCol"><label>&nbsp;</label><button type="submit" class="btn cyan full">CALCULAR SIMULAÇÃO</button><button type="button" id="calcAndSave" class="btn full" style="margin-top:7px">Calcular e salvar em 1 clique</button></div>
-        </div></form></div><div id="simResult" class="hidden" style="margin-top:15px"><div class="section-head"><div><h2>Resultado do cenário</h2><p id="resultMeta"></p><div class="mini print-brand" id="printBrand"></div></div><div class="actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="display:inline-flex;align-items:center;gap:6px;background:#f3f6f9;padding:4px 10px;border-radius:8px;border:1px solid #d8e2ec;font-size:12px"><label for="resultAreaInput" style="font-weight:700;color:#475669">Metragem (m²):</label><input id="resultAreaInput" type="number" min="1" step="any" placeholder="Ex.: 120" style="width:85px;height:32px;padding:0 7px;border:1px solid #cbd6e2;border-radius:6px;font-size:12px;font-weight:700;background:#fff"></div><div style="display:inline-flex;align-items:center;gap:6px;background:#f3f6f9;padding:4px 10px;border-radius:8px;border:1px solid #d8e2ec;font-size:12px"><label for="resultStateInput" style="font-weight:700;color:#475669">UF Cartório:</label><select id="resultStateInput" style="height:32px;padding:0 6px;border:1px solid #cbd6e2;border-radius:6px;font-size:12px;font-weight:700;background:#fff;color:#1e293b"><option value="SP" selected>SP · São Paulo</option><option value="RJ">RJ · Rio de Janeiro</option><option value="MG">MG · Minas Gerais</option><option value="PR">PR · Paraná</option><option value="RS">RS · Rio Grande do Sul</option><option value="SC">SC · Santa Catarina</option><option value="BA">BA · Bahia</option><option value="GO">GO · Goiás</option><option value="ES">ES · Espírito Santo</option><option value="DF">DF · Distrito Federal</option><option value="PE">PE · Pernambuco</option><option value="CE">CE · Ceará</option><option value="AM">AM · Amazonas</option><option value="BR">Outros estados (BR)</option></select></div><label style="display:inline-flex;align-items:center;gap:6px;background:#f3f6f9;padding:4px 10px;border-radius:8px;border:1px solid #d8e2ec;font-size:12px;cursor:pointer;user-select:none" title="Desconto legal de 50% nas custas de registro para primeiro imóvel residencial financiado pelo SFH (Art. 290 da Lei Federal 6.015/73)"><input id="firstHomeCheck" type="checkbox" style="cursor:pointer;accent-color:#1468d4;width:15px;height:15px"><span style="font-weight:700;color:#475669">1º Imóvel (-50% SFH)</span></label><button type="button" class="btn small" id="btnCartorioDetails" title="Ver detalhamento e fontes oficiais (ONR)" style="display:inline-flex;align-items:center;gap:5px"><span style="font-size:13px">🏛️</span> Detalhes Cartório</button><button class="btn" id="saveSimulation">Salvar simulação</button><button class="btn" id="createProposal">Criar proposta</button></div></div><div class="result-grid" id="resultMetrics"></div><div class="card tablewrap"><table class="table"><thead><tr><th>Parcela</th><th>Amortização</th><th>Juros</th><th>Correção</th><th>Seguro</th><th>Prestação</th><th>Saldo devedor</th></tr></thead><tbody id="scheduleRows"></tbody></table><div class="disclaimer">Estimativa de planejamento, não é proposta de crédito. SACOQ Anual 2: parcelas crescem pela taxa mensal e o índice corrige o saldo a partir do 13º mês. No SACOQ anual de 12 meses, os juros são acumulados no saldo e capitalizados com o índice no 13º mês, sem cobrança mensal de juros na prestação; o saldo é reamortizado no prazo restante. Confirme a fórmula do contrato antes de apresentar como oferta.</div></div></div></section>
+        </div></form></div><div id="simResult" class="hidden" style="margin-top:15px"><div class="section-head"><div><h2>Resultado do cenário</h2><p id="resultMeta"></p><div class="mini print-brand" id="printBrand"></div></div><div class="actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="display:inline-flex;align-items:center;gap:6px;background:#f3f6f9;padding:4px 10px;border-radius:8px;border:1px solid #d8e2ec;font-size:12px"><label for="resultAreaInput" style="font-weight:700;color:#475669">Metragem (m²):</label><input id="resultAreaInput" type="number" min="1" step="any" placeholder="Ex.: 120" style="width:85px;height:32px;padding:0 7px;border:1px solid #cbd6e2;border-radius:6px;font-size:12px;font-weight:700;background:#fff"></div><div style="display:inline-flex;align-items:center;gap:6px;background:#f3f6f9;padding:4px 10px;border-radius:8px;border:1px solid #d8e2ec;font-size:12px"><label for="resultStateInput" style="font-weight:700;color:#475669">UF Cartório:</label><select id="resultStateInput" style="height:32px;padding:0 6px;border:1px solid #cbd6e2;border-radius:6px;font-size:12px;font-weight:700;background:#fff;color:#1e293b"><option value="SP" selected>SP · São Paulo</option><option value="RJ">RJ · Rio de Janeiro</option><option value="MG">MG · Minas Gerais</option><option value="PR">PR · Paraná</option><option value="RS">RS · Rio Grande do Sul</option><option value="SC">SC · Santa Catarina</option><option value="BA">BA · Bahia</option><option value="GO">GO · Goiás</option><option value="ES">ES · Espírito Santo</option><option value="DF">DF · Distrito Federal</option><option value="PE">PE · Pernambuco</option><option value="CE">CE · Ceará</option><option value="AM">AM · Amazonas</option><option value="BR">Outros estados (BR)</option></select></div><label style="display:inline-flex;align-items:center;gap:6px;background:#f3f6f9;padding:4px 10px;border-radius:8px;border:1px solid #d8e2ec;font-size:12px;cursor:pointer;user-select:none" title="Desconto legal de 50% nas custas de registro para primeiro imóvel residencial financiado pelo SFH (Art. 290 da Lei Federal 6.015/73)"><input id="firstHomeCheck" type="checkbox" style="cursor:pointer;accent-color:#1468d4;width:15px;height:15px"><span style="font-weight:700;color:#475669">1º Imóvel (-50% SFH)</span></label><button type="button" class="btn small" id="btnCartorioDetails" title="Ver detalhamento e fontes oficiais (ONR)" style="display:inline-flex;align-items:center;gap:5px"><span style="font-size:13px">🏛️</span> Detalhes Cartório</button><button class="btn" id="saveSimulation">Salvar simulação</button><button class="btn" id="createProposal">Criar proposta</button><button type="button" class="btn primary" id="btnCommercialProposalSheet2" style="background:#0f172a;border-color:#0f172a;color:#fff;font-weight:700">📄 Folha de Proposta</button></div></div><div class="result-grid" id="resultMetrics"></div><div id="sacoq12AlertBox" class="hidden" style="background:#fffbeb;border:1px solid #fef3c7;border-radius:8px;padding:12px 14px;color:#92400e;font-size:12px;margin:10px 0"></div><div class="card tablewrap"><table class="table"><thead><tr><th>Parcela</th><th>Amortização</th><th>Juros</th><th>Correção</th><th>Seguro</th><th>Prestação</th><th>Saldo devedor</th></tr></thead><tbody id="scheduleRows"></tbody></table><div class="disclaimer">Estimativa de planejamento, não é proposta de crédito. SACOQ Anual 2: parcelas crescem pela taxa mensal e o índice corrige o saldo a partir do 13º mês. No SACOQ anual de 12 meses, os juros são acumulados no saldo e capitalizados com o índice no 13º mês, sem cobrança mensal de juros na prestação; o saldo é reamortizado no prazo restante. Confirme a fórmula do contrato antes de apresentar como oferta.</div></div></div></section>
       <section class="view hidden" id="customersView"><div class="heading"><div><div class="eyebrow">Relacionamento</div><h1>Clientes e leads</h1><p>Receba contatos por formulário e acompanhe o histórico de cada cliente.</p></div><div class="actions"><button class="btn" id="manageLeadForm">Criar formulário público</button><button class="btn primary" id="addCustomer">＋ Novo cliente</button></div></div><div class="card tablewrap"><table class="table"><thead><tr><th>Cliente</th><th>Telefone</th><th>E-mail</th><th>Origem</th><th>Responsável</th><th>Ações</th></tr></thead><tbody id="customerRows"></tbody></table></div><div class="section-head" style="margin-top:20px"><div><h2>Leads recebidos pelo formulário</h2><p>Converta contatos em clientes para manter o histórico completo.</p></div></div><div class="card tablewrap"><table class="table"><thead><tr><th>Nome</th><th>Telefone</th><th>E-mail</th><th>Recebido em</th><th></th></tr></thead><tbody id="inboundLeadRows"></tbody></table></div><p class="disclaimer">O formulário coleta dados de contato e autorização para retorno. Consultas de CPF continuam dependendo de integração autorizada.</p></section>
       <section class="view hidden" id="proposalsView"><div class="heading"><div><div class="eyebrow">Jornada de crédito</div><h1>Propostas</h1><p>Acompanhe o status das propostas relacionadas às simulações.</p></div><button class="btn" id="exportSims">Exportar CSV</button></div><div class="card tablewrap"><table class="table"><thead><tr><th>Proposta / cliente</th><th>Produto</th><th>Método</th><th>Valor financiado</th><th>Parcela inicial</th><th>Status</th><th></th></tr></thead><tbody id="proposalRows"></tbody></table></div></section>
       <section class="view hidden" id="ratesView"><div class="heading"><div><div class="eyebrow">Regras da empresa</div><h1>Taxas e métodos</h1><p>Cadastre perfis de taxa ou importe uma planilha para esta empresa.</p></div><div class="actions"><button class="btn" id="downloadTemplate">Baixar modelo CSV</button><label class="btn primary" for="rateFile">Importar CSV / Excel</label><input class="hidden" id="rateFile" type="file" accept=".csv,.xlsx,.xls"></div></div><div class="grid"><div class="card cardpad col4"><div class="section-head"><div><h2>Novo perfil de taxa</h2><p>Cadastre uma regra editável por produto e método.</p></div></div><form id="rateForm"><div class="field"><label for="rateName">Nome da tabela</label><input id="rateName" required placeholder="Ex.: Residencial — tabela junho"></div><div class="field"><label for="rateProduct">Tipo de simulação</label><select id="rateProduct"><option value="casa">Casa</option><option value="imovel">Imóvel</option><option value="terreno">Terreno</option><option value="loteamento">Loteamento</option><option value="comercial">Imóvel comercial</option></select></div><div class="field"><label for="rateMethod">Método</label><select id="rateMethod"><option value="SAC">SAC</option><option value="PRICE">Price</option><option value="SACOQ2">SACOQ Anual 2 · crescente mensal</option><option value="SACOQ12">SACOQ anual · acumulado em 12 meses</option><option value="SAC_INDEXED">SAC corrigido</option><option value="PRICE_INDEXED">Price corrigido</option><option value="CUSTOM">Personalizado</option></select></div><div class="field"><label for="rateAnnual">Juros anuais (%)</label><div style="display:flex;gap:6px"><input id="rateAnnual" required type="number" min="0" step="0.01" placeholder="Informe taxa"><select id="rateBasisForm"><option value="effective">Efetiva a.a.</option><option value="nominal">Nominal a.a.</option></select></div></div><div class="field"><label for="rateIndex">Índice / taxa anual</label><div style="display:flex;gap:6px"><select id="rateIndexName"><option value="none">Sem índice</option><option>IPCA</option><option>IGPM</option><option>TR</option><option>INCC</option><option value="CUSTOM">Outro</option></select><input id="rateIndex" type="number" min="0" step="0.01" value="0"></div></div><div class="field"><label for="rateValid">Vigente a partir de</label><input id="rateValid" type="date" required></div><button class="btn primary full">Salvar perfil</button></form></div><div class="card cardpad col8"><div class="section-head"><div><h2>Perfis cadastrados</h2><p>Histórico e situação das tabelas da sua empresa.</p></div></div><div id="rateList"></div><div class="message warn" style="margin-top:14px">O arquivo importado é processado no navegador antes de ser salvo. Use o modelo CalcuLar e confira a prévia e a vigência antes de importar.</div></div></div></section>
@@ -1567,13 +1633,15 @@
       // Modelo 3: Tabela de preços
       else if (model === 'price_table') {
         const tableId = opts.price_table_id || unit.price_table_id;
-        const table = (currentPriceTables || []).find(t => t.id === tableId);
+        const table = (currentPriceTables || []).find(t => t.id === tableId && t.active !== false);
         if (table && table.base_meter_price) {
           meterPriceUsed = Number(table.base_meter_price);
           basePrice = area * meterPriceUsed;
           ruleAppliedName = `Tabela: ${table.name} (${currency(meterPriceUsed)}/m²)`;
+        } else if (table) {
+          ruleAppliedName = `Tabela: ${table.name}`;
         } else {
-          ruleAppliedName = table ? `Tabela: ${table.name}` : 'Tabela de preços vinculada';
+          ruleAppliedName = `⚠️ Tabela de preços não vinculada ou inativa (Usando preço base da unidade)`;
         }
       }
 
@@ -1628,6 +1696,11 @@
         else if (appliedRule.rounding_mode === 'cents') finalPrice = Math.round(finalPrice * 100) / 100;
       }
 
+      const isFractionalBelowMin = Boolean(unit.allow_fractional && unit.min_fractional_area && area < Number(unit.min_fractional_area));
+      const fractionalLegalWarning = isFractionalBelowMin
+        ? `Atenção: A área informada (${area} m²) é inferior à metragem mínima fracionável (${unit.min_fractional_area} m²) exigida para este lote (Lei Federal nº 6.766/79).`
+        : null;
+
       return {
         base_price: basePrice,
         area_used: area,
@@ -1638,7 +1711,10 @@
         discount_amount: discountAmount,
         bonus_amount: bonusAmount,
         bonus_description: bonusDescription,
-        final_price: finalPrice
+        final_price: finalPrice,
+        is_fractional_below_min: isFractionalBelowMin,
+        fractional_legal_warning: fractionalLegalWarning,
+        is_table_missing: (model === 'price_table' && !(opts.price_table_id || unit.price_table_id))
       };
     }
 
@@ -3052,7 +3128,127 @@
     }
 
     // Modal de Histórico e Alteração Explícita de Situação (Reserva / Venda / Bloqueio)
-    async function openStatusHistoryModal(unitId){
+    async     // -------------------------------------------------------------------------
+    // MODAL DE FOLHA DE PROPOSTA COMERCIAL TIMBRADA (PADRÃO CONSTRUTORA/LOTEADORA)
+    // -------------------------------------------------------------------------
+    function openCommercialProposalModal() {
+      if (!currentSim) {
+        toast('Calcule uma simulação antes de emitir a proposta comercial.');
+        return;
+      }
+      const s = currentSim;
+      const dev = currentDeals.find(d => d.id === s.development_id);
+      const u = currentUnits.find(unit => unit.id === s.unit_id) || selectedUnitForSim;
+      const todayStr = new Date().toLocaleDateString('pt-BR');
+      const validUntil = new Date(Date.now() + 5 * 24 * 3600 * 1000).toLocaleDateString('pt-BR');
+      const propId = `PROP-${Date.now().toString().slice(-6)}`;
+
+      const balloonsRow = (s.total_balloons > 0)
+        ? `<tr><td style="padding:5px 0;border-bottom:1px solid #f1f5f9"><b>Parcelas Intermediárias (Balões):</b></td><td style="text-align:right;border-bottom:1px solid #f1f5f9"><b>${currency(s.total_balloons)}</b> (${s.balloon_count}x de ${currency(s.balloon_amount)} - a cada ${s.balloon_freq}m)</td></tr>`
+        : '';
+
+      const keysRow = (s.keys_amount > 0)
+        ? `<tr><td style="padding:5px 0;border-bottom:1px solid #f1f5f9"><b>Parcela de Conclusão / Chaves:</b></td><td style="text-align:right;border-bottom:1px solid #f1f5f9"><b>${currency(s.keys_amount)}</b> (previsto mês ${s.keys_month})</td></tr>`
+        : '';
+
+      const totalContract = (s.total_payments || 0) + (s.entry || 0) + (s.total_balloons || 0) + (s.keys_amount || 0);
+
+      const html = `
+        <div id="commercialProposalDocument" style="font-family:'Inter',system-ui,sans-serif;color:#0f172a;line-height:1.5;padding:8px">
+          <!-- Cabeçalho Institucional -->
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:14px">
+            <div>
+              ${orgLogoData ? `<img src="${orgLogoData}" style="max-height:44px;max-width:140px;object-fit:contain;margin-bottom:4px"><br>` : ''}
+              <div style="font-size:17px;font-weight:800;color:#0f172a">${esc(org.name || 'CalcuLar')}</div>
+              <div style="font-size:11px;color:#64748b">Incorporação, Construção e Comercialização Imobiliária</div>
+            </div>
+            <div style="text-align:right">
+              <span style="background:#0f172a;color:#fff;font-weight:800;font-size:11px;padding:3px 10px;border-radius:4px;display:inline-block">PROPOSTA COMERCIAL</span>
+              <div style="font-size:13px;font-weight:700;margin-top:4px">${propId}</div>
+              <div style="font-size:11px;color:#64748b">Emissão: ${todayStr} · Validade: ${validUntil}</div>
+            </div>
+          </div>
+
+          <!-- Dados do Imóvel / Unidade -->
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:12px">
+            <div style="font-weight:800;font-size:12px;color:#1e293b;border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-bottom:8px">
+              1. DADOS DO EMPREENDIMENTO & UNIDADE
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
+              <div><b>Empreendimento:</b> ${esc(dev?.name || 'Empreendimento Avulso')}</div>
+              <div><b>Localização:</b> ${esc(dev?.city || '—')} / ${esc(dev?.state || '—')}</div>
+              <div><b>Unidade / Lote:</b> <strong>${esc(u?.unit_number || 'Unidade')} ${u?.block ? '· ' + esc(u.block) : ''}</strong></div>
+              <div><b>Tipologia:</b> ${labelUnitCategory[u?.category] || esc(u?.category || s.property_subtype || labelProduct[s.product] || s.product)}</div>
+              <div><b>Área Privativa / Total:</b> ${s.lot_area ? s.lot_area + ' m²' : (u?.area_built ? u.area_built + ' m²' : (u?.area_total ? u.area_total + ' m²' : '—'))}</div>
+              <div><b>Preço de Avaliação / Tabela:</b> ${currency(s.property)}</div>
+            </div>
+          </div>
+
+          <!-- Condições Comerciais & Descontos -->
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:12px">
+            <div style="font-weight:800;font-size:12px;color:#1e293b;border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-bottom:8px">
+              2. CONDIÇÕES COMERCIAIS & BENEFÍCIOS
+            </div>
+            <div style="font-size:12px;display:flex;flex-direction:column;gap:4px">
+              <div><b>Condição aplicada:</b> ${esc(s.pricing_snapshot?.rule_applied_name || 'Preço informado')}</div>
+              ${s.pricing_snapshot?.discount_amount ? `<div><b>Desconto concedido:</b> <span style="color:#16a34a;font-weight:700">-${currency(s.pricing_snapshot.discount_amount)}</span></div>` : ''}
+              ${s.pricing_snapshot?.bonus_amount ? `<div><b>Bônus de campanha:</b> <span style="color:#0284c7;font-weight:700">+${currency(s.pricing_snapshot.bonus_amount)} (${esc(s.pricing_snapshot.bonus_description || 'Benefício')})</span></div>` : ''}
+              <div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:4px">Valor Final Negociado da Unidade: ${currency(s.property)}</div>
+            </div>
+          </div>
+
+          <!-- Estrutura do Fluxo de Pagamento -->
+          <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:14px">
+            <div style="font-weight:800;font-size:12px;color:#1e293b;border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-bottom:8px">
+              3. FLUXO DE PAGAMENTO CONSTRUTORA / INCORPORADORA
+            </div>
+            <table style="width:100%;font-size:12px;border-collapse:collapse">
+              <tbody>
+                <tr style="border-bottom:1px solid #f1f5f9">
+                  <td style="padding:5px 0"><b>Sinal / Entrada:</b></td>
+                  <td style="text-align:right"><b>${currency(s.entry)}</b></td>
+                </tr>
+                <tr style="border-bottom:1px solid #f1f5f9">
+                  <td style="padding:5px 0"><b>Parcelas Mensais:</b></td>
+                  <td style="text-align:right"><b>${s.term}x mensais</b> (1ª: ${currency(s.first_payment)} · última: ${currency(s.last_payment)})</td>
+                </tr>
+                ${balloonsRow}
+                ${keysRow}
+                <tr style="border-bottom:1px solid #f1f5f9">
+                  <td style="padding:5px 0"><b>Método de Amortização:</b></td>
+                  <td style="text-align:right">${s.method} (${s.annual_rate_pct ? s.annual_rate_pct.toFixed(2)+'% a.a.' : ''} ${s.index_name !== 'none' ? '+ '+s.index_name : ''})</td>
+                </tr>
+                <tr style="background:#f8fafc;font-weight:800;font-size:13px">
+                  <td style="padding:8px 0">TOTAL DO CONTRATO:</td>
+                  <td style="text-align:right;color:#0369a1">${currency(totalContract)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Campo de Assinaturas -->
+          <div style="margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:24px;font-size:11px;text-align:center">
+            <div>
+              <div style="border-top:1px solid #0f172a;padding-top:6px;font-weight:700">PROPONENTE COMPRADOR</div>
+              <div style="color:#64748b">CPF: ___________________________</div>
+            </div>
+            <div>
+              <div style="border-top:1px solid #0f172a;padding-top:6px;font-weight:700">${esc(user.name || 'CORRETOR / GESTOR DE VENDAS')}</div>
+              <div style="color:#64748b">${esc(org.name || 'CalcuLar')}</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      openModal('Folha de Proposta Comercial', 'Proposta timbrada oficial para apresentação e assinatura do cliente.', `
+        ${html}
+        <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" class="btn primary" onclick="window.print()" style="background:#0f172a;border-color:#0f172a;color:#fff;font-weight:700">🖨️ Imprimir / Salvar PDF</button>
+        </div>
+      `, () => {}, { wide: true });
+    }
+
+    function openStatusHistoryModal(unitId){
       const unit = currentUnits.find(u => u.id === unitId);
       if (!unit) return;
 
@@ -3314,8 +3510,13 @@
           areaToUse = Number(unit.area_total) || Number(unit.area_built) || 100;
           if (fracInput) fracInput.value = areaToUse;
         }
+        const minLegalArea = Number(unit.min_fractional_area) || 1;
         if ($('#fractionalAreaHint')) {
-          $('#fractionalAreaHint').textContent = `Permite venda fracionada. Metragem mínima permitida: ${unit.min_fractional_area || 1} m².`;
+          if (Number(areaToUse) < minLegalArea) {
+            $('#fractionalAreaHint').innerHTML = `<span style="color:#b91c1c;font-weight:700">⚠️ Metragem (${areaToUse} m²) é inferior ao mínimo permitido de ${minLegalArea} m² (Lei Federal 6.766/79).</span>`;
+          } else {
+            $('#fractionalAreaHint').textContent = `Permite venda fracionada. Metragem mínima legal: ${minLegalArea} m².`;
+          }
         }
       } else {
         fracContainer?.classList.add('hidden');
@@ -3344,8 +3545,16 @@
         $('#unitCardTitle').textContent = `${unit.unit_number} ${unit.block ? '· '+unit.block : ''} (${labelUnitCategory[unit.category]||unit.category})`;
         const stBadge = $('#unitCardStatus');
         if (stBadge) {
-          stBadge.className = `tag ${tagClassUnitStatus[unit.status]||'blue'}`;
-          stBadge.textContent = labelUnitStatus[unit.status] || unit.status;
+          const now = Date.now();
+          const isLocked = Boolean(unit.locked_until && Number(unit.locked_until) > now);
+          if (isLocked) {
+            const remMin = Math.ceil((Number(unit.locked_until) - now) / 60000);
+            stBadge.className = 'tag amber';
+            stBadge.innerHTML = `🔒 Em Atendimento (${unit.locked_by || 'Corretor'} · ${remMin}m)`;
+          } else {
+            stBadge.className = `tag ${tagClassUnitStatus[unit.status]||'blue'}`;
+            stBadge.textContent = labelUnitStatus[unit.status] || unit.status;
+          }
         }
 
         const discText = pricing.discount_amount ? ` · <b>Desconto: -${currency(pricing.discount_amount)}</b>` : '';
@@ -3709,9 +3918,20 @@
         monthly=annual===0?0:($('#rateBasis').value==='nominal'?annual/12:Math.pow(1+annual,1/12)-1);
       }
 
-      let amount=Math.max(0,property-entry);
-      if(!isLandOrLot&&basis==='income'&&income>0){const mr=$('#rateBasis').value==='nominal'?annual/12:Math.pow(1+annual,1/12)-1,max=income*(Number(org.income_limit_pct)||30)/100,maxPrincipal=mr===0?max*term:max*(1-Math.pow(1+mr,-term))/mr;amount=Math.min(Math.max(0,property-entry),maxPrincipal)}
-      if(amount<=0)throw Error('Informe valor e entrada para calcular.');
+      // Balões e Parcela de Chaves
+      const balloonsActive = Boolean($('#chkEnableBalloons')?.checked);
+      const balloonFreq = Number($('#balloonFreq')?.value) || 12;
+      const balloonCount = balloonsActive ? (Number($('#balloonCount')?.value) || 0) : 0;
+      const balloonAmount = balloonsActive ? (val($('#balloonAmount')?.value) || 0) : 0;
+      const totalBalloons = balloonCount * balloonAmount;
+
+      const keysActive = Boolean($('#chkEnableKeys')?.checked);
+      const keysAmount = keysActive ? (val($('#keysAmount')?.value) || 0) : 0;
+      const keysMonth = keysActive ? (Number($('#keysMonth')?.value) || Math.min(term, 36)) : 0;
+
+      let amount=Math.max(0,property-entry-totalBalloons-keysAmount);
+      if(!isLandOrLot&&basis==='income'&&income>0){const mr=$('#rateBasis').value==='nominal'?annual/12:Math.pow(1+annual,1/12)-1,max=income*(Number(org.income_limit_pct)||30)/100,maxPrincipal=mr===0?max*term:max*(1-Math.pow(1+mr,-term))/mr;amount=Math.min(Math.max(0,property-entry-totalBalloons-keysAmount),maxPrincipal)}
+      if(amount<=0)throw Error('Informe valor e entrada para calcular (o saldo financiado mensal deve ser maior que zero).');
       const periodCorrection=index===0?0:Math.pow(1+index,correctionMonths/12)-1;
       const indexed=['SACOQ2','SACOQ12','SAC_INDEXED','PRICE_INDEXED'].includes(method),linear=['SAC','SAC_INDEXED','CUSTOM'].includes(method),principal=amount/term,saco2=method==='SACOQ2';
       const growingPayment=(presentValue,rate,growth,months)=>{let factor=0;for(let k=1;k<=months;k++)factor+=Math.pow(1+growth,k-1)/Math.pow(1+rate,k);return factor?presentValue/factor:presentValue/months};
@@ -3743,8 +3963,16 @@
             amort=Math.min(balance,principalDue);
             balance=Math.max(0,balance-amort);
           }
-          const total=amort+insurance;
-          rows.push({n,amort,interest,correction,insurance,total,balance:balance+accruedInterest});
+          let bInMonth = 0;
+          if (balloonsActive && balloonAmount > 0 && (n % balloonFreq === 0) && (n / balloonFreq <= balloonCount)) {
+            bInMonth = balloonAmount;
+          }
+          let kInMonth = 0;
+          if (keysActive && keysAmount > 0 && n === keysMonth) {
+            kInMonth = keysAmount;
+          }
+          const total=amort+insurance+bInMonth+kInMonth;
+          rows.push({n,amort,interest,correction,insurance,balloon:bInMonth,keys:kInMonth,total,balance:balance+accruedInterest});
           sumInterest+=interest;sumCorrection+=correction;sumPayments+=total;
         }
       }else{
@@ -3759,8 +3987,16 @@
           balance=Math.max(0,opening-amort);
           const shouldCorrect=!saco2&&indexed&&index>0&&n%correctionMonths===0;
           if(shouldCorrect){correction=balance*periodCorrection;balance+=correction}
-          const total=installment+insurance;
-          rows.push({n,amort,interest,correction,insurance,total,balance});sumInterest+=interest;sumCorrection+=correction;sumPayments+=total;
+          let bInMonth = 0;
+          if (balloonsActive && balloonAmount > 0 && (n % balloonFreq === 0) && (n / balloonFreq <= balloonCount)) {
+            bInMonth = balloonAmount;
+          }
+          let kInMonth = 0;
+          if (keysActive && keysAmount > 0 && n === keysMonth) {
+            kInMonth = keysAmount;
+          }
+          const total=installment+insurance+bInMonth+kInMonth;
+          rows.push({n,amort,interest,correction,insurance,balloon:bInMonth,keys:kInMonth,total,balance});sumInterest+=interest;sumCorrection+=correction;sumPayments+=total;
         }
       }
       const first=rows[0],last=rows.at(-1);
@@ -3771,7 +4007,7 @@
       const propertySubtype=(product==='imovel'&&$('#propertySubtype'))?($('#propertySubtype').value||null):null;
       const unitId = selectedUnitForSim?.id || null;
       const pricingSnap = selectedUnitForSim ? calculateUnitPricing(selectedUnitForSim, currentDeals.find(d=>d.id===selectedUnitForSim.development_id), parseFloat(String($('#simFractionalArea')?.value||$('#lotArea')?.value||'').replace(',','.'))) : null;
-      return {product,unit_id:unitId,unit_data:selectedUnitForSim||null,pricing_snapshot:pricingSnap,property_subtype:propertySubtype,method,property,entry,branch_id:$('#simBranch').value||null,financed_amount:amount,term,monthly_rate_pct:monthly*100,annual_rate_pct:annual*100,index_name:$('#indexName').value,index_rate_pct:index*100,correction_months:correctionMonths,first_payment:first.total,last_payment:last.total,total_interest:sumInterest,total_correction:sumCorrection,total_payments:sumPayments,remaining_balance:last.balance,insurance_monthly:insurance,client_label:$('#clientLabel').value.trim(),customer_id:$('#simCustomer').value||null,estimated_itbi:property*(Number(org.itbi_rate_pct)||0)/100,estimated_registry_fee:cartDetail.total,cartorio_detail:cartDetail,cartorio_uf:currentUf,is_first_home:currentFirstHome,fee_reference:org.fee_reference||'',schedule:rows,development_id:$('#simDevelopment').value||null,block_lot:$('#blockLot').value||null,lot_area:lotAreaVal,m2_price:(lotAreaVal&&lotAreaVal>0&&property>0)?(property/lotAreaVal):null,system_code:method}
+      return {product,unit_id:unitId,unit_data:selectedUnitForSim||null,pricing_snapshot:pricingSnap,property_subtype:propertySubtype,method,property,entry,branch_id:$('#simBranch').value||null,financed_amount:amount,term,monthly_rate_pct:monthly*100,annual_rate_pct:annual*100,index_name:$('#indexName').value,index_rate_pct:index*100,correction_months:correctionMonths,first_payment:first.total,last_payment:last.total,total_interest:sumInterest,total_correction:sumCorrection,total_payments:sumPayments,remaining_balance:last.balance,insurance_monthly:insurance,client_label:$('#clientLabel').value.trim(),customer_id:$('#simCustomer').value||null,estimated_itbi:property*(Number(org.itbi_rate_pct)||0)/100,estimated_registry_fee:cartDetail.total,cartorio_detail:cartDetail,cartorio_uf:currentUf,is_first_home:currentFirstHome,fee_reference:org.fee_reference||'',schedule:rows,development_id:$('#simDevelopment').value||null,block_lot:$('#blockLot').value||null,lot_area:lotAreaVal,m2_price:(lotAreaVal&&lotAreaVal>0&&property>0)?(property/lotAreaVal):null,system_code:method,balloons_active:balloonsActive,balloon_freq:balloonFreq,balloon_count:balloonCount,balloon_amount:balloonAmount,total_balloons:totalBalloons,keys_active:keysActive,keys_amount:keysAmount,keys_month:keysMonth}
     }
     function updateResultMeta(){
       if(!currentSim)return;
@@ -3807,9 +4043,15 @@
         currentSim.m2_price=m2Val;
         metrics.push(['Valor do m²',`${currency(m2Val)} / m²`,`${new Intl.NumberFormat('pt-BR').format(area)} m² informados · Imóvel ${currency(currentSim.property)}`]);
       }
+      if (currentSim.total_balloons > 0) {
+        metrics.push(['Intermediárias (Balões)', currency(currentSim.total_balloons), `${currentSim.balloon_count}x de ${currency(currentSim.balloon_amount)} (freq. ${currentSim.balloon_freq}m)`]);
+      }
+      if (currentSim.keys_amount > 0) {
+        metrics.push(['Parcela de Chaves', currency(currentSim.keys_amount), `Vencimento projetado: mês ${currentSim.keys_month}`]);
+      }
       metrics.push(
-        ['1ª parcela',currency(currentSim.first_payment),'Inclui seguro informado'],
-        ['Última parcela',currency(currentSim.last_payment),'Estimativa no prazo'],
+        ['1ª parcela mensal',currency(currentSim.first_payment),'Inclui seguro informado'],
+        ['Última parcela mensal',currency(currentSim.last_payment),'Estimativa no prazo'],
         ['Juros + correção',currency(currentSim.total_interest+currentSim.total_correction),'Sem tarifas e custos externos'],
         ['ITBI estimado',currency(currentSim.estimated_itbi),org.fee_reference||'Alíquota configurada pela empresa'],
         ['Cartório estimado',currency(currentSim.estimated_registry_fee),cartSubtitle]
@@ -3843,8 +4085,22 @@
       }
       updateResultMeta();
       renderResultMetrics();
+      const sacoqAlertEl = $('#sacoq12AlertBox');
+      if (sacoqAlertEl) {
+        if (currentSim.method === 'SACOQ12') {
+          sacoqAlertEl.classList.remove('hidden');
+          sacoqAlertEl.innerHTML = `⚠️ <b>Nota Técnica de Engenharia Financeira (SACOQ12):</b> Este método capitaliza juros anualmente e liquida o resíduo acumulado na <b>última prestação (mês ${currentSim.term})</b>, projetando uma parcela final de <b>${currency(currentSim.last_payment)}</b>. Certifique-se de que o proponente está ciente da mecânica de liquidação do resíduo.`;
+        } else {
+          sacoqAlertEl.classList.add('hidden');
+        }
+      }
       const subset=currentSim.schedule.length>30?currentSim.schedule.filter((r,i)=>i<12||i%12===11||i===currentSim.schedule.length-1):currentSim.schedule;
-      $('#scheduleRows').innerHTML=subset.map(r=>`<tr><td>${r.n}</td><td>${currency(r.amort)}</td><td>${currency(r.interest)}</td><td>${currency(r.correction)}</td><td>${currency(r.insurance)}</td><td><b>${currency(r.total)}</b></td><td>${currency(r.balance)}</td></tr>`).join('');
+      $('#scheduleRows').innerHTML=subset.map(r=>{
+        let badges = '';
+        if (r.balloon > 0) badges += `<span class="tag amber" style="font-size:10px;margin-left:4px">+ Balão ${currency(r.balloon)}</span>`;
+        if (r.keys > 0) badges += `<span class="tag green" style="font-size:10px;margin-left:4px">+ Chaves ${currency(r.keys)}</span>`;
+        return `<tr><td>${r.n}</td><td>${currency(r.amort)}</td><td>${currency(r.interest)}</td><td>${currency(r.correction)}</td><td>${currency(r.insurance)}</td><td><b>${currency(r.total)}</b>${badges}</td><td>${currency(r.balance)}</td></tr>`;
+      }).join('');
       $('#simResult').classList.remove('hidden');
       $('#simResult').scrollIntoView({behavior:'smooth',block:'start'});
     }
@@ -3908,6 +4164,47 @@
       };
     }
 
+    // Trava de Atendimento Exclusivo (Holding Lock de 15 minutos)
+    if($('#btnSimLockUnit')) {
+      $('#btnSimLockUnit').onclick = async () => {
+        if(!selectedUnitForSim) return;
+        const u = selectedUnitForSim;
+        if(u.status === 'vendida') {
+          toast('Esta unidade já consta como vendida.');
+          return;
+        }
+        const now = Date.now();
+        const userName = user?.name || user?.email || 'Corretor';
+        if(u.locked_until && Number(u.locked_until) > now && u.locked_by !== userName) {
+          const diffMin = Math.ceil((Number(u.locked_until) - now) / 60000);
+          alert(`⚠️ Unidade em atendimento temporário por ${u.locked_by || 'outro corretor'}. Restam aproximadamente ${diffMin} minuto(s).`);
+          return;
+        }
+
+        // Se já está travado pelo próprio usuário, permite liberar
+        if(u.locked_until && Number(u.locked_until) > now && u.locked_by === userName) {
+          if(confirm('Deseja liberar a trava de atendimento desta unidade?')) {
+            u.locked_until = null;
+            u.locked_by = null;
+            await rest(`units?id=eq.${u.id}&${q()}`, { method: 'PATCH', body: JSON.stringify({ locked_until: null, locked_by: null }) });
+            await refreshView();
+            applySelectedUnitToSimulator(u);
+            toast('Trava de atendimento liberada.');
+          }
+          return;
+        }
+
+        // Aplicar lock de 15 minutos
+        const expiresAt = now + 15 * 60 * 1000;
+        u.locked_until = expiresAt;
+        u.locked_by = userName;
+        await rest(`units?id=eq.${u.id}&${q()}`, { method: 'PATCH', body: JSON.stringify({ locked_until: expiresAt, locked_by: userName }) });
+        await refreshView();
+        applySelectedUnitToSimulator(u);
+        toast(`Unidade ${u.unit_number} bloqueada com exclusividade por 15 minutos para seu atendimento!`);
+      };
+    }
+
     if($('#btnSimReserveUnit')) {
       $('#btnSimReserveUnit').onclick = () => {
         if(selectedUnitForSim) openStatusHistoryModal(selectedUnitForSim.id);
@@ -3923,6 +4220,66 @@
         if($('#simUnit')) $('#simUnit').value = '';
         applySelectedUnitToSimulator(null);
       };
+    }
+
+    // Toggle e Cálculo Dinâmico do Fluxo Comercial (Balões e Chaves)
+    const updateFlowLiveSummary = () => {
+      const propVal = val($('#simValue')?.value || '0');
+      const downVal = val($('#simDown')?.value || '0');
+      const bActive = Boolean($('#chkEnableBalloons')?.checked);
+      const bCount = bActive ? (Number($('#balloonCount')?.value) || 0) : 0;
+      const bAmt = bActive ? (val($('#balloonAmount')?.value) || 0) : 0;
+      const totalB = bCount * bAmt;
+
+      const kActive = Boolean($('#chkEnableKeys')?.checked);
+      const kAmt = kActive ? (val($('#keysAmount')?.value) || 0) : 0;
+
+      const financed = Math.max(0, propVal - downVal - totalB - kAmt);
+
+      if ($('#flowSummaryEntry')) $('#flowSummaryEntry').textContent = currency(downVal);
+      if ($('#flowSummaryBalloons')) $('#flowSummaryBalloons').textContent = currency(totalB) + (bCount ? ` (${bCount}x)` : '');
+      if ($('#flowSummaryKeys')) $('#flowSummaryKeys').textContent = currency(kAmt);
+      if ($('#flowSummaryFinanced')) $('#flowSummaryFinanced').textContent = currency(financed);
+    };
+
+    if($('#toggleCommercialFlow')) {
+      $('#toggleCommercialFlow').onclick = () => {
+        const content = $('#commercialFlowContent');
+        const chevron = $('#commercialFlowChevron');
+        if (content) {
+          const isHidden = content.classList.contains('hidden');
+          content.classList.toggle('hidden');
+          if (chevron) chevron.textContent = isHidden ? '▲ Recolher opções' : '＋ Expandir opções';
+        }
+      };
+    }
+
+    if($('#chkEnableBalloons')) {
+      $('#chkEnableBalloons').onchange = () => {
+        const checked = $('#chkEnableBalloons').checked;
+        $$('.balloon-field').forEach(el => el.classList.toggle('hidden', !checked));
+        updateFlowLiveSummary();
+      };
+    }
+
+    if($('#chkEnableKeys')) {
+      $('#chkEnableKeys').onchange = () => {
+        const checked = $('#chkEnableKeys').checked;
+        $$('.keys-field').forEach(el => el.classList.toggle('hidden', !checked));
+        updateFlowLiveSummary();
+      };
+    }
+
+    ['simValue', 'simDown', 'balloonCount', 'balloonAmount', 'keysAmount'].forEach(id => {
+      if ($('#'+id)) $('#'+id).addEventListener('input', updateFlowLiveSummary);
+    });
+
+    // Botão de Folha de Proposta Comercial Timbrada
+    if($('#btnCommercialProposalSheet')) {
+      $('#btnCommercialProposalSheet').onclick = () => openCommercialProposalModal();
+    }
+    if($('#btnCommercialProposalSheet2')) {
+      $('#btnCommercialProposalSheet2').onclick = () => openCommercialProposalModal();
     }
     $('#saveSettings').onclick=async()=>{try{await rest(`organizations?id=eq.${org.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({name:$('#companyName').value.trim(),brand_color:$('#brandColor').value,brand_logo_data_url:orgLogoData,disclaimer:$('#disclaimerText').value,correction_months:Number($('#defaultCorrection').value)||12,income_limit_pct:Number($('#incomeLimit').value)||30,itbi_rate_pct:Number($('#itbiRate').value)||0,registry_fee_estimate:Number($('#registryFee').value)||0,fee_reference:$('#feeReference').value.trim()})});await boot();toast('Configuração salva.')}catch(e){toast(e.message)}};
     $('#exportSims').onclick=()=>{const byMember=Object.fromEntries(members.map(x=>[x.user_id,x.email||x.user_id]));const byBranch=Object.fromEntries(currentBranches.map(x=>[x.id,x.name]));const rows=[['cliente','produto','tipo_imovel','metodo','valor_imovel','entrada','valor_financiado','prazo_meses','parcela_inicial','parcela_final','juros_totais','corretor','filial','data'],...simCache.map(x=>[x.client_label||'',x.product_type,x.property_subtype||'',x.method_code,x.property_value,x.entry_amount,x.financed_amount,x.term_months,x.first_payment,x.last_payment,x.total_interest,byMember[x.created_by]||'',byBranch[x.branch_id]||'Sem filial',x.created_at])];const s='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv;charset=utf-8'}));a.download='calcular-simulacoes.csv';a.click();URL.revokeObjectURL(a.href)};
