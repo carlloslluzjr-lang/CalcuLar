@@ -1,0 +1,1138 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101e35">
+  <title>Espelho de Vendas & Disponibilidade | CalcuLar</title>
+  <link rel="icon" href="./calcular-mark.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --navy: #101e35;
+      --navy2: #192b48;
+      --blue: #1468d4;
+      --blue-light: #eff6ff;
+      --green: #15803d;
+      --green-light: #dcfce7;
+      --green-text: #166534;
+      --amber: #b45309;
+      --amber-light: #fef3c7;
+      --amber-text: #92400e;
+      --red: #b91c1c;
+      --red-light: #fee2e2;
+      --red-text: #991b1b;
+      --sold: #475569;
+      --sold-light: #f1f5f9;
+      --sold-text: #334155;
+      --ink: #18243a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --bg: #f8fafc;
+      --white: #ffffff;
+      --shadow: 0 10px 30px rgba(16, 35, 61, 0.08);
+      --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      background: var(--navy);
+      color: var(--white);
+      padding: 16px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      height: 38px;
+      max-width: 130px;
+      object-fit: contain;
+    }
+    .brand-title {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .brand-title span { color: #38bdf8; }
+    .header-badges {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(34, 197, 94, 0.2);
+      color: #4ade80;
+      border: 1px solid rgba(74, 222, 128, 0.4);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      background: #4ade80;
+      border-radius: 50%;
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+    .btn-refresh {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: var(--white);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-refresh:hover { background: rgba(255,255,255,0.22); }
+
+    /* HERO SECTION */
+    .hero {
+      background: linear-gradient(180deg, var(--navy2) 0%, var(--navy) 100%);
+      color: var(--white);
+      padding: 34px 20px 42px;
+    }
+    .hero-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .hero-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+    .hero-title {
+      font-size: clamp(24px, 4vw, 36px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 8px;
+    }
+    .hero-meta {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 14px;
+      color: #cbd5e1;
+      margin-bottom: 12px;
+    }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 4px; }
+    .hero-desc {
+      font-size: 14px;
+      color: #94a3b8;
+      max-width: 780px;
+      line-height: 1.6;
+    }
+    .tag {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .tag-blue { background: #0284c7; color: #fff; }
+    .tag-green { background: #16a34a; color: #fff; }
+    .tag-amber { background: #d97706; color: #fff; }
+
+    /* MAIN CONTAINER */
+    .container {
+      max-width: 1200px;
+      margin: -24px auto 60px;
+      padding: 0 20px;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* STATS DASHBOARD */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--white);
+      border-radius: 12px;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .stat-val {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .stat-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .stat-disp .stat-val { color: var(--green); }
+    .stat-res .stat-val { color: var(--amber); }
+    .stat-sold .stat-val { color: var(--sold-text); }
+    .stat-tot .stat-val { color: var(--blue); }
+
+    /* PROGRESS BAR */
+    .progress-bar-card {
+      background: var(--white);
+      border-radius: 12px;
+      padding: 16px 20px;
+      border: 1px solid var(--line);
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .progress-track {
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+    }
+    .progress-fill-sold { background: #3b82f6; transition: width 0.4s ease; }
+    .progress-fill-res { background: #f59e0b; transition: width 0.4s ease; }
+    .progress-fill-disp { background: #22c55e; transition: width 0.4s ease; }
+    .progress-legend {
+      display: flex;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    /* FILTERS TOOLBAR */
+    .toolbar-card {
+      background: var(--white);
+      border-radius: 14px;
+      padding: 16px 20px;
+      border: 1px solid var(--line);
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .toolbar-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      flex: 1;
+      min-width: 220px;
+      height: 42px;
+      border: 1px solid #cbd6e2;
+      border-radius: 8px;
+      padding: 0 14px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .search-input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(20, 104, 212, 0.15); }
+    .filter-select {
+      height: 42px;
+      border: 1px solid #cbd6e2;
+      border-radius: 8px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--ink);
+    }
+    .status-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .pill-btn {
+      border: 1px solid #cbd6e2;
+      background: #f8fafc;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .pill-btn:hover { background: #e2e8f0; }
+    .pill-btn.active { background: var(--blue); color: var(--white); border-color: var(--blue); }
+    .view-toggle {
+      margin-left: auto;
+      display: flex;
+      border: 1px solid #cbd6e2;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .view-btn {
+      background: #fff;
+      border: none;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .view-btn.active { background: var(--navy); color: #fff; }
+
+    /* UNITS GRID VIEW */
+    .units-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .unit-card {
+      background: var(--white);
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .unit-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.08);
+    }
+    .unit-card-header {
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid var(--line);
+    }
+    .unit-id {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--navy);
+    }
+    .unit-block {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .unit-status-tag {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .st-disponivel { background: var(--green-light); color: var(--green-text); border: 1px solid #86efac; }
+    .st-reservada { background: var(--amber-light); color: var(--amber-text); border: 1px solid #fcd34d; }
+    .st-vendida { background: var(--sold-light); color: var(--sold-text); border: 1px solid #cbd5e1; }
+    .st-bloqueada { background: var(--red-light); color: var(--red-text); border: 1px solid #fca5a5; }
+
+    .unit-img-thumb {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      cursor: pointer;
+      display: block;
+      border-bottom: 1px solid var(--line);
+    }
+    .unit-card-body {
+      padding: 14px 16px;
+      flex: 1;
+    }
+    .unit-specs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .unit-spec-item {
+      background: #f8fafc;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #edf2f7;
+    }
+    .unit-spec-label { color: var(--muted); font-size: 10px; font-weight: 600; text-transform: uppercase; }
+    .unit-spec-val { font-weight: 700; color: var(--ink); margin-top: 1px; }
+
+    .unit-price-box {
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .unit-price-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .unit-price-val { font-size: 19px; font-weight: 800; color: var(--blue); }
+    .unit-meter-price { font-size: 11px; color: #64748b; }
+
+    .unit-card-footer {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-top: 1px solid var(--line);
+      display: flex;
+      gap: 8px;
+    }
+    .btn-action {
+      flex: 1;
+      height: 38px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn-interest { background: var(--blue); color: #fff; }
+    .btn-interest:hover { background: #0f52aa; }
+    .btn-disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+
+    /* UNITS TABLE VIEW */
+    .table-card {
+      background: var(--white);
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .table-wrap { overflow-x: auto; width: 100%; }
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+    .table th {
+      background: #f1f5f9;
+      padding: 12px 16px;
+      font-weight: 700;
+      color: var(--muted);
+      border-bottom: 1px solid var(--line);
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+    .table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: middle;
+    }
+    .table tbody tr:hover { background: #f8fafc; }
+
+    /* LIGHTBOX & MODAL */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 30, 53, 0.75);
+      display: none;
+      place-items: center;
+      padding: 20px;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.open { display: grid; }
+    .modal-card {
+      background: #fff;
+      border-radius: 16px;
+      max-width: 520px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+      position: relative;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: #f1f5f9;
+      border: none;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      color: #64748b;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+    footer {
+      text-align: center;
+      padding: 30px 20px;
+      color: var(--muted);
+      font-size: 13px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+    }
+    footer a { color: var(--blue); text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-inner">
+      <div class="brand-group">
+        <img src="./calcular-mark.svg" alt="CalcuLar" class="brand-logo" id="brandLogo">
+        <div>
+          <div class="brand-title" id="companyBrandTitle">Calcu<span>Lar</span></div>
+          <div style="font-size: 11px; opacity: 0.75">Espelho Oficial de Vendas & Disponibilidade</div>
+        </div>
+      </div>
+      <div class="header-badges">
+        <div class="live-badge">
+          <span class="live-dot"></span> Online em tempo real
+        </div>
+        <button class="btn-refresh" id="btnRefresh" title="Atualizar disponibilidade agora">
+          🔄 Atualizar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-eyebrow" id="heroCategory">Empreendimento</div>
+      <h1 class="hero-title" id="devName">Carregando empreendimento...</h1>
+      <div class="hero-meta">
+        <span class="tag tag-blue" id="devStage">Em Obras</span>
+        <span id="devLocation">📍 Localização</span>
+        <span id="devTotalUnits">🏢 Unidades</span>
+      </div>
+      <p class="hero-desc" id="devDesc"></p>
+    </div>
+  </section>
+
+  <!-- MAIN -->
+  <main class="container">
+    
+    <!-- STATS -->
+    <div class="stats-grid">
+      <div class="stat-card stat-tot">
+        <div class="stat-label">Total de Unidades <span>🏢</span></div>
+        <div class="stat-val" id="statTotal">0</div>
+        <div class="stat-sub" id="statTotalSub">Estoque total</div>
+      </div>
+      <div class="stat-card stat-disp">
+        <div class="stat-label">Disponíveis <span>🟢</span></div>
+        <div class="stat-val" id="statDisp">0</div>
+        <div class="stat-sub" id="statDispPct">0% do total</div>
+      </div>
+      <div class="stat-card stat-res">
+        <div class="stat-label">Reservadas <span>🟡</span></div>
+        <div class="stat-val" id="statRes">0</div>
+        <div class="stat-sub" id="statResPct">0% do total</div>
+      </div>
+      <div class="stat-card stat-sold">
+        <div class="stat-label">Vendidas <span>🔵</span></div>
+        <div class="stat-val" id="statSold">0</div>
+        <div class="stat-sub" id="statSoldPct">0% do total</div>
+      </div>
+    </div>
+
+    <!-- PROGRESS BAR -->
+    <div class="progress-bar-card">
+      <div class="progress-header">
+        <span>Progresso de Vendas</span>
+        <span id="progressSummary">0% comercializado</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill-sold" id="fillSold" style="width: 0%" title="Vendidas"></div>
+        <div class="progress-fill-res" id="fillRes" style="width: 0%" title="Reservadas"></div>
+        <div class="progress-fill-disp" id="fillDisp" style="width: 0%" title="Disponíveis"></div>
+      </div>
+      <div class="progress-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#22c55e"></span> Disponíveis</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span> Reservadas</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span> Vendidas</div>
+      </div>
+    </div>
+
+    <!-- FILTERS TOOLBAR -->
+    <div class="toolbar-card">
+      <div class="toolbar-row">
+        <input type="text" id="searchInput" class="search-input" placeholder="🔍 Buscar por número, lote, quadra ou bloco...">
+        <select id="filterBlock" class="filter-select">
+          <option value="">Todos os blocos/quadras</option>
+        </select>
+        <select id="filterCategory" class="filter-select">
+          <option value="">Todas as tipologias</option>
+          <option value="lote">Lote / Terreno</option>
+          <option value="apartamento">Apartamento</option>
+          <option value="casa">Casa</option>
+          <option value="casa_condominio">Casa em Condomínio</option>
+          <option value="sala_comercial">Sala Comercial</option>
+        </select>
+        <select id="filterSort" class="filter-select">
+          <option value="default">Ordem padrão</option>
+          <option value="price_asc">Menor valor</option>
+          <option value="price_desc">Maior valor</option>
+          <option value="area_asc">Menor área</option>
+          <option value="area_desc">Maior área</option>
+        </select>
+        <div class="view-toggle">
+          <button class="view-btn active" id="btnViewGrid" title="Visualização em Grade">🔲 Grade</button>
+          <button class="view-btn" id="btnViewTable" title="Visualização em Tabela">📋 Tabela</button>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <button class="pill-btn active" data-filter-status="">Todas (<span id="pillCountAll">0</span>)</button>
+        <button class="pill-btn" data-filter-status="disponivel">🟢 Disponíveis (<span id="pillCountDisp">0</span>)</button>
+        <button class="pill-btn" data-filter-status="reservada">🟡 Reservadas (<span id="pillCountRes">0</span>)</button>
+        <button class="pill-btn" data-filter-status="vendida">🔵 Vendidas (<span id="pillCountSold">0</span>)</button>
+      </div>
+    </div>
+
+    <!-- UNITS CONTAINER -->
+    <div id="unitsGridContainer" class="units-grid"></div>
+
+    <div id="unitsTableContainer" class="table-card" style="display: none">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Identificador</th>
+              <th>Bloco / Quadra</th>
+              <th>Tipologia</th>
+              <th>Área Privativa</th>
+              <th>Área Total</th>
+              <th>Valor (R$)</th>
+              <th>Situação</th>
+              <th style="text-align: right">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="unitsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="emptyState" class="empty-state" style="display: none">
+      <div class="empty-icon">🏢</div>
+      <h3>Nenhuma unidade encontrada</h3>
+      <p>Tente ajustar os filtros ou a busca acima para encontrar outras unidades.</p>
+    </div>
+
+  </main>
+
+  <!-- MODAL DE CONTATO / INTERESSE -->
+  <div class="modal-overlay" id="interestModal">
+    <div class="modal-card">
+      <button class="modal-close" id="btnCloseInterest">×</button>
+      <h2 style="font-size:20px;margin-bottom:6px" id="interestModalTitle">Tenho interesse nesta unidade</h2>
+      <p style="font-size:13px;color:#64748b;margin-bottom:16px" id="interestModalSubtitle"></p>
+      
+      <div style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px" id="interestUnitSummary"></div>
+
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <a id="btnWhatsappDirect" href="#" target="_blank" style="background:#22c55e;color:#fff;text-decoration:none;padding:12px;border-radius:10px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px">
+          💬 Conversar pelo WhatsApp
+        </a>
+        <div style="text-align:center;font-size:11px;color:#64748b">
+          Atendimento direto com a equipe de vendas autorizada.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX DE FOTOS -->
+  <div class="modal-overlay" id="lightboxModal">
+    <div class="modal-card" style="max-width:720px;padding:14px;text-align:center">
+      <button class="modal-close" id="btnCloseLightbox">×</button>
+      <img id="lightboxImg" src="" style="width:100%;max-height:75vh;object-fit:contain;border-radius:8px">
+      <div id="lightboxCaption" style="margin-top:10px;font-size:14px;font-weight:700;color:#1e293b"></div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <p>Espelho oficial de consulta pública de unidades e disponibilidade · Atualizado em tempo real.</p>
+    <p style="font-size: 11px; margin-top: 4px; opacity: 0.8">Tecnologia fornecida por <a href="./index.html">CalcuLar</a></p>
+  </footer>
+
+  <script src="./supabase-config.js"></script>
+  <script>
+    const cfg = window.CALCULAR_SUPABASE || {};
+    const currency = n => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(n) || 0);
+
+    const labelCategory = {
+      apartamento: 'Apartamento',
+      casa: 'Casa',
+      casa_condominio: 'Casa em Condomínio',
+      sobrado: 'Sobrado',
+      lote: 'Lote / Terreno',
+      cobertura: 'Cobertura',
+      studio: 'Studio / Kitnet',
+      sala_comercial: 'Sala Comercial',
+      galpao: 'Galpão',
+      outro: 'Outro'
+    };
+
+    const labelStage = {
+      breve_lancamento: 'Breve Lançamento',
+      lancamento: 'Lançamento',
+      em_obras: 'Em Obras',
+      pronto: 'Pronto para Morar',
+      entregue: 'Entregue'
+    };
+
+    let allUnits = [];
+    let currentDev = null;
+    let selectedStatusFilter = '';
+    let currentViewMode = 'grid'; // 'grid' | 'table'
+
+    function getParam(key) {
+      return new URLSearchParams(window.location.search).get(key);
+    }
+
+    // -------------------------------------------------------------------------
+    // CARREGAMENTO DE DADOS (SUPABASE REMOTO COM FALLBACK OFFLINE LOCAL)
+    // -------------------------------------------------------------------------
+    async function fetchAvailabilityData() {
+      const devId = getParam('id') || getParam('dev');
+
+      // 1. Tentar carregar do Supabase remoto se configurado
+      if (cfg.url && cfg.key) {
+        try {
+          const endpoint = cfg.url.replace(/\/$/, '');
+          const headers = {
+            apikey: cfg.key,
+            Authorization: 'Bearer ' + cfg.key
+          };
+
+          if (devId) {
+            // Tentar chamar RPC get_public_development_units
+            const rpcRes = await fetch(`${endpoint}/rest/v1/rpc/get_public_development_units`, {
+              method: 'POST',
+              headers: { ...headers, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ p_dev_id: devId })
+            });
+
+            if (rpcRes.ok) {
+              const data = await rpcRes.json();
+              if (data && data.development && !data.error) {
+                return {
+                  dev: data.development,
+                  units: data.units || []
+                };
+              }
+            }
+
+            // Fallback: consulta direta nas tabelas developments e units
+            const dRes = await fetch(`${endpoint}/rest/v1/developments?id=eq.${devId}&select=*`, { headers });
+            if (dRes.ok) {
+              const dRows = await dRes.json();
+              if (dRows.length) {
+                const uRes = await fetch(`${endpoint}/rest/v1/units?development_id=eq.${devId}&select=*&order=block.asc,unit_number.asc`, { headers });
+                const uRows = uRes.ok ? await uRes.json() : [];
+                return { dev: dRows[0], units: uRows };
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Erro ao consultar Supabase remoto, tentando store local:', e);
+        }
+      }
+
+      // 2. Fallback: carregar do localStorage (modo offline / teste local)
+      const rawStore = localStorage.getItem('calcular_admin_store_v1');
+      if (rawStore) {
+        try {
+          const store = JSON.parse(rawStore);
+          const dev = devId 
+            ? (store.deals || []).find(d => String(d.id) === String(devId))
+            : (store.deals || [])[0];
+
+          if (dev) {
+            const units = (store.units || []).filter(u => String(u.development_id) === String(dev.id));
+            return { dev, units };
+          }
+        } catch (err) {
+          console.error('Erro ao ler store local:', err);
+        }
+      }
+
+      return null;
+    }
+
+    // -------------------------------------------------------------------------
+    // RENDERIZAÇÃO DA PÁGINA
+    // -------------------------------------------------------------------------
+    function renderPage(dev, units) {
+      currentDev = dev;
+      allUnits = units || [];
+
+      // Informações do Empreendimento
+      document.title = `${dev.name} · Disponibilidade e Espelho de Vendas`;
+      document.getElementById('devName').textContent = dev.name;
+      document.getElementById('devStage').textContent = labelStage[dev.stage] || dev.stage || 'Em Obras';
+      document.getElementById('devLocation').textContent = `📍 ${dev.address ? dev.address + ' · ' : ''}${dev.city || '—'} / ${dev.state || '—'}`;
+      document.getElementById('devTotalUnits').textContent = `🏢 ${allUnits.length} unidades`;
+      document.getElementById('devDesc').textContent = dev.description || 'Confira abaixo todas as unidades disponíveis, metragens e valores atualizados em tempo real.';
+      document.getElementById('companyBrandTitle').innerHTML = dev.company_name ? `${dev.company_name}` : 'Calcu<span>Lar</span>';
+
+      if (dev.brand_color) {
+        document.documentElement.style.setProperty('--blue', dev.brand_color);
+      }
+
+      // Popular Blocos / Quadras no filtro
+      const blocks = Array.from(new Set(allUnits.map(u => u.block).filter(Boolean))).sort();
+      const blockSelect = document.getElementById('filterBlock');
+      const curBlockVal = blockSelect.value;
+      blockSelect.innerHTML = '<option value="">Todos os blocos/quadras</option>' + blocks.map(b => `<option value="${b}">${b}</option>`).join('');
+      blockSelect.value = curBlockVal;
+
+      // Atualizar Métricas e Progresso
+      updateMetrics();
+
+      // Renderizar Unidades
+      renderFilteredUnits();
+    }
+
+    function updateMetrics() {
+      const total = allUnits.length;
+      const disp = allUnits.filter(u => u.status === 'disponivel').length;
+      const res = allUnits.filter(u => u.status === 'reservada').length;
+      const sold = allUnits.filter(u => u.status === 'vendida').length;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statDisp').textContent = disp;
+      document.getElementById('statRes').textContent = res;
+      document.getElementById('statSold').textContent = sold;
+
+      const pDisp = total ? Math.round((disp / total) * 100) : 0;
+      const pRes = total ? Math.round((res / total) * 100) : 0;
+      const pSold = total ? Math.round((sold / total) * 100) : 0;
+
+      document.getElementById('statDispPct').textContent = `${pDisp}% do estoque`;
+      document.getElementById('statResPct').textContent = `${pRes}% do estoque`;
+      document.getElementById('statSoldPct').textContent = `${pSold}% do estoque`;
+
+      document.getElementById('fillDisp').style.width = pDisp + '%';
+      document.getElementById('fillRes').style.width = pRes + '%';
+      document.getElementById('fillSold').style.width = pSold + '%';
+      document.getElementById('progressSummary').textContent = `${pSold + pRes}% comercializado (${sold + res}/${total} un.)`;
+
+      document.getElementById('pillCountAll').textContent = total;
+      document.getElementById('pillCountDisp').textContent = disp;
+      document.getElementById('pillCountRes').textContent = res;
+      document.getElementById('pillCountSold').textContent = sold;
+    }
+
+    function getFilteredUnits() {
+      const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const block = document.getElementById('filterBlock').value;
+      const cat = document.getElementById('filterCategory').value;
+      const sort = document.getElementById('filterSort').value;
+
+      return allUnits.filter(u => {
+        if (selectedStatusFilter && u.status !== selectedStatusFilter) return false;
+        if (block && u.block !== block) return false;
+        if (cat && u.category !== cat) return false;
+        if (query) {
+          const matchNum = String(u.unit_number || '').toLowerCase().includes(query);
+          const matchBlk = String(u.block || '').toLowerCase().includes(query);
+          const matchCat = (labelCategory[u.category] || '').toLowerCase().includes(query);
+          if (!matchNum && !matchBlk && !matchCat) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        if (sort === 'price_asc') return (Number(a.base_price) || 0) - (Number(b.base_price) || 0);
+        if (sort === 'price_desc') return (Number(b.base_price) || 0) - (Number(a.base_price) || 0);
+        const areaA = Number(a.area_built) || Number(a.area_total) || 0;
+        const areaB = Number(b.area_built) || Number(b.area_total) || 0;
+        if (sort === 'area_asc') return areaA - areaB;
+        if (sort === 'area_desc') return areaB - areaA;
+        // Default: sort by block then unit number
+        if ((a.block || '') !== (b.block || '')) return (a.block || '').localeCompare(b.block || '');
+        return String(a.unit_number || '').localeCompare(String(b.unit_number || ''), undefined, { numeric: true });
+      });
+    }
+
+    function renderFilteredUnits() {
+      const filtered = getFilteredUnits();
+      const gridContainer = document.getElementById('unitsGridContainer');
+      const tableBody = document.getElementById('unitsTableBody');
+      const emptyState = document.getElementById('emptyState');
+
+      if (!filtered.length) {
+        gridContainer.style.display = 'none';
+        document.getElementById('unitsTableContainer').style.display = 'none';
+        emptyState.style.display = 'block';
+        return;
+      }
+
+      emptyState.style.display = 'none';
+
+      if (currentViewMode === 'grid') {
+        gridContainer.style.display = 'grid';
+        document.getElementById('unitsTableContainer').style.display = 'none';
+
+        gridContainer.innerHTML = filtered.map(u => {
+          const stClass = `st-${u.status || 'disponivel'}`;
+          const stLabel = u.status === 'disponivel' ? 'Disponível' : (u.status === 'reservada' ? 'Reservada' : (u.status === 'vendida' ? 'Vendida' : 'Bloqueada'));
+          const areaBuilt = u.area_built ? `${Number(u.area_built).toFixed(2)} m²` : '—';
+          const areaTotal = u.area_total ? `${Number(u.area_total).toFixed(2)} m²` : '—';
+          const coverImg = (u.images && u.images[0]?.url) ? u.images[0].url : '';
+          const isDisp = u.status === 'disponivel';
+
+          return `
+            <div class="unit-card">
+              ${coverImg ? `<img src="${coverImg}" class="unit-img-thumb" onclick="openLightbox('${coverImg}', '${esc(u.unit_number)}')">` : ''}
+              <div class="unit-card-header">
+                <div>
+                  <div class="unit-id">${esc(u.unit_number)}</div>
+                  <div class="unit-block">${esc(u.block || 'Geral')}</div>
+                </div>
+                <span class="unit-status-tag ${stClass}">${stLabel}</span>
+              </div>
+              <div class="unit-card-body">
+                <div class="unit-specs">
+                  <div class="unit-spec-item">
+                    <div class="unit-spec-label">Tipologia</div>
+                    <div class="unit-spec-val">${labelCategory[u.category] || esc(u.category)}</div>
+                  </div>
+                  <div class="unit-spec-item">
+                    <div class="unit-spec-label">Área Privativa</div>
+                    <div class="unit-spec-val">${areaBuilt}</div>
+                  </div>
+                  <div class="unit-spec-item">
+                    <div class="unit-spec-label">Área Total</div>
+                    <div class="unit-spec-val">${areaTotal}</div>
+                  </div>
+                  <div class="unit-spec-item">
+                    <div class="unit-spec-label">Fracionável</div>
+                    <div class="unit-spec-val">${u.allow_fractional ? 'Sim' : 'Não'}</div>
+                  </div>
+                </div>
+                <div class="unit-price-box">
+                  <div>
+                    <div class="unit-price-label">Valor de Tabela</div>
+                    <div class="unit-meter-price">${u.price_per_meter ? currency(u.price_per_meter)+'/m²' : ''}</div>
+                  </div>
+                  <div class="unit-price-val">${currency(u.base_price)}</div>
+                </div>
+              </div>
+              <div class="unit-card-footer">
+                ${isDisp ? `
+                  <button class="btn-action btn-interest" onclick="openInterestModal('${u.id}')">
+                    💬 Tenho Interesse
+                  </button>
+                ` : `
+                  <button class="btn-action btn-disabled" disabled>
+                    ${stLabel}
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        gridContainer.style.display = 'none';
+        document.getElementById('unitsTableContainer').style.display = 'block';
+
+        tableBody.innerHTML = filtered.map(u => {
+          const stClass = `st-${u.status || 'disponivel'}`;
+          const stLabel = u.status === 'disponivel' ? 'Disponível' : (u.status === 'reservada' ? 'Reservada' : (u.status === 'vendida' ? 'Vendida' : 'Bloqueada'));
+          const isDisp = u.status === 'disponivel';
+
+          return `
+            <tr>
+              <td><strong>${esc(u.unit_number)}</strong></td>
+              <td>${esc(u.block || '—')}</td>
+              <td>${labelCategory[u.category] || esc(u.category)}</td>
+              <td>${u.area_built ? Number(u.area_built).toFixed(2)+' m²' : '—'}</td>
+              <td>${u.area_total ? Number(u.area_total).toFixed(2)+' m²' : '—'}</td>
+              <td><b>${currency(u.base_price)}</b></td>
+              <td><span class="unit-status-tag ${stClass}">${stLabel}</span></td>
+              <td style="text-align: right">
+                ${isDisp ? `
+                  <button class="btn-action btn-interest" style="height:32px;padding:0 12px;font-size:12px" onclick="openInterestModal('${u.id}')">
+                    💬 Falar
+                  </button>
+                ` : `
+                  <span style="color:#94a3b8;font-size:12px">—</span>
+                `}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // -------------------------------------------------------------------------
+    // MODAIS DE CONTATO E LIGHTBOX
+    // -------------------------------------------------------------------------
+    function openInterestModal(unitId) {
+      const unit = allUnits.find(u => u.id === unitId);
+      if (!unit || !currentDev) return;
+
+      document.getElementById('interestModalTitle').textContent = `${unit.unit_number} (${labelCategory[unit.category] || unit.category})`;
+      document.getElementById('interestModalSubtitle').textContent = `Empreendimento ${currentDev.name} · ${unit.block || 'Quadra/Torre Geral'}`;
+      
+      const summaryHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span>Área: <b>${unit.area_built ? Number(unit.area_built).toFixed(2)+' m²' : (unit.area_total ? Number(unit.area_total).toFixed(2)+' m²' : '—')}</b></span>
+          <span style="font-size:16px;font-weight:800;color:#1468d4">${currency(unit.base_price)}</span>
+        </div>
+        <div style="font-size:11px;color:#64748b">
+          Situação: <b style="color:#15803d">DISPONÍVEL</b> para proposta ou reserva imediata.
+        </div>
+      `;
+      document.getElementById('interestUnitSummary').innerHTML = summaryHtml;
+
+      const whatsappMsg = encodeURIComponent(
+        `Olá! Vi o espelho de vendas do empreendimento *${currentDev.name}* e tenho interesse na unidade *${unit.unit_number}* (${unit.block || ''}) no valor de ${currency(unit.base_price)}. Gostaria de mais informações e condições de pagamento.`
+      );
+      document.getElementById('btnWhatsappDirect').href = `https://api.whatsapp.com/send?text=${whatsappMsg}`;
+
+      document.getElementById('interestModal').classList.add('open');
+    }
+
+    function openLightbox(url, title) {
+      document.getElementById('lightboxImg').src = url;
+      document.getElementById('lightboxCaption').textContent = title || '';
+      document.getElementById('lightboxModal').classList.add('open');
+    }
+
+    // -------------------------------------------------------------------------
+    // EVENTOS E INICIALIZAÇÃO
+    // -------------------------------------------------------------------------
+    document.getElementById('searchInput').oninput = renderFilteredUnits;
+    document.getElementById('filterBlock').onchange = renderFilteredUnits;
+    document.getElementById('filterCategory').onchange = renderFilteredUnits;
+    document.getElementById('filterSort').onchange = renderFilteredUnits;
+
+    document.querySelectorAll('[data-filter-status]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('[data-filter-status]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedStatusFilter = btn.dataset.filterStatus;
+        renderFilteredUnits();
+      };
+    });
+
+    document.getElementById('btnViewGrid').onclick = () => {
+      currentViewMode = 'grid';
+      document.getElementById('btnViewGrid').classList.add('active');
+      document.getElementById('btnViewTable').classList.remove('active');
+      renderFilteredUnits();
+    };
+    document.getElementById('btnViewTable').onclick = () => {
+      currentViewMode = 'table';
+      document.getElementById('btnViewTable').classList.add('active');
+      document.getElementById('btnViewGrid').classList.remove('active');
+      renderFilteredUnits();
+    };
+
+    document.getElementById('btnCloseInterest').onclick = () => document.getElementById('interestModal').classList.remove('open');
+    document.getElementById('interestModal').onclick = e => { if (e.target.id === 'interestModal') e.target.classList.remove('open'); };
+
+    document.getElementById('btnCloseLightbox').onclick = () => document.getElementById('lightboxModal').classList.remove('open');
+    document.getElementById('lightboxModal').onclick = e => { if (e.target.id === 'lightboxModal') e.target.classList.remove('open'); };
+
+    document.getElementById('btnRefresh').onclick = async () => {
+      const btn = document.getElementById('btnRefresh');
+      btn.innerHTML = '🔄 Atualizando...';
+      const data = await fetchAvailabilityData();
+      if (data && data.dev) {
+        renderPage(data.dev, data.units);
+      }
+      setTimeout(() => { btn.innerHTML = '🔄 Atualizar'; }, 600);
+    };
+
+    // Polling automático leve a cada 15 segundos para manter em tempo real
+    setInterval(async () => {
+      const data = await fetchAvailabilityData();
+      if (data && data.dev) {
+        renderPage(data.dev, data.units);
+      }
+    }, 15000);
+
+    // Boot inicial
+    (async function init() {
+      const data = await fetchAvailabilityData();
+      if (data && data.dev) {
+        renderPage(data.dev, data.units);
+      } else {
+        document.getElementById('devName').textContent = 'Nenhum empreendimento selecionado';
+        document.getElementById('devDesc').textContent = 'Passe o parâmetro ?id=ID_DO_EMPREENDIMENTO na URL para carregar o espelho de vendas.';
+      }
+    })();
+  </script>
+</body>
+</html>

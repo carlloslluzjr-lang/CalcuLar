@@ -1953,6 +1953,8 @@
           <td><b>${currency(x.reference_value)}</b></td>
           <td>
             <div class="actions">
+              <button class="btn small" data-dev-link="${x.id}" title="Link público de disponibilidade e espelho de vendas (somente visualização)">🔗 Espelho Público</button>
+              <button class="btn small" data-dev-copy-link="${x.id}" title="Copiar link público com 1 clique">📋 Copiar</button>
               <button class="btn small primary" data-dev-import-excel="${x.id}" title="Subir planilha Excel com as unidades deste empreendimento">📥 Importar Excel</button>
               <button class="btn small" data-dev-view-units="${x.id}" title="Ver e gerenciar unidades deste empreendimento">Unidades (${unitCount})</button>
               <button class="btn small" data-dev-edit="${x.id}" title="Editar dados do empreendimento">Editar</button>
@@ -1961,6 +1963,20 @@
           </td>
         </tr>`;
       }).join('') : '<tr><td colspan="6" class="empty">Nenhum empreendimento cadastrado.</td></tr>';
+
+      $$('[data-dev-link]').forEach(b => b.onclick = () => openPublicShowcaseModal(b.dataset.devLink));
+
+      $$('[data-dev-copy-link]').forEach(b => b.onclick = () => {
+        const devId = b.dataset.devCopyLink;
+        const dev = currentDeals.find(d => d.id === devId);
+        const baseUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '');
+        const publicUrl = `${baseUrl}/disponibilidade.html?id=${devId}`;
+        navigator.clipboard.writeText(publicUrl).then(() => {
+          toast(`Link público do empreendimento "${dev?.name}" copiado! Pronto para compartilhar.`);
+        }).catch(() => {
+          openPublicShowcaseModal(devId);
+        });
+      });
 
       $$('[data-dev-import-excel]').forEach(b => b.onclick = () => openExcelImportModal(b.dataset.devImportExcel));
 
@@ -1978,6 +1994,77 @@
         await refreshView();
         toast('Empreendimento removido.');
       });
+    }
+
+    // -------------------------------------------------------------------------
+    // MODAL DE COMPARTILHAMENTO DO LINK PÚBLICO DE DISPONIBILIDADE (ESPELHO)
+    // -------------------------------------------------------------------------
+    function openPublicShowcaseModal(devId){
+      const dev = currentDeals.find(d => d.id === devId);
+      if (!dev) return;
+
+      const baseUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '');
+      const publicUrl = `${baseUrl}/disponibilidade.html?id=${dev.id}`;
+      const devUnits = (currentUnits || []).filter(u => u.development_id === dev.id);
+      const dispCount = devUnits.filter(u => u.status === 'disponivel').length;
+      const resCount = devUnits.filter(u => u.status === 'reservada').length;
+      const soldCount = devUnits.filter(u => u.status === 'vendida').length;
+
+      const whatsappMsg = encodeURIComponent(
+        `Olá! Veja o espelho de vendas oficial e a disponibilidade de unidades do empreendimento *${dev.name}* em tempo real:\n${publicUrl}`
+      );
+
+      const html = `
+        <div style="background:#f8fafc;padding:16px;border-radius:12px;border:1px solid #e2e8f0;margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <strong style="font-size:16px;color:#101e35">${esc(dev.name)}</strong>
+            <span class="tag ${tagClassDevStage[dev.stage] || 'blue'}">${labelDevStage[dev.stage] || dev.stage || 'Em Obras'}</span>
+          </div>
+          <div style="font-size:12px;color:#64748b;margin-bottom:10px">
+            📍 ${dev.city || '—'} / ${dev.state || '—'} · ${devUnits.length} unidades cadastradas
+          </div>
+          <div style="display:flex;gap:8px;font-size:11px;font-weight:700">
+            <span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:6px">🟢 ${dispCount} Disponíveis</span>
+            <span style="background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:6px">🟡 ${resCount} Reservadas</span>
+            <span style="background:#f1f5f9;color:#334155;padding:3px 8px;border-radius:6px">🔵 ${soldCount} Vendidas</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label style="font-weight:700;font-size:13px;display:flex;justify-content:space-between">
+            <span>Link Público de Contemplação & Espelho de Vendas</span>
+            <span style="color:#15803d;font-weight:600">✓ Somente leitura</span>
+          </label>
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <input id="showcaseLinkInput" value="${publicUrl}" readonly style="font-family:monospace;font-size:12px;background:#f8fafc;flex:1;height:42px;border:1px solid #cbd6e2;border-radius:8px;padding:0 12px">
+            <button type="button" class="btn primary" id="btnCopyShowcaseLink">📋 Copiar Link</button>
+          </div>
+          <p style="font-size:11px;color:#64748b;margin-top:6px">
+            Este link permite que corretores, imobiliárias e clientes visualizem a disponibilidade, metragens e valores em tempo real, <b>sem nenhuma permissão de alteração</b>.
+          </p>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px">
+          <a href="${publicUrl}" target="_blank" class="btn" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px">
+            ↗️ Abrir Espelho
+          </a>
+          <a href="https://api.whatsapp.com/send?text=${whatsappMsg}" target="_blank" class="btn" style="background:#22c55e;color:#fff;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px">
+            💬 Enviar no WhatsApp
+          </a>
+        </div>
+      `;
+
+      openModal('Espelho de Vendas Público', 'Link exclusivo para consulta e contemplação de unidades em tempo real.', html, () => {}, { wide: false });
+
+      if ($('#btnCopyShowcaseLink')) {
+        $('#btnCopyShowcaseLink').onclick = () => {
+          const input = $('#showcaseLinkInput');
+          input.select();
+          navigator.clipboard.writeText(publicUrl).then(() => {
+            toast('Link público copiado para a área de transferência!');
+          });
+        };
+      }
     }
 
     // -------------------------------------------------------------------------
