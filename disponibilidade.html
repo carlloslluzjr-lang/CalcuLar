@@ -758,11 +758,67 @@
     // -------------------------------------------------------------------------
     // CARREGAMENTO DE DADOS (SUPABASE REMOTO COM FALLBACK OFFLINE LOCAL)
     // -------------------------------------------------------------------------
+    const DEFAULT_SEED_DATA = {
+      dev: {
+        id: 'deal-1',
+        name: 'Residencial Jardim das Flores',
+        product_type: 'imovel',
+        stage: 'em_obras',
+        address: 'Av. das Flores, 1200',
+        city: 'São Paulo',
+        state: 'SP',
+        description: 'Condomínio fechado com lazer completo, segurança 24h e infraestrutura moderna.',
+        units_count: 4,
+        reference_value: 450000,
+        company_name: 'CalcuLar Incorporações',
+        brand_color: '#1468d4'
+      },
+      units: [
+        { id: 'unit-1', development_id: 'deal-1', block: 'Torre A', unit_number: 'Apto 101', category: 'apartamento', area_built: 68.5, area_total: 82.0, base_price: 380000, price_per_meter: 5547.45, status: 'disponivel', allow_fractional: false, features: { bedrooms: 2, suites: 1, parking: 1 }, notes: 'Sol da manhã com varanda gourmet.' },
+        { id: 'unit-2', development_id: 'deal-1', block: 'Torre A', unit_number: 'Apto 102', category: 'apartamento', area_built: 85.0, area_total: 104.0, base_price: 495000, price_per_meter: 5823.53, status: 'reservada', allow_fractional: false, features: { bedrooms: 3, suites: 1, parking: 2 }, notes: 'Unidade de canto em processo de proposta.' },
+        { id: 'unit-3', development_id: 'deal-1', block: 'Torre B', unit_number: 'Apto 201', category: 'apartamento', area_built: 68.5, area_total: 82.0, base_price: 390000, price_per_meter: 5693.43, status: 'vendida', allow_fractional: false, features: { bedrooms: 2, suites: 1, parking: 1 }, notes: 'Vendida no lançamento.' },
+        { id: 'unit-4', development_id: 'deal-1', block: 'Quadra L', unit_number: 'Lote 14', category: 'lote', area_built: null, area_total: 250.0, base_price: 150000, price_per_meter: 600.00, status: 'disponivel', allow_fractional: true, min_fractional_area: 125.0, notes: 'Lote plano pronto para construir, permite compra fracionada.' }
+      ]
+    };
+
     async function fetchAvailabilityData() {
       const devId = getParam('id') || getParam('dev');
 
-      // 1. Tentar carregar do Supabase remoto se configurado
-      if (cfg.url && cfg.key) {
+      function getLocalStoreData() {
+        const rawStore = localStorage.getItem('calcular_admin_store_v1');
+        if (rawStore) {
+          try {
+            const store = JSON.parse(rawStore);
+            const dev = devId 
+              ? (store.deals || []).find(d => String(d.id) === String(devId))
+              : (store.deals || [])[0];
+
+            if (dev) {
+              const units = (store.units || []).filter(u => String(u.development_id) === String(dev.id));
+              return {
+                dev: {
+                  ...dev,
+                  company_name: store.org?.name || 'CalcuLar',
+                  brand_color: store.org?.brand_color || '#1468d4'
+                },
+                units
+              };
+            }
+          } catch (err) {
+            console.error('Erro ao ler store local:', err);
+          }
+        }
+        return null;
+      }
+
+      // 1. Se o ID for de formato local ou se existir no localStorage, usar imediatamente
+      const local = getLocalStoreData();
+      if (local && (!devId || devId.startsWith('deal-') || local.units.length > 0)) {
+        return local;
+      }
+
+      // 2. Tentar carregar do Supabase remoto se configurado e com ID remoto
+      if (cfg.url && cfg.key && devId && !devId.startsWith('deal-')) {
         try {
           const endpoint = cfg.url.replace(/\/$/, '');
           const headers = {
@@ -770,59 +826,38 @@
             Authorization: 'Bearer ' + cfg.key
           };
 
-          if (devId) {
-            // Tentar chamar RPC get_public_development_units
-            const rpcRes = await fetch(`${endpoint}/rest/v1/rpc/get_public_development_units`, {
-              method: 'POST',
-              headers: { ...headers, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ p_dev_id: devId })
-            });
+          const rpcRes = await fetch(`${endpoint}/rest/v1/rpc/get_public_development_units`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_dev_id: devId })
+          });
 
-            if (rpcRes.ok) {
-              const data = await rpcRes.json();
-              if (data && data.development && !data.error) {
-                return {
-                  dev: data.development,
-                  units: data.units || []
-                };
-              }
+          if (rpcRes.ok) {
+            const data = await rpcRes.json();
+            if (data && data.development && !data.error) {
+              return {
+                dev: data.development,
+                units: data.units || []
+              };
             }
+          }
 
-            // Fallback: consulta direta nas tabelas developments e units
-            const dRes = await fetch(`${endpoint}/rest/v1/developments?id=eq.${devId}&select=*`, { headers });
-            if (dRes.ok) {
-              const dRows = await dRes.json();
-              if (dRows.length) {
-                const uRes = await fetch(`${endpoint}/rest/v1/units?development_id=eq.${devId}&select=*&order=block.asc,unit_number.asc`, { headers });
-                const uRows = uRes.ok ? await uRes.json() : [];
-                return { dev: dRows[0], units: uRows };
-              }
+          const dRes = await fetch(`${endpoint}/rest/v1/developments?id=eq.${devId}&select=*`, { headers });
+          if (dRes.ok) {
+            const dRows = await dRes.json();
+            if (dRows.length) {
+              const uRes = await fetch(`${endpoint}/rest/v1/units?development_id=eq.${devId}&select=*&order=block.asc,unit_number.asc`, { headers });
+              const uRows = uRes.ok ? await uRes.json() : [];
+              return { dev: dRows[0], units: uRows };
             }
           }
         } catch (e) {
-          console.warn('Erro ao consultar Supabase remoto, tentando store local:', e);
+          console.warn('Erro ao consultar Supabase remoto, usando dados de fallback:', e);
         }
       }
 
-      // 2. Fallback: carregar do localStorage (modo offline / teste local)
-      const rawStore = localStorage.getItem('calcular_admin_store_v1');
-      if (rawStore) {
-        try {
-          const store = JSON.parse(rawStore);
-          const dev = devId 
-            ? (store.deals || []).find(d => String(d.id) === String(devId))
-            : (store.deals || [])[0];
-
-          if (dev) {
-            const units = (store.units || []).filter(u => String(u.development_id) === String(dev.id));
-            return { dev, units };
-          }
-        } catch (err) {
-          console.error('Erro ao ler store local:', err);
-        }
-      }
-
-      return null;
+      // 3. Fallback no local store ou nos dados semente
+      return local || DEFAULT_SEED_DATA;
     }
 
     // -------------------------------------------------------------------------

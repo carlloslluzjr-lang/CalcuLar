@@ -101,6 +101,7 @@
             <p>Controle de unidades, disponibilidade, fotos, preços e simulação direta para construtoras e loteadoras.</p>
           </div>
           <div class="actions">
+            <button class="btn" id="btnUnitsViewShowcase" style="background:#0284c7;border-color:#0284c7;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px" title="Ver link e espelho público de disponibilidade das unidades">🔗 Disponibilidade Online</button>
             <button class="btn" data-goto="pricing">🏷 Tabelas e Regras</button>
             <button class="btn primary" id="btnAddUnit">＋ Nova unidade</button>
           </div>
@@ -1952,11 +1953,11 @@
           <td><b style="color:#1468d4">${unitCount}</b> unid.</td>
           <td><b>${currency(x.reference_value)}</b></td>
           <td>
-            <div class="actions">
-              <button class="btn small" data-dev-link="${x.id}" title="Link público de disponibilidade e espelho de vendas (somente visualização)">🔗 Espelho Público</button>
-              <button class="btn small" data-dev-copy-link="${x.id}" title="Copiar link público com 1 clique">📋 Copiar</button>
-              <button class="btn small primary" data-dev-import-excel="${x.id}" title="Subir planilha Excel com as unidades deste empreendimento">📥 Importar Excel</button>
-              <button class="btn small" data-dev-view-units="${x.id}" title="Ver e gerenciar unidades deste empreendimento">Unidades (${unitCount})</button>
+            <div class="actions" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <button class="btn small" data-dev-view-units="${x.id}" title="Ver e gerenciar unidades deste empreendimento" style="font-weight:700">🏢 Unidades (${unitCount})</button>
+              <button class="btn small primary" data-dev-link="${x.id}" title="Visualizar mapa e espelho público de disponibilidade das unidades" style="background:#0284c7;border-color:#0284c7;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:4px">🔗 Disponibilidade</button>
+              <button class="btn small" data-dev-copy-link="${x.id}" title="Copiar link de disponibilidade para compartilhar" style="display:inline-flex;align-items:center;gap:4px">📋 Copiar Link</button>
+              <button class="btn small" data-dev-import-excel="${x.id}" title="Subir planilha Excel com as unidades deste empreendimento">📥 Importar Excel</button>
               <button class="btn small" data-dev-edit="${x.id}" title="Editar dados do empreendimento">Editar</button>
               <button class="btn small danger" data-deal-del="${x.id}">Excluir</button>
             </div>
@@ -2347,6 +2348,11 @@
 
         await refreshView();
         toast(`Empreendimento "${name}" cadastrado com sucesso com ${stagedUnits.length} unidades registradas!`);
+        if (devId) {
+          setTimeout(() => {
+            openPublicShowcaseModal(devId);
+          }, 350);
+        }
       }, { wide: true });
 
       // Configuração de abas
@@ -2705,6 +2711,18 @@
           <div class="field col6"><label>Unidades estimadas</label><input id="editDUnits" type="number" value="${dev.units_count||''}"></div>
           <div class="field col6"><label>Valor de referência (R$)</label><input id="editDValue" type="number" step="0.01" value="${dev.reference_value||''}"></div>
           <div class="field col12"><label>Descrição / Apresentação</label><textarea id="editDDesc" rows="3">${esc(dev.description||'')}</textarea></div>
+          <div class="field col12" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:12px;margin:8px 0">
+            <label style="color:#0369a1;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span>🔗 Link Público de Disponibilidade (Espelho de Vendas)</span>
+              <span style="font-size:11px;font-weight:600;color:#0284c7">✓ Apenas contemplação online</span>
+            </label>
+            <div style="display:flex;gap:8px">
+              <input id="editDevPublicUrl" value="${window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '')}/disponibilidade.html?id=${dev.id}" readonly style="background:#fff;font-size:12px;font-family:monospace;flex:1;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:6px">
+              <button type="button" class="btn small primary" style="background:#0284c7;border-color:#0284c7;color:#fff" onclick="navigator.clipboard.writeText(document.getElementById('editDevPublicUrl').value).then(()=>toast('Link de disponibilidade copiado!'))">📋 Copiar Link</button>
+              <a href="${window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '')}/disponibilidade.html?id=${dev.id}" target="_blank" class="btn small" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px">↗️ Abrir</a>
+            </div>
+            <p style="font-size:11px;color:#64748b;margin:6px 0 0 0">Qualquer pessoa que acessar este link verá as unidades, metragens, preços e status atualizados em tempo real, sem acesso de edição.</p>
+          </div>
           <div class="field col12"><label class="check"><input type="checkbox" id="editDArchived" ${dev.archived?'checked':''}> Empreendimento arquivado</label></div>
         </div>
       `, async () => {
@@ -3851,6 +3869,11 @@
     $('#inviteMember').onclick=()=>openModal('Convidar membro','Cria um convite por e-mail; a entrega automática será ligada depois de configurar e-mail no Supabase.',`<div class="field"><label>E-mail do membro</label><input id="inviteEmail" type="email" placeholder="pessoa@empresa.com.br"></div><div class="field"><label>Papel</label><select id="inviteRole"><option value="manager">Gestor</option><option value="broker">Corretor</option><option value="viewer">Consulta</option></select></div>`,async()=>{const email=$('#inviteEmail').value.trim().toLowerCase();if(!email.includes('@'))throw Error('Informe um e-mail válido.');const d=await rest('rpc/create_org_invitation',{method:'POST',body:JSON.stringify({p_organization_id:org.id,p_email:email,p_role:$('#inviteRole').value})});const link=`${location.origin}${location.pathname}?invite=${d}`;setTimeout(()=>openModal('Convite gerado','Copie e envie este link ao membro. Ele deve entrar com o mesmo e-mail convidado.',`<div class="field"><label>Link de convite</label><input id="inviteLink" value="${esc(link)}" readonly></div>`,async()=>{await navigator.clipboard?.writeText(link);toast('Link copiado.')}),30)});
     $('#homeLink').onclick=()=>navigate('dashboard');
     if($('#btnAddUnit')) $('#btnAddUnit').onclick=()=>openUnitModal();
+    if($('#btnUnitsViewShowcase')) $('#btnUnitsViewShowcase').onclick=()=>{
+      const selectedDev = $('#filterUnitDev')?.value || (currentDeals && currentDeals[0] ? currentDeals[0].id : null);
+      if(selectedDev) openPublicShowcaseModal(selectedDev);
+      else toast('Nenhum empreendimento selecionado.');
+    };
     if($('#btnAddPriceTable')) $('#btnAddPriceTable').onclick=()=>openPriceTableModal();
     if($('#btnAddCommercialRule')) $('#btnAddCommercialRule').onclick=()=>openCommercialRuleModal();
 
