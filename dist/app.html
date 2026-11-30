@@ -24,7 +24,7 @@
   </style>
 </head>
 <body>
-  <section id="authScreen" class="login-layout">
+  <section id="authScreen" class="login-layout hidden">
     <div class="hero"><a class="logo" href="./" aria-label="CalcuLar página inicial"><img src="./calcular-mark.svg" alt=""><b class="logo-word"><span class="logo-base">Calcu</span><span class="logo-accent">Lar</span></b></a><div class="hero-copy"><span class="pill">simulação imobiliária inteligente</span><h1>Mais cenários.<br><em>Decisões melhores.</em></h1><p>Uma plataforma de crédito imobiliário configurável para corretores, imobiliárias, construtoras e loteadoras.</p></div><div class="hero-footer">CalcuLar · Acesso seguro à sua empresa<br><a href="./" style="color:#a8cfdf">← Voltar para o site</a></div></div>
     <div class="auth-wrap"><div class="auth-card">
       <div id="configMissing" class="hidden"><div class="eyebrow">Primeiro acesso</div><h2>Conectar o Supabase</h2><p>O banco ainda não está configurado neste deploy. Adicione a URL do projeto e a chave publicável para iniciar.</p><div class="field"><label for="cfgUrl">Project URL</label><input id="cfgUrl" placeholder="https://seu-projeto.supabase.co"></div><div class="field"><label for="cfgKey">Chave publicável (anon/publishable)</label><input id="cfgKey" autocomplete="off" placeholder="sb_publishable_… ou anon key"></div><button class="btn primary full" id="saveLocalConfig">Conectar neste navegador</button><div class="notice">Esta configuração de teste fica apenas neste navegador. Para todos os usuários usarem o mesmo banco, configure <code>supabase-config.js</code> antes de publicar. Nunca use a chave <code>service_role</code> no navegador.</div></div>
@@ -48,7 +48,7 @@
         </div><div class="notice" style="margin-top:10px">Login administrativo com permissão de proprietário (owner) e gestão completa do sistema.</div></div>
     </div></div>
   </section>
-  <div id="appShell" class="main-app hidden">
+  <div id="appShell" class="main-app">
     <aside class="sidebar"><button type="button" class="logo logo-home" data-view="dashboard" aria-label="CalcuLar: voltar à visão geral"><img src="./calcular-mark.svg" alt=""><div><b class="logo-word"><span class="logo-base">Calcu</span><span class="logo-accent">Lar</span></b><small class="brand-caption">plataforma imobiliária</small></div></button><button class="org-switch" id="orgSwitch"><small>EMPRESA ATIVA</small><strong id="orgName">Selecionar empresa</strong></button>
       <div class="navgroup"><label>Operação</label><nav class="nav"><button class="active" data-view="dashboard"><span class="ico">⌂</span>Visão geral</button><button data-view="simulator"><span class="ico">▦</span>Simulador</button><button data-view="units"><span class="ico">⊞</span>Unidades e Vendas</button>
           <button data-view="customers"><span class="ico">♧</span>Clientes e leads</button><button data-view="proposals"><span class="ico">◇</span>Propostas</button></nav></div>
@@ -1432,7 +1432,7 @@
       setSession(session);
       try { sessionStorage.setItem('calcular_authenticated', '1'); } catch {}
       await boot();
-      toast(`Bem-vindo, ${cleanName}! Login efetuado com sucesso.`);
+      toast(`Bem-vindo, ${cleanName}! Acesso direto liberado.`);
     }
 
     async function loginAsAdmin(){
@@ -4399,37 +4399,8 @@
 
     async function init(){
       updateIndicesOnline();
-      const params=new URLSearchParams(location.search);
-      if(params.has('logout') || params.has('login')){
-        try { sessionStorage.removeItem('calcular_authenticated'); } catch {}
-        localStorage.removeItem(KEY);
-        session=null;
-      }
-      const stored = JSON.parse(localStorage.getItem(KEY)||'null');
-      let isAuthenticated = false;
-      try {
-        isAuthenticated = (sessionStorage.getItem('calcular_authenticated') === '1');
-      } catch {}
-
-      // Se o usuário já se autenticou ativamente nesta sessão de navegador:
-      if(stored?.access_token && isAuthenticated && !params.has('login') && !params.has('auth')){
-        session=stored;
-        await boot();
-        return;
-      }
-
-      // Modo de teste ou primeiro acesso: prepara formulário de login visível com credenciais de teste
-      const c=cfg();
-      if($('#cfgUrl')) $('#cfgUrl').value=c.url||'';
-      if($('#cfgKey')) $('#cfgKey').value=c.key||'';
-      
-      const plans={individual:'Individual',equipe:'Equipe',enterprise:'Enterprise'},plan=plans[params.get('plano')];
-      if(plan && $('#requestedPlan')){
-        $('#requestedPlan').textContent=`Plano escolhido: ${plan}. Você poderá confirmar essa opção quando os cadastros e os planos comerciais estiverem ativos.`;
-        $('#requestedPlan').classList.remove('hidden');
-      }
-      showAuth();
-      setAuthMode(params.get('acao')==='cadastro'?'signup':'email');
+      // ENTRADA DIRETA NO SISTEMA: Entra imediatamente como Administrador sem pedir login ou senha
+      await loginAsAdmin();
     }
     init();
   </script>
