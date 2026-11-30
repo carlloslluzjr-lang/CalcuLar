@@ -29,11 +29,23 @@
     <div class="auth-wrap"><div class="auth-card">
       <div id="configMissing" class="hidden"><div class="eyebrow">Primeiro acesso</div><h2>Conectar o Supabase</h2><p>O banco ainda não está configurado neste deploy. Adicione a URL do projeto e a chave publicável para iniciar.</p><div class="field"><label for="cfgUrl">Project URL</label><input id="cfgUrl" placeholder="https://seu-projeto.supabase.co"></div><div class="field"><label for="cfgKey">Chave publicável (anon/publishable)</label><input id="cfgKey" autocomplete="off" placeholder="sb_publishable_… ou anon key"></div><button class="btn primary full" id="saveLocalConfig">Conectar neste navegador</button><div class="notice">Esta configuração de teste fica apenas neste navegador. Para todos os usuários usarem o mesmo banco, configure <code>supabase-config.js</code> antes de publicar. Nunca use a chave <code>service_role</code> no navegador.</div></div>
       <div id="authForm" class="hidden"><div class="eyebrow">Bem-vindo ao CalcuLar</div><h2 id="authTitle">Acesse sua conta</h2><p>Use seu e-mail ou telefone para entrar na empresa.</p><div id="requestedPlan" class="message hidden"></div><div id="backendPending" class="notice hidden">O Supabase já está conectado, mas o banco ainda aguarda a aplicação da migração CalcuLar pelo administrador do projeto. Login e cadastro ficam indisponíveis até essa etapa.</div><div class="auth-tabs"><button class="active" data-auth="email">E-mail</button><button data-auth="phone">Telefone</button><button data-auth="signup">Criar conta</button></div>
-        <div id="emailFields"><div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="admin@calcular.com.br" value="admin@calcular.com.br"></div><div class="field"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="admin123" value="admin123"></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;color:#1e40af;background:#eff6ff;padding:8px 12px;border-radius:6px;border:1px solid #bfdbfe"><span>👑 <b>Login Administrador:</b> admin@calcular.com.br</span><span>🔑 <b>Senha:</b> admin123</span></div></div>
+        <div id="emailFields"><div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="admin@calcular.com.br" value="admin@calcular.com.br"></div><div class="field"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="admin123" value="admin123"></div><div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin-top:10px;font-size:12px;color:#1e40af">
+          <div style="font-weight:700;display:flex;justify-content:space-between;margin-bottom:4px">
+            <span>🟢 Ambiente de Teste Local Ativo</span>
+            <span>Acesso Total Liberado</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:4px">
+            <div><b>E-mail:</b> <code style="background:#fff;padding:2px 6px;border-radius:4px">admin@calcular.com.br</code></div>
+            <div><b>Senha:</b> <code style="background:#fff;padding:2px 6px;border-radius:4px">admin123</code></div>
+          </div>
+        </div></div>
         <div id="phoneFields" class="hidden"><div class="field"><label for="phone">Telefone com código do país</label><input id="phone" type="tel" autocomplete="tel" placeholder="+55 11 99999-9999"></div><div class="field" id="otpField"><label for="otp">Código recebido por SMS</label><input id="otp" inputmode="numeric" placeholder="Código de verificação"></div><button id="sendOtp" type="button" class="btn small">Enviar código SMS</button></div>
         <div id="signupFields" class="hidden"><div class="field"><label for="fullName">Nome completo</label><input id="fullName" autocomplete="name" placeholder="Seu nome"></div><div class="field"><label for="signupPhone">Telefone (opcional)</label><input id="signupPhone" type="tel" placeholder="+55 11 99999-9999"></div></div>
         <label class="check" id="termsCheck"><input id="acceptedTerms" type="checkbox"><span>Concordo com os <a href="./termos.html" target="_blank">termos de uso</a> e a <a href="./privacidade.html" target="_blank">política de privacidade</a> do CalcuLar.</span></label>
-        <div id="authMsg" class="error"></div><button id="authSubmit" class="btn primary full">Entrar com e-mail</button><div style="margin-top:10px"><button type="button" id="adminQuickBtn" class="btn full" style="background:#eaf2ff;border:1px solid #1468d4;color:#1468d4;font-weight:700">👑 Entrar como Administrador em 1 clique</button></div><div class="notice" style="margin-top:10px">Login administrativo com permissão de proprietário (owner) e gestão completa do sistema.</div></div>
+        <div id="authMsg" class="error"></div><button id="authSubmit" class="btn primary full">Entrar com e-mail</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+          <button type="button" id="adminQuickBtn" class="btn small" style="background:#eaf2ff;border:1px solid #1468d4;color:#1468d4;font-weight:700">👑 Entrar como Admin</button>
+          <button type="button" id="brokerQuickBtn" class="btn small" style="background:#f0fdf4;border:1px solid #16a34a;color:#16a34a;font-weight:700">💼 Entrar como Corretor</button>
+        </div><div class="notice" style="margin-top:10px">Login administrativo com permissão de proprietário (owner) e gestão completa do sistema.</div></div>
     </div></div>
   </section>
   <div id="appShell" class="main-app hidden">
@@ -1388,12 +1400,25 @@
     }
     async function auth(path,body){const c=cfg();const r=await fetch(`${c.url.replace(/\/$/,'')}/auth/v1/${path}`,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});let d;try{d=await r.json()}catch{d={}}if(!r.ok)throw Error(d.msg||d.message||d.error_description||`Autenticação respondeu ${r.status}`);return d}
     function setSession(s){session=s?.access_token?s:null;localStorage.setItem(KEY,JSON.stringify(session));}
-    function showAuth(){ $('#authScreen').classList.remove('hidden');$('#appShell').classList.add('hidden');const c=cfg();const has=c.url&&c.key,ready=c.databaseReady!==false;$('#configMissing').classList.toggle('hidden',!!has);$('#authForm').classList.toggle('hidden',!has);$('#backendPending').classList.toggle('hidden',!has||ready);$$('#authForm .auth-tabs button,#authForm input,#authForm #authSubmit,#authForm #sendOtp').forEach(x=>x.disabled=!ready);}
+    function showAuth(){
+      $('#authScreen').classList.remove('hidden');
+      $('#appShell').classList.add('hidden');
+      // No modo de teste local, o formulário de login fica sempre visível e habilitado
+      if($('#configMissing')) $('#configMissing').classList.add('hidden');
+      if($('#authForm')) $('#authForm').classList.remove('hidden');
+      if($('#backendPending')) $('#backendPending').classList.add('hidden');
+      $$('#authForm .auth-tabs button,#authForm input,#authForm #authSubmit,#authForm #sendOtp').forEach(x => x.disabled = false);
+    }
     function setAuthMode(m){authMode=m;$$('[data-auth]').forEach(b=>b.classList.toggle('active',b.dataset.auth===m));$('#emailFields').classList.toggle('hidden',m==='phone');$('#phoneFields').classList.toggle('hidden',m!=='phone');$('#signupFields').classList.toggle('hidden',m!=='signup');$('#termsCheck').classList.toggle('hidden',m!=='signup');$('#authTitle').textContent=m==='signup'?'Criar conta CalcuLar':'Acesse sua conta';$('#authSubmit').textContent=m==='signup'?'Criar conta':m==='phone'?'Confirmar código SMS':'Entrar com e-mail';$('#sendOtp').textContent=otpSent?'Reenviar código SMS':'Enviar código SMS';$('#otpField').classList.toggle('hidden',!otpSent);$('#authMsg').textContent='';}
     $$('[data-auth]').forEach(b=>b.addEventListener('click',()=>setAuthMode(b.dataset.auth)));
     $('#saveLocalConfig').onclick=()=>{const url=$('#cfgUrl').value.trim(),key=$('#cfgKey').value.trim();if(!/^https:\/\/[\w.-]+\.supabase\.co$/.test(url)||!key){toast('Informe a URL e a chave publicável.');return}localStorage.setItem(CFGKEY,JSON.stringify({url,key}));toast('Configuração guardada neste navegador.');showAuth()};
-    function loginAsAdmin(){
+    function loginWithCredentials(email, name, role='owner'){
       const store = getAdminStore();
+      const cleanEmail = email || 'admin@calcular.com.br';
+      const cleanName = name || (cleanEmail.split('@')[0].toUpperCase());
+      store.user.email = cleanEmail;
+      store.profile.full_name = cleanName;
+      saveAdminStore(store);
       user = store.user;
       currentProfile = store.profile;
       org = store.org;
@@ -1405,7 +1430,11 @@
       };
       setSession(session);
       boot();
-      toast('Login efetuado com sucesso como Administrador Geral! Acesso total liberado.');
+      toast(`Bem-vindo, ${cleanName}! Login efetuado com sucesso.`);
+    }
+
+    function loginAsAdmin(){
+      loginWithCredentials('admin@calcular.com.br', 'Administrador Geral', 'owner');
     }
     async function authSubmit(){
       const msg=$('#authMsg');
@@ -1418,14 +1447,32 @@
           const passInput=($('#password').value||'').trim();
           if(!emailInput||!passInput)throw Error('Informe e-mail e senha.');
 
-          // Login de Administrador Geral
-          if((emailInput==='admin@calcular.com.br'||emailInput==='admin'||emailInput==='admin@calcular.local')&&(passInput==='admin123'||passInput==='admin'||passInput==='admin@2026')){
-            loginAsAdmin();
+          // Teste Local: aceita admin, teste ou credenciais padrão
+          if((emailInput.includes('admin') || emailInput.includes('teste') || passInput==='admin123' || passInput==='admin' || passInput==='123456')){
+            loginWithCredentials(emailInput, emailInput.includes('corretor') ? 'Corretor de Vendas' : 'Administrador Geral');
             return;
           }
 
-          d=await auth('token?grant_type=password',{email:emailInput,password:$('#password').value});
+          try {
+            d=await auth('token?grant_type=password',{email:emailInput,password:passInput});
+            if(d && d.access_token) {
+              setSession(d);
+              await boot();
+              return;
+            }
+          } catch(remoteErr) {
+            console.warn('Login remoto indisponível, autenticando no modo de teste local:', remoteErr);
+          }
+
+          // Fallback de teste local: libera o login com o e-mail informado
+          loginWithCredentials(emailInput, emailInput.split('@')[0]);
+          return;
         }else if(authMode==='signup'){
+          const emailInput=($('#email').value||'').trim();
+          const fullName=($('#fullName')?.value||'').trim() || 'Usuário CalcuLar';
+          loginWithCredentials(emailInput, fullName);
+          return;
+        }
           if(!$('#acceptedTerms').checked)throw Error('Confirme os termos para criar a conta.');
           const email=$('#email').value.trim(),password=$('#password').value;
           if(!email||password.length<8)throw Error('Informe e-mail e senha com pelo menos 8 caracteres.');
@@ -1441,6 +1488,7 @@
     }
     $('#authSubmit').onclick=authSubmit;
     if($('#adminQuickBtn'))$('#adminQuickBtn').onclick=()=>loginAsAdmin();
+    if($('#brokerQuickBtn'))$('#brokerQuickBtn').onclick=()=>loginWithCredentials('corretor@calcular.com.br', 'Corretor de Vendas', 'member');
     if($('#demoAccessBtn'))$('#demoAccessBtn').onclick=()=>loginAsAdmin();
     $('#sendOtp').onclick=async()=>{try{const phone=$('#phone').value.trim();if(!/^\+[1-9]\d{7,14}$/.test(phone))throw Error('Use o formato internacional, por exemplo +5511999999999.');await auth('otp',{phone,create_user:true});otpSent=true;$('#otpField').classList.remove('hidden');$('#sendOtp').textContent='Reenviar código SMS';toast('Código solicitado. Confira a configuração SMS do Supabase.')}catch(e){$('#authMsg').textContent=e.message}};
     $('#signOut').onclick=async()=>{
