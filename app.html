@@ -55,7 +55,7 @@
       <div class="navgroup"><label>Configuração</label><nav class="nav"><button data-view="rates"><span class="ico">％</span>Taxas e métodos</button><button data-view="developments"><span class="ico">▤</span>Empreendimentos</button>
           <button data-view="pricing"><span class="ico">🏷</span>Preços e Regras</button><button data-view="branches"><span class="ico">⌖</span>Filiais</button><button data-view="team"><span class="ico">♙</span>Usuários e equipe</button><button data-view="profile"><span class="ico">◉</span>Meu perfil</button><button data-view="settings"><span class="ico">⚙</span>Configurações</button><button data-view="plans"><span class="ico">▣</span>Planos CalcuLar</button></nav></div>
       <div class="sidebar-foot"><span id="userLabel"></span><br><button id="signOut">Sair da conta</button></div></aside>
-    <main class="right"><header class="topbar"><div class="breadcrumb"><button type="button" class="breadcrumb-home" id="homeLink">CalcuLar</button> / <span id="crumb">Visão geral</span></div><div class="profile"><div class="avatar" id="avatar">CL</div><span class="name" id="profileName">Conta</span><button class="mobile-menu" id="mobileMenu">☰</button></div></header><div class="content">
+    <main class="right"><header class="topbar"><div class="breadcrumb"><button type="button" class="breadcrumb-home" id="homeLink">CalcuLar</button> / <span id="crumb">Visão geral</span></div><div class="profile"><div class="avatar" id="avatar">CL</div><span class="name" id="profileName">Conta</span><button type="button" id="topSignOut" class="btn small" style="margin-left:8px;padding:3px 8px;font-size:11px;background:#fee2e2;border-color:#fca5a5;color:#991b1b;cursor:pointer" title="Sair da conta">Sair</button><button class="mobile-menu" id="mobileMenu">☰</button></div></header><div class="content">
       <section class="view" id="dashboardView"><div class="heading"><div><div class="eyebrow">Painel da empresa</div><h1>Visão geral</h1><p>Resumo da operação e atalhos para o próximo atendimento.</p></div><button class="btn primary" data-goto="simulator">＋ Nova simulação</button></div><div class="result-grid" id="dashMetrics"></div><div class="grid"><div class="card cardpad col8"><div class="section-head"><div><h2>Atividade recente</h2><p>Simulações salvas nesta empresa.</p></div><button class="btn small" data-goto="proposals">Ver propostas</button></div><div id="recentSims"></div></div><div class="card cardpad col4"><div class="section-head"><div><h2>Comece por aqui</h2><p>Configure a conta para sua operação.</p></div></div><div class="actions" style="display:grid"><button class="btn" data-goto="rates">Cadastrar ou importar taxas</button><button class="btn" data-goto="developments">Cadastrar empreendimento</button><button class="btn" data-goto="team">Convidar equipe</button></div></div></div><div class="grid" style="margin-top:14px"><div class="card cardpad col8"><div class="section-head"><div><h2>Desempenho por corretor</h2><p>Simulações, volume financiado e propostas.</p></div></div><div id="brokerPerformance"></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Desempenho por filial</h2><p>Compare simulações e volume por unidade.</p></div></div><div id="branchPerformance"></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Avisos da operação</h2><p>Propostas aprovadas, pendentes e documentos.</p></div></div><div id="noticeFeed"></div></div><div class="card cardpad col12"><div class="section-head"><div><h2>Guia rápido</h2><p>Passos para organizar o atendimento.</p></div></div><div class="grid"><div class="col4"><b>1. Configure</b><p class="mini">Cadastre taxas, custos locais e empreendimentos.</p></div><div class="col4"><b>2. Simule e salve</b><p class="mini">Vincule o cliente para formar o histórico.</p></div><div class="col4"><b>3. Acompanhe</b><p class="mini">Atualize a proposta e trate os documentos pendentes.</p></div></div></div></div></section>
       <section class="view hidden" id="simulatorView"><div class="heading"><div><div class="eyebrow">Calcule e compare cenários</div><h1>Simulador</h1><p>Escolha o produto, o método e uma taxa da sua empresa.</p></div><button class="btn" id="printSim">Imprimir tela</button><button class="btn primary" id="btnCommercialProposalSheet" style="background:#0f172a;border-color:#0f172a;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px">📄 Folha de Proposta Comercial</button></div><div class="card cardpad" id="simInputCard"><div class="tabbar" id="productTabs"><button class="active" data-product="imovel">Imóvel</button><button data-product="terreno">Terreno</button><button data-product="loteamento">Loteamento</button><button data-product="comercial">Imóvel comercial</button></div>
     <!-- Aba de Tipo de Imóvel: Visível exclusivamente na simulação de imóvel (opcional) -->
@@ -1408,11 +1408,12 @@
       if($('#authForm')) $('#authForm').classList.remove('hidden');
       if($('#backendPending')) $('#backendPending').classList.add('hidden');
       $$('#authForm .auth-tabs button,#authForm input,#authForm #authSubmit,#authForm #sendOtp').forEach(x => x.disabled = false);
+      setAuthMode(authMode || 'email');
     }
     function setAuthMode(m){authMode=m;$$('[data-auth]').forEach(b=>b.classList.toggle('active',b.dataset.auth===m));$('#emailFields').classList.toggle('hidden',m==='phone');$('#phoneFields').classList.toggle('hidden',m!=='phone');$('#signupFields').classList.toggle('hidden',m!=='signup');$('#termsCheck').classList.toggle('hidden',m!=='signup');$('#authTitle').textContent=m==='signup'?'Criar conta CalcuLar':'Acesse sua conta';$('#authSubmit').textContent=m==='signup'?'Criar conta':m==='phone'?'Confirmar código SMS':'Entrar com e-mail';$('#sendOtp').textContent=otpSent?'Reenviar código SMS':'Enviar código SMS';$('#otpField').classList.toggle('hidden',!otpSent);$('#authMsg').textContent='';}
     $$('[data-auth]').forEach(b=>b.addEventListener('click',()=>setAuthMode(b.dataset.auth)));
     $('#saveLocalConfig').onclick=()=>{const url=$('#cfgUrl').value.trim(),key=$('#cfgKey').value.trim();if(!/^https:\/\/[\w.-]+\.supabase\.co$/.test(url)||!key){toast('Informe a URL e a chave publicável.');return}localStorage.setItem(CFGKEY,JSON.stringify({url,key}));toast('Configuração guardada neste navegador.');showAuth()};
-    function loginWithCredentials(email, name, role='owner'){
+    async function loginWithCredentials(email, name, role='owner'){
       const store = getAdminStore();
       const cleanEmail = email || 'admin@calcular.com.br';
       const cleanName = name || (cleanEmail.split('@')[0].toUpperCase());
@@ -1429,12 +1430,13 @@
         user: store.user
       };
       setSession(session);
-      boot();
+      try { sessionStorage.setItem('calcular_authenticated', '1'); } catch {}
+      await boot();
       toast(`Bem-vindo, ${cleanName}! Login efetuado com sucesso.`);
     }
 
-    function loginAsAdmin(){
-      loginWithCredentials('admin@calcular.com.br', 'Administrador Geral', 'owner');
+    async function loginAsAdmin(){
+      await loginWithCredentials('admin@calcular.com.br', 'Administrador Geral', 'owner');
     }
     async function authSubmit(){
       const msg=$('#authMsg');
@@ -1448,7 +1450,7 @@
           if(!emailInput||!passInput)throw Error('Informe e-mail e senha.');
 
           // Teste Local: aceita admin, teste ou credenciais padrão
-          if((emailInput.includes('admin') || emailInput.includes('teste') || passInput==='admin123' || passInput==='admin' || passInput==='123456')){
+          if(emailInput.includes('admin') || emailInput.includes('teste') || passInput==='admin123' || passInput==='admin' || passInput==='123456'){
             loginWithCredentials(emailInput, emailInput.includes('corretor') ? 'Corretor de Vendas' : 'Administrador Geral');
             return;
           }
@@ -1457,6 +1459,7 @@
             d=await auth('token?grant_type=password',{email:emailInput,password:passInput});
             if(d && d.access_token) {
               setSession(d);
+              try { sessionStorage.setItem('calcular_authenticated', '1'); } catch {}
               await boot();
               return;
             }
@@ -1472,18 +1475,12 @@
           const fullName=($('#fullName')?.value||'').trim() || 'Usuário CalcuLar';
           loginWithCredentials(emailInput, fullName);
           return;
-        }
-          if(!$('#acceptedTerms').checked)throw Error('Confirme os termos para criar a conta.');
-          const email=$('#email').value.trim(),password=$('#password').value;
-          if(!email||password.length<8)throw Error('Informe e-mail e senha com pelo menos 8 caracteres.');
-          d=await auth('signup',{email,password,data:{full_name:$('#fullName').value.trim(),phone:$('#signupPhone').value.trim()}});
-          if(!d.access_token){msg.className='ok';msg.textContent='Conta criada. Confira seu e-mail para confirmar o cadastro e depois entre.';setAuthMode('email');return}
         }else{
           if(!otpSent)throw Error('Solicite primeiro o código SMS.');
           d=await auth('verify',{phone:$('#phone').value.trim(),token:$('#otp').value.trim(),type:'sms'});
+          setSession(d);
+          await boot();
         }
-        setSession(d);
-        await boot();
       }catch(e){msg.textContent=e.message}
     }
     $('#authSubmit').onclick=authSubmit;
@@ -1497,12 +1494,15 @@
           await fetch(`${cfg().url.replace(/\/$/,'')}/auth/v1/logout`,{method:'POST',headers:headers()});
         }
       }catch{}
+      try { sessionStorage.removeItem('calcular_authenticated'); } catch {}
       setSession(null);
       org=null;
       user=null;
       showAuth();
+      setAuthMode('email');
       toast('Sessão encerrada.');
     };
+    if($('#topSignOut')) $('#topSignOut').onclick=()=>$('#signOut').click();
     function openModal(title,desc,html,onSave,opts={}){$('#modalTitle').textContent=title;$('#modalDesc').textContent=desc;$('#modalBody').innerHTML=html;const dlg=$('#modal .dialog');if(dlg)dlg.classList.toggle('wide',Boolean(opts.wide));$('#modal').classList.add('open');$('#modalConfirm').onclick=async()=>{try{await onSave();$('#modal').classList.remove('open')}catch(e){toast(e.message)}}}
     $('#modalCancel').onclick=()=>$('#modal').classList.remove('open');$('#modal').onclick=e=>{if(e.target===$('#modal'))$('#modal').classList.remove('open')};
     async function loadOrganizations(){const rows=await rest('organization_members?select=role,organization_id,organizations(id,name,slug,plan,brand_color,brand_logo_data_url,disclaimer,correction_months,income_limit_pct,itbi_rate_pct,registry_fee_estimate,fee_reference,commercial_plans)&user_id=eq.'+encodeURIComponent(user.id));return rows.map(x=>({...x.organizations,role:x.role}))}
@@ -3296,7 +3296,7 @@
       `, () => {}, { wide: true });
     }
 
-    function openStatusHistoryModal(unitId){
+    async function openStatusHistoryModal(unitId){
       const unit = currentUnits.find(u => u.id === unitId);
       if (!unit) return;
 
@@ -4399,27 +4399,37 @@
 
     async function init(){
       updateIndicesOnline();
+      const params=new URLSearchParams(location.search);
+      if(params.has('logout') || params.has('login')){
+        try { sessionStorage.removeItem('calcular_authenticated'); } catch {}
+        localStorage.removeItem(KEY);
+        session=null;
+      }
       const stored = JSON.parse(localStorage.getItem(KEY)||'null');
-      if(stored?.access_token==='admin-token-super'||stored?.user?.id==='admin-user-01'){
+      let isAuthenticated = false;
+      try {
+        isAuthenticated = (sessionStorage.getItem('calcular_authenticated') === '1');
+      } catch {}
+
+      // Se o usuário já se autenticou ativamente nesta sessão de navegador:
+      if(stored?.access_token && isAuthenticated && !params.has('login') && !params.has('auth')){
         session=stored;
         await boot();
         return;
       }
+
+      // Modo de teste ou primeiro acesso: prepara formulário de login visível com credenciais de teste
       const c=cfg();
-      if(!c.url||!c.key){
-        showAuth();
-        $('#cfgUrl').value=c.url||'';
-        $('#cfgKey').value=c.key||'';
-        return;
-      }
-      const params=new URLSearchParams(location.search),plans={individual:'Individual',equipe:'Equipe',enterprise:'Enterprise'},plan=plans[params.get('plano')];
-      if(plan){
+      if($('#cfgUrl')) $('#cfgUrl').value=c.url||'';
+      if($('#cfgKey')) $('#cfgKey').value=c.key||'';
+      
+      const plans={individual:'Individual',equipe:'Equipe',enterprise:'Enterprise'},plan=plans[params.get('plano')];
+      if(plan && $('#requestedPlan')){
         $('#requestedPlan').textContent=`Plano escolhido: ${plan}. Você poderá confirmar essa opção quando os cadastros e os planos comerciais estiverem ativos.`;
         $('#requestedPlan').classList.remove('hidden');
       }
       showAuth();
-      if(session?.access_token)await boot();
-      else setAuthMode(params.get('acao')==='cadastro'?'signup':'email');
+      setAuthMode(params.get('acao')==='cadastro'?'signup':'email');
     }
     init();
   </script>
