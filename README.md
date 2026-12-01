@@ -74,10 +74,10 @@ A migração `supabase/migrations/202612010001_reservations_quadra_lote_contract
 
 A migração complementar `supabase/migrations/202612010002_reservation_request_approval_flow.sql` implementa o fluxo em duas etapas com aprovação do gestor:
 
-1. **Solicitação pelo botão "Tenho Interesse" (`disponibilidade.html` → `solicitar-reserva.html`):**
-   - Ao clicar em **"Tenho Interesse"** em uma unidade disponível no espelho público, o visitante/corretor é levado à página responsiva `solicitar-reserva.html?id=<dev>&unit=<unit>`, exibindo empreendimento, quadra, lote, área e valor de tabela.
+1. **Solicitação pelo botão "Tenho Interesse" (modal integrado em `disponibilidade.html`):**
+   - Ao clicar em **"Tenho Interesse"** em uma unidade disponível no espelho público, abre-se o modal responsivo (com cabeçalho/resumo fixo, rolagem interna e botão **"Solicitar reserva"** fixo no rodapé no celular), exibindo empreendimento, quadra, lote, área e valor de tabela, sem o botão de WhatsApp.
    - O formulário coleta dados do cliente (nome, telefone/WhatsApp, e-mail, CPF e dados contratuais opcionais), corretor/imobiliária (com opção *Corretor autônomo*, telefone da imobiliária e CRECI opcional ou obrigatório por empreendimento), observações, aviso LGPD e aceite obrigatório de veracidade.
-   - Ao enviar via RPC controlada `public.submit_reservation_request`, a solicitação é criada com status **`aguardando_confirmacao`**, protocolo único (`RES-AAAA-XXXXXX`), e a unidade muda no espelho para **`em_analise`** (bloqueada para novas solicitações, **sem** se tornar reservada ainda).
+   - Ao enviar via RPC controlada `public.submit_reservation_request`, a solicitação é criada com status **`aguardando_confirmacao`**, protocolo único (`RES-AAAA-XXXXXX`), confirmação exibida no próprio modal, e a unidade muda no espelho para **`em_analise`** (bloqueada para novas solicitações, **sem** se tornar reservada ainda).
 2. **Acompanhamento seguro por protocolo (`get_reservation_request_status`):**
    - Qualquer solicitante pode consultar a situação em `solicitar-reserva.html?protocolo=RES-...` sem login e **sem exposição de PII de terceiros** (o nome aparece mascarado e CPF/telefone/e-mail são omitidos).
    - Se o gestor devolver para correção, o solicitante vê a mensagem do gestor e pode reenviar os ajustes validando o e-mail cadastrado (`resubmit_returned_reservation_request`).

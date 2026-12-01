@@ -318,8 +318,33 @@
     .modal-overlay.open { display: grid; }
     .modal-card {
       background: #fff; border-radius: 16px; max-width: 660px; width: 100%;
-      padding: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.3);
-      position: relative; max-height: 92vh; overflow-y: auto;
+      padding: 0; box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+      position: relative; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-header-fixed {
+      padding: 20px 24px 12px; border-bottom: 1px solid var(--line); background: #fff; position: relative; flex-shrink: 0;
+    }
+    .modal-scroll-body {
+      padding: 16px 24px 18px; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch;
+    }
+    .modal-sticky-footer {
+      padding: 12px 24px; border-top: 1px solid var(--line); background: #fff; flex-shrink: 0;
+      box-shadow: 0 -4px 14px rgba(16, 30, 53, 0.06);
+    }
+    .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .lgpd-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 10px 12px; font-size: 11.5px; color: #475569; margin-top: 12px; line-height: 1.5;
+    }
+    .lgpd-box strong { color: var(--navy); }
+    .check-row {
+      display: flex; align-items: flex-start; gap: 9px; font-size: 12.5px; color: #1e293b; cursor: pointer;
+    }
+    .check-row input { width: 17px; height: 17px; margin-top: 2px; flex-shrink: 0; accent-color: var(--blue); }
+    .protocol-pill {
+      display: inline-block; background: var(--navy); color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px;
+      font-weight: 800; letter-spacing: 0.06em; padding: 8px 18px; border-radius: 8px; margin: 10px 0;
     }
     .modal-close {
       position: absolute; top: 16px; right: 16px; background: #f1f5f9;
@@ -396,7 +421,11 @@
     @media (max-width: 680px) {
       .f-col-8, .f-col-6, .f-col-4, .f-col-3 { grid-column: span 12; }
       .summary-dl { grid-template-columns: 1fr; }
-      .modal-card { padding: 18px 16px; }
+      .modal-overlay { padding: 8px; align-items: end; }
+      .modal-card { max-height: 94dvh; border-radius: 16px 16px 12px 12px; }
+      .modal-header-fixed { padding: 16px 16px 10px; }
+      .modal-scroll-body { padding: 14px 16px 16px; }
+      .modal-sticky-footer { padding: 12px 16px; }
       .view-toggle { margin-left: 0; width: 100%; }
       .view-btn { flex: 1; }
       .filter-select { width: 100%; }
@@ -579,58 +608,51 @@
 
   </main>
 
-  <!-- MODAL "TENHO INTERESSE" -> FORMULÁRIO DE RESERVA INTEGRADO -->
+  <!-- MODAL "TENHO INTERESSE" -> SOLICITAÇÃO DE RESERVA COM CONFERÊNCIA DO GESTOR -->
   <div class="modal-overlay" id="interestModal" role="dialog" aria-modal="true" aria-labelledby="interestModalTitle">
     <div class="modal-card">
-      <button class="modal-close" id="btnCloseInterest" aria-label="Fechar">×</button>
-      <h2 style="font-size:20px;margin-bottom:4px;color:var(--navy)" id="interestModalTitle">Registrar Interesse & Reserva</h2>
-      <p style="font-size:13px;color:#64748b;margin-bottom:14px" id="interestModalSubtitle"></p>
+      <div class="modal-header-fixed">
+        <button class="modal-close" id="btnCloseInterest" aria-label="Fechar">×</button>
+        <h2 style="font-size:19px;margin-bottom:3px;color:var(--navy);padding-right:34px" id="interestModalTitle">Solicitar Reserva</h2>
+        <p style="font-size:12.5px;color:#64748b;margin:0" id="interestModalSubtitle"></p>
+      </div>
 
-      <div style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:14px" id="interestUnitSummary"></div>
+      <div class="modal-scroll-body" id="interestModalScrollBody">
+        <div style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:14px" id="interestUnitSummary"></div>
 
-      <!-- FORMULÁRIO -->
-      <form id="reservationForm" novalidate>
-        <div class="form-section-title">
-          <span>1. Dados do Cliente / Comprador</span>
-          <span style="font-size:10px;font-weight:600;color:#64748b">* obrigatórios</span>
-        </div>
-        <div class="form-grid">
-          <div class="form-field f-col-12">
-            <label for="resClientName">Nome completo do cliente / lead *</label>
-            <input id="resClientName" class="form-input" required placeholder="Ex.: Maria Aparecida dos Santos" autocomplete="name">
+        <!-- FORMULÁRIO DE SOLICITAÇÃO DE RESERVA -->
+        <form id="reservationForm" novalidate>
+          <!-- Campo oculto anti-robô (honeypot) -->
+          <div class="hp-field" aria-hidden="true">
+            <label for="resHpWebsite">Website</label>
+            <input id="resHpWebsite" name="website" tabindex="-1" autocomplete="off">
           </div>
-          <div class="form-field f-col-6">
-            <label for="resClientPhone">Telefone / WhatsApp do cliente *</label>
-            <input id="resClientPhone" class="form-input" type="tel" required placeholder="(11) 99999-9999" autocomplete="tel">
-          </div>
-          <div class="form-field f-col-6">
-            <label for="resClientEmail">E-mail do cliente *</label>
-            <input id="resClientEmail" class="form-input" type="email" required placeholder="cliente@email.com.br" autocomplete="email">
-          </div>
-        </div>
 
-        <!-- DADOS CONTRATUAIS COMPLEMENTARES -->
-        <div class="contract-extra-toggle" id="toggleContractFields">
-          <span>📄 Dados para contrato (CPF, estado civil, endereço) — opcional agora</span>
-          <span id="toggleContractChevron">＋ Expandir</span>
-        </div>
-        <div class="contract-extra-box" id="contractExtraBox">
-          <p style="font-size:11px;color:#64748b;margin-bottom:10px">
-            Estes dados preenchem automaticamente o contrato de compra e venda. Se preferir, podem ser complementados depois pela loteadora/corretor.
-          </p>
+          <div class="form-section-title" style="margin-top:4px">
+            <span>1. Dados do Cliente</span>
+            <span style="font-size:10px;font-weight:600;color:#64748b">* obrigatórios</span>
+          </div>
           <div class="form-grid">
+            <div class="form-field f-col-12">
+              <label for="resClientName">Nome completo *</label>
+              <input id="resClientName" class="form-input" required placeholder="Ex.: Maria Aparecida dos Santos" autocomplete="name">
+            </div>
             <div class="form-field f-col-6">
-              <label for="resClientCpf">CPF do cliente</label>
+              <label for="resClientPhone">Telefone / WhatsApp *</label>
+              <input id="resClientPhone" class="form-input" type="tel" required placeholder="(11) 99999-9999" autocomplete="tel">
+            </div>
+            <div class="form-field f-col-6">
+              <label for="resClientEmail">E-mail *</label>
+              <input id="resClientEmail" class="form-input" type="email" required placeholder="cliente@email.com.br" autocomplete="email">
+            </div>
+            <div class="form-field f-col-6">
+              <label for="resClientCpf">CPF (opcional agora — usado no contrato)</label>
               <input id="resClientCpf" class="form-input" placeholder="000.000.000-00" maxlength="14">
             </div>
             <div class="form-field f-col-6">
-              <label for="resClientRg">RG / Documento</label>
-              <input id="resClientRg" class="form-input" placeholder="00.000.000-0">
-            </div>
-            <div class="form-field f-col-4">
-              <label for="resClientMarital">Estado civil</label>
+              <label for="resClientMarital">Estado civil (opcional agora)</label>
               <select id="resClientMarital" class="form-input">
-                <option value="">Selecionar...</option>
+                <option value="">Informar depois...</option>
                 <option value="solteiro">Solteiro(a)</option>
                 <option value="casado">Casado(a)</option>
                 <option value="uniao_estavel">União Estável</option>
@@ -638,102 +660,145 @@
                 <option value="viuvo">Viúvo(a)</option>
               </select>
             </div>
-            <div class="form-field f-col-4">
-              <label for="resClientProfession">Profissão</label>
-              <input id="resClientProfession" class="form-input" placeholder="Ex.: Engenheiro(a)">
-            </div>
-            <div class="form-field f-col-4">
-              <label for="resClientNationality">Nacionalidade</label>
-              <input id="resClientNationality" class="form-input" value="Brasileiro(a)">
-            </div>
-            <div class="form-field f-col-8">
-              <label for="resClientAddress">Endereço completo (Rua, Nº, Bairro)</label>
-              <input id="resClientAddress" class="form-input" placeholder="Ex.: Rua das Flores, 240 - Centro">
-            </div>
-            <div class="form-field f-col-4">
-              <label for="resClientZip">CEP</label>
-              <input id="resClientZip" class="form-input" placeholder="00000-000" maxlength="9">
-            </div>
-            <div class="form-field f-col-8">
-              <label for="resClientCity">Cidade</label>
-              <input id="resClientCity" class="form-input" placeholder="Ex.: Campinas">
-            </div>
-            <div class="form-field f-col-4">
-              <label for="resClientState">UF</label>
-              <input id="resClientState" class="form-input" maxlength="2" placeholder="SP">
-            </div>
-            <div class="form-field f-col-6 spouse-field hidden">
-              <label for="resSpouseName">Nome do cônjuge</label>
-              <input id="resSpouseName" class="form-input" placeholder="Nome completo do cônjuge">
-            </div>
-            <div class="form-field f-col-6 spouse-field hidden">
-              <label for="resSpouseCpf">CPF do cônjuge</label>
-              <input id="resSpouseCpf" class="form-input" placeholder="000.000.000-00" maxlength="14">
-            </div>
           </div>
-        </div>
 
-        <div class="form-section-title">
-          <span>2. Imobiliária & Corretor Responsável</span>
-        </div>
-        <div class="form-grid">
-          <div class="form-field f-col-6">
-            <label for="resAgencyName">Imobiliária *</label>
-            <input id="resAgencyName" class="form-input" required placeholder="Ex.: Imobiliária Horizonte">
+          <!-- DADOS CONTRATUAIS COMPLEMENTARES -->
+          <div class="contract-extra-toggle" id="toggleContractFields">
+            <span>📄 Mais dados para contrato (RG, profissão, endereço, cônjuge) — opcional</span>
+            <span id="toggleContractChevron">＋ Expandir</span>
           </div>
-          <div class="form-field f-col-6">
-            <label for="resBrokerName">Corretor responsável *</label>
-            <input id="resBrokerName" class="form-input" required placeholder="Ex.: João Carlos Pereira">
+          <div class="contract-extra-box" id="contractExtraBox">
+            <p style="font-size:11px;color:#64748b;margin-bottom:10px">
+              Após a confirmação da reserva pelo gestor, estes dados serão inseridos automaticamente no contrato da unidade.
+            </p>
+            <div class="form-grid">
+              <div class="form-field f-col-4">
+                <label for="resClientRg">RG / Documento</label>
+                <input id="resClientRg" class="form-input" placeholder="00.000.000-0">
+              </div>
+              <div class="form-field f-col-4">
+                <label for="resClientProfession">Profissão</label>
+                <input id="resClientProfession" class="form-input" placeholder="Ex.: Engenheiro(a)">
+              </div>
+              <div class="form-field f-col-4">
+                <label for="resClientNationality">Nacionalidade</label>
+                <input id="resClientNationality" class="form-input" value="Brasileiro(a)">
+              </div>
+              <div class="form-field f-col-8">
+                <label for="resClientAddress">Endereço completo (Rua, Nº, Bairro)</label>
+                <input id="resClientAddress" class="form-input" placeholder="Ex.: Rua das Flores, 240 - Centro">
+              </div>
+              <div class="form-field f-col-4">
+                <label for="resClientZip">CEP</label>
+                <input id="resClientZip" class="form-input" placeholder="00000-000" maxlength="9">
+              </div>
+              <div class="form-field f-col-8">
+                <label for="resClientCity">Cidade</label>
+                <input id="resClientCity" class="form-input" placeholder="Ex.: Campinas">
+              </div>
+              <div class="form-field f-col-4">
+                <label for="resClientState">UF</label>
+                <input id="resClientState" class="form-input" maxlength="2" placeholder="SP">
+              </div>
+              <div class="form-field f-col-6 spouse-field hidden">
+                <label for="resSpouseName">Nome do cônjuge</label>
+                <input id="resSpouseName" class="form-input" placeholder="Nome completo do cônjuge">
+              </div>
+              <div class="form-field f-col-6 spouse-field hidden">
+                <label for="resSpouseCpf">CPF do cônjuge</label>
+                <input id="resSpouseCpf" class="form-input" placeholder="000.000.000-00" maxlength="14">
+              </div>
+            </div>
           </div>
-          <div class="form-field f-col-6">
-            <label for="resBrokerPhone">Telefone do corretor ou imobiliária *</label>
-            <input id="resBrokerPhone" class="form-input" type="tel" required placeholder="(11) 98888-7777">
-          </div>
-          <div class="form-field f-col-6">
-            <label for="resBrokerCreci">CRECI (opcional)</label>
-            <input id="resBrokerCreci" class="form-input" placeholder="Ex.: CRECI-SP 123456-F">
-          </div>
-          <div class="form-field f-col-12">
-            <label for="resNotes">Observações / condições da proposta (opcional)</label>
-            <textarea id="resNotes" class="form-textarea" rows="2" placeholder="Ex.: Cliente pretende dar 20% de entrada e financiar em 180 meses."></textarea>
-          </div>
-        </div>
 
-        <div id="resFormError" class="form-error" role="alert"></div>
-
-        <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px">
-          <button type="submit" id="btnSubmitReservation" class="btn-action btn-interest" style="height:44px;font-size:14px">
-            ✅ Confirmar Interesse e Reservar Unidade
-          </button>
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:6px;border-top:1px solid #f1f5f9">
-            <span style="font-size:11px;color:#64748b">
-              A unidade será reservada automaticamente pelo prazo configurado.
-            </span>
-            <a id="btnWhatsappSecondary" href="#" target="_blank" style="font-size:12px;color:#15803d;font-weight:700;text-decoration:none">
-              💬 Dúvidas? Falar no WhatsApp (secundário)
-            </a>
+          <div class="form-section-title">
+            <span>2. Corretor e Imobiliária</span>
           </div>
-        </div>
-      </form>
+          <div class="form-grid">
+            <div class="form-field f-col-6">
+              <label for="resBrokerName">Nome do corretor responsável *</label>
+              <input id="resBrokerName" class="form-input" required placeholder="Ex.: João Carlos Pereira">
+            </div>
+            <div class="form-field f-col-6">
+              <label for="resBrokerPhone">Telefone do corretor *</label>
+              <input id="resBrokerPhone" class="form-input" type="tel" required placeholder="(11) 98888-7777">
+            </div>
+            <div class="form-field f-col-12">
+              <label class="check-row">
+                <input type="checkbox" id="resIsAutonomous">
+                <span>Atuação como <strong>Corretor autônomo</strong> (sem vínculo com imobiliária)</span>
+              </label>
+            </div>
+            <div class="form-field f-col-6">
+              <label for="resAgencyName">Imobiliária *</label>
+              <input id="resAgencyName" class="form-input" required placeholder="Ex.: Imobiliária Horizonte">
+            </div>
+            <div class="form-field f-col-6">
+              <label for="resAgencyPhone">Telefone da imobiliária (quando houver)</label>
+              <input id="resAgencyPhone" class="form-input" type="tel" placeholder="(11) 3333-4444">
+            </div>
+            <div class="form-field f-col-6">
+              <label for="resBrokerCreci" id="lblResBrokerCreci">CRECI (opcional)</label>
+              <input id="resBrokerCreci" class="form-input" placeholder="Ex.: CRECI-SP 123456-F">
+            </div>
+          </div>
 
-      <!-- CONFIRMAÇÃO APÓS RESERVA -->
-      <div id="reservationSuccessPanel" class="hidden">
-        <div class="success-box">
-          <div style="font-size:36px;margin-bottom:6px">✅</div>
-          <h3>Reserva Registrada com Sucesso!</h3>
-          <p style="font-size:13px;color:#166534" id="resSuccessHeadline"></p>
-          <div class="summary-dl" id="resSuccessSummary"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px">
-            <button type="button" id="btnCloseAfterSuccess" class="btn-action btn-interest" style="flex:1;min-width:160px">
-              Voltar ao Espelho
-            </button>
-            <a id="btnWhatsappReceipt" href="#" target="_blank" class="btn-action btn-secondary" style="flex:1;min-width:160px;color:#15803d;border-color:#86efac">
-              💬 Enviar resumo no WhatsApp
-            </a>
+          <div class="form-section-title">
+            <span>3. Observações e Aceite</span>
+          </div>
+          <div class="form-grid">
+            <div class="form-field f-col-12">
+              <label for="resNotes">Observações</label>
+              <textarea id="resNotes" class="form-textarea" rows="2" placeholder="Condições pretendidas, entrada, prazo ou observações livres (opcional)."></textarea>
+            </div>
+          </div>
+
+          <div class="lgpd-box">
+            <strong>Aviso de Privacidade (LGPD):</strong> Os dados pessoais informados serão utilizados exclusivamente pela loteadora/incorporadora para análise desta solicitação de reserva, contato comercial e eventual formalização do contrato, com acesso restrito aos gestores e responsáveis autorizados.
+          </div>
+
+          <div style="margin-top:12px">
+            <label class="check-row">
+              <input type="checkbox" id="resDeclarationAccepted" required>
+              <span><strong>Declaro que os dados informados são verdadeiros</strong> e estou ciente de que a reserva depende da conferência e confirmação do gestor responsável. *</span>
+            </label>
+          </div>
+
+          <div id="resFormError" class="form-error" role="alert"></div>
+        </form>
+
+        <!-- CONFIRMAÇÃO APÓS ENVIO DA SOLICITAÇÃO -->
+        <div id="reservationSuccessPanel" class="hidden">
+          <div class="success-box" style="background:#f5f3ff;border-color:#c4b5fd">
+            <div style="font-size:34px;margin-bottom:4px">📩</div>
+            <h3 style="color:#5b21b6;font-size:18px;margin-bottom:4px">Solicitação enviada. Aguardando confirmação do gestor</h3>
+            <p style="font-size:12.5px;color:#4c1d95" id="resSuccessHeadline"></p>
+            <div style="margin-top:10px">
+              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b">Protocolo da Solicitação</div>
+              <div class="protocol-pill" id="resSuccessProtocol">RES-2026-000000</div>
+              <div>
+                <button type="button" id="btnCopyModalProtocol" class="btn-action btn-secondary" style="flex:0 0 auto;height:30px;padding:0 12px;font-size:11.5px">📋 Copiar protocolo</button>
+              </div>
+            </div>
+            <div class="summary-dl" id="resSuccessSummary" style="border-color:#ddd6fe"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px">
+              <a id="btnTrackFromModal" href="./solicitar-reserva.html" class="btn-action btn-secondary" style="flex:1;min-width:160px;color:#5b21b6;border-color:#c4b5fd">
+                🔎 Acompanhar Protocolo
+              </a>
+              <button type="button" id="btnCloseAfterSuccess" class="btn-action btn-interest" style="flex:1;min-width:160px">
+                Voltar ao Espelho
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
+      <!-- RODAPÉ FIXO NO MODAL PARA BOTÃO SEMPRE ACESSÍVEL NO CELULAR -->
+      <div class="modal-sticky-footer" id="interestModalFooter">
+        <button type="submit" form="reservationForm" id="btnSubmitReservation" class="btn-action btn-interest" style="width:100%;height:44px;font-size:14px">
+          Solicitar reserva
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1309,9 +1374,9 @@
               </div>
               <div class="unit-card-footer">
                 ${isDisp ? `
-                  <a class="btn-action btn-interest" href="${requestHref}">
+                  <button type="button" class="btn-action btn-interest" onclick="openInterestModal('${esc(u.id)}')">
                     📝 Tenho Interesse
-                  </a>
+                  </button>
                 ` : `
                   <button class="btn-action btn-disabled" disabled>
                     ${u.status === 'em_analise' ? '🔍 Em análise pelo gestor' : (u.status === 'reservada' ? '⏳ Unidade Reservada' : stLabel)}
@@ -1347,9 +1412,9 @@
               </td>
               <td style="text-align: right">
                 ${isDisp ? `
-                  <a class="btn-action btn-interest" style="height:32px;padding:0 12px;font-size:12px" href="${requestHref}">
+                  <button type="button" class="btn-action btn-interest" style="height:32px;padding:0 12px;font-size:12px" onclick="openInterestModal('${esc(u.id)}')">
                     📝 Tenho Interesse
-                  </a>
+                  </button>
                 ` : `
                   <span style="color:#94a3b8;font-size:12px">${stLabel}</span>
                 `}
@@ -1361,50 +1426,86 @@
     }
 
     // -------------------------------------------------------------------------
-    // MODAL "TENHO INTERESSE" -> RESERVA INTEGRADA
+    // MODAL "TENHO INTERESSE" -> SOLICITAÇÃO DE RESERVA (APROVAÇÃO DO GESTOR)
     // -------------------------------------------------------------------------
+    const RATE_LIMIT_KEY = 'calcular_req_ratelimit_v1';
+    const sanitizeText = (s, max = 300) => String(s || '').replace(/<[^>]*>/g, '').replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, max);
+
+    function getDeviceFingerprint() {
+      let fp = localStorage.getItem('calcular_device_fp');
+      if (!fp) {
+        fp = 'dev-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        try { localStorage.setItem('calcular_device_fp', fp); } catch {}
+      }
+      return fp;
+    }
+
+    function checkLocalRateLimit() {
+      const now = Date.now();
+      const windowMs = 10 * 60 * 1000;
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(RATE_LIMIT_KEY) || '[]'); } catch {}
+      list = list.filter(ts => now - ts < windowMs);
+      if (list.length >= 5) {
+        throw new Error('Muitas solicitações enviadas em sequência por este dispositivo. Aguarde alguns minutos e tente novamente.');
+      }
+      list.push(now);
+      try { localStorage.setItem(RATE_LIMIT_KEY, JSON.stringify(list)); } catch {}
+    }
+
+    let lastModalProtocol = null;
+
     function openInterestModal(unitId) {
       const unit = allUnits.find(u => String(u.id) === String(unitId));
       if (!unit || !currentDev) return;
 
       if (unit.status !== 'disponivel') {
-        alert('Esta unidade não está mais disponível para reserva.');
+        alert(unit.status === 'em_analise'
+          ? 'Esta unidade já está em análise pelo gestor e não aceita novas solicitações no momento.'
+          : 'Esta unidade não está mais disponível para solicitação.');
         return;
       }
 
       activeModalUnit = unit;
       const disp = formatUnitDisplay(unit, currentDev);
+      const reviewHours = Number(currentDev.review_deadline_hours) || 4;
       const durationHours = Number(currentDev.reservation_duration_hours) || 24;
 
-      document.getElementById('interestModalTitle').textContent = `Reservar ${disp.fullLabel}`;
-      document.getElementById('interestModalSubtitle').textContent = `${currentDev.name} · ${labelCategory[unit.category] || unit.category}`;
+      document.getElementById('interestModalTitle').textContent = `${disp.fullLabel} (${labelCategory[unit.category] || unit.category})`;
+      document.getElementById('interestModalSubtitle').textContent = `Empreendimento ${currentDev.name} · ${disp.quadraFormatted}`;
 
-      const areaDisplay = unit.area_total ? `${Number(unit.area_total).toFixed(2)} m²` : (unit.area_built ? `${Number(unit.area_built).toFixed(2)} m²` : '—');
+      const areaDisplay = unit.area_total
+        ? `${Number(unit.area_total).toFixed(2)} m²`
+        : (unit.area_built ? `${Number(unit.area_built).toFixed(2)} m²` : '—');
+
       document.getElementById('interestUnitSummary').innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
-          <div>
-            <span style="font-size:12px;color:#64748b">${esc(disp.fullLabel)} · Área: <b>${areaDisplay}</b></span>
-          </div>
+          <span>Área: <b>${areaDisplay}</b> · ${esc(disp.fullLabel)}</span>
           <span style="font-size:17px;font-weight:800;color:var(--blue)">${currency(unit.base_price)}</span>
         </div>
-        <div style="font-size:11px;color:#166534;background:#dcfce7;padding:6px 10px;border-radius:6px;font-weight:700">
-          ⏱️ Ao enviar, esta unidade será reservada automaticamente por <b>${durationHours} horas</b>.
+        <div style="font-size:11.5px;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;padding:7px 10px;border-radius:6px;line-height:1.45">
+          <b style="color:#15803d">DISPONÍVEL:</b> solicite a reserva. Ela será confirmada pelo gestor após conferência dos dados (prazo de análise: <b>${reviewHours}h</b> · reserva confirmada: <b>${durationHours}h</b>).
         </div>
       `;
 
-      // WhatsApp secundário (não é fluxo principal)
-      const waMsg = encodeURIComponent(
-        `Olá! Tenho uma dúvida sobre ${disp.fullLabel} do empreendimento ${currentDev.name} (${currency(unit.base_price)}).`
-      );
-      const waBase = currentDev.whatsapp_number
-        ? `https://api.whatsapp.com/send?phone=${onlyDigits(currentDev.whatsapp_number)}&text=${waMsg}`
-        : `https://api.whatsapp.com/send?text=${waMsg}`;
-      document.getElementById('btnWhatsappSecondary').href = waBase;
+      // CRECI obrigatório se exigido pelo empreendimento
+      const creciLbl = document.getElementById('lblResBrokerCreci');
+      const creciInp = document.getElementById('resBrokerCreci');
+      if (currentDev.require_broker_creci) {
+        if (creciLbl) creciLbl.textContent = 'CRECI *';
+        if (creciInp) creciInp.required = true;
+      } else {
+        if (creciLbl) creciLbl.textContent = 'CRECI (opcional)';
+        if (creciInp) creciInp.required = false;
+      }
 
-      // Resetar estado do formulário
+      // Resetar estado do formulário e modal
       document.getElementById('reservationForm').reset();
       document.getElementById('resClientNationality').value = 'Brasileiro(a)';
+      document.getElementById('resAgencyName').disabled = false;
+      document.getElementById('resAgencyPhone').disabled = false;
       document.getElementById('reservationForm').classList.remove('hidden');
+      document.getElementById('interestModalFooter').classList.remove('hidden');
       document.getElementById('reservationSuccessPanel').classList.add('hidden');
       document.getElementById('resFormError').classList.remove('show');
       document.getElementById('contractExtraBox').classList.remove('open');
@@ -1412,6 +1513,7 @@
       document.querySelectorAll('.spouse-field').forEach(el => el.classList.add('hidden'));
 
       document.getElementById('interestModal').classList.add('open');
+      document.getElementById('interestModalScrollBody').scrollTop = 0;
       setTimeout(() => document.getElementById('resClientName').focus(), 100);
     }
 
@@ -1423,58 +1525,78 @@
       errBox.classList.remove('show');
       errBox.textContent = '';
 
+      // Honeypot anti-robô
+      const hp = document.getElementById('resHpWebsite')?.value || '';
+      if (hp) {
+        errBox.textContent = 'Envio bloqueado pela verificação de segurança.';
+        errBox.classList.add('show');
+        return;
+      }
+
+      const isAutonomous = Boolean(document.getElementById('resIsAutonomous')?.checked);
       const payload = {
         unit_id: activeModalUnit.id,
-        client_name: document.getElementById('resClientName').value.trim(),
-        client_phone: document.getElementById('resClientPhone').value.trim(),
-        client_email: document.getElementById('resClientEmail').value.trim().toLowerCase(),
-        client_cpf: document.getElementById('resClientCpf').value.trim() || null,
-        client_rg: document.getElementById('resClientRg').value.trim() || null,
+        client_name: sanitizeText(document.getElementById('resClientName').value, 140),
+        client_phone: sanitizeText(document.getElementById('resClientPhone').value, 30),
+        client_email: sanitizeText(document.getElementById('resClientEmail').value, 160).toLowerCase(),
+        client_cpf: sanitizeText(document.getElementById('resClientCpf').value, 20) || null,
+        client_rg: sanitizeText(document.getElementById('resClientRg').value, 30) || null,
         client_marital_status: document.getElementById('resClientMarital').value || null,
-        client_profession: document.getElementById('resClientProfession').value.trim() || null,
-        client_nationality: document.getElementById('resClientNationality').value.trim() || 'Brasileiro(a)',
-        client_address: document.getElementById('resClientAddress').value.trim() || null,
-        client_city: document.getElementById('resClientCity').value.trim() || null,
-        client_state: document.getElementById('resClientState').value.trim().toUpperCase() || null,
-        client_zip_code: document.getElementById('resClientZip').value.trim() || null,
-        spouse_name: document.getElementById('resSpouseName').value.trim() || null,
-        spouse_cpf: document.getElementById('resSpouseCpf').value.trim() || null,
-        agency_name: document.getElementById('resAgencyName').value.trim(),
-        broker_name: document.getElementById('resBrokerName').value.trim(),
-        broker_phone: document.getElementById('resBrokerPhone').value.trim(),
-        broker_creci: document.getElementById('resBrokerCreci').value.trim() || null,
-        notes: document.getElementById('resNotes').value.trim() || null
+        client_profession: sanitizeText(document.getElementById('resClientProfession').value, 100) || null,
+        client_nationality: sanitizeText(document.getElementById('resClientNationality').value, 60) || 'Brasileiro(a)',
+        client_address: sanitizeText(document.getElementById('resClientAddress').value, 220) || null,
+        client_city: sanitizeText(document.getElementById('resClientCity').value, 100) || null,
+        client_state: sanitizeText(document.getElementById('resClientState').value, 2).toUpperCase() || null,
+        client_zip_code: sanitizeText(document.getElementById('resClientZip').value, 15) || null,
+        spouse_name: sanitizeText(document.getElementById('resSpouseName').value, 140) || null,
+        spouse_cpf: sanitizeText(document.getElementById('resSpouseCpf').value, 20) || null,
+        is_autonomous_broker: isAutonomous,
+        agency_name: isAutonomous ? 'Corretor autônomo' : sanitizeText(document.getElementById('resAgencyName').value, 140),
+        agency_phone: sanitizeText(document.getElementById('resAgencyPhone').value, 30) || null,
+        broker_name: sanitizeText(document.getElementById('resBrokerName').value, 140),
+        broker_phone: sanitizeText(document.getElementById('resBrokerPhone').value, 30),
+        broker_creci: sanitizeText(document.getElementById('resBrokerCreci').value, 60) || null,
+        notes: sanitizeText(document.getElementById('resNotes').value, 1000) || null,
+        declaration_accepted: Boolean(document.getElementById('resDeclarationAccepted')?.checked)
       };
 
-      // Validação completa no front-end
+      // Validação completa de obrigatoriedade e formato
       const errs = [];
       if (payload.client_name.length < 2) errs.push('Informe o nome completo do cliente.');
-      if (!isValidPhone(payload.client_phone)) errs.push('Informe um telefone válido para o cliente (DDD + número).');
+      if (!isValidPhone(payload.client_phone)) errs.push('Informe um telefone/WhatsApp válido para o cliente (DDD + número).');
       if (!isValidEmail(payload.client_email)) errs.push('Informe um e-mail válido para o cliente.');
       if (payload.client_cpf && !isValidCpf(payload.client_cpf)) errs.push('O CPF informado para o cliente é inválido.');
       if (payload.spouse_cpf && !isValidCpf(payload.spouse_cpf)) errs.push('O CPF informado para o cônjuge é inválido.');
-      if (payload.agency_name.length < 2) errs.push('Informe o nome da imobiliária.');
       if (payload.broker_name.length < 2) errs.push('Informe o nome do corretor responsável.');
-      if (!isValidPhone(payload.broker_phone)) errs.push('Informe um telefone válido do corretor ou da imobiliária.');
+      if (!isValidPhone(payload.broker_phone)) errs.push('Informe um telefone válido do corretor (DDD + número).');
+      if (!isAutonomous && payload.agency_name.length < 2) errs.push('Informe o nome da imobiliária ou marque "Corretor autônomo".');
+      if (payload.agency_phone && !isValidPhone(payload.agency_phone)) errs.push('O telefone da imobiliária informado é inválido.');
+      if (currentDev.require_broker_creci && (!payload.broker_creci || payload.broker_creci.length < 3)) {
+        errs.push('Este empreendimento exige o número do CRECI do corretor.');
+      }
+      if (!payload.declaration_accepted) {
+        errs.push('Confirme o aceite declarando que os dados são verdadeiros e que a reserva depende da confirmação do gestor.');
+      }
 
       if (errs.length) {
         errBox.innerHTML = errs.map(x => `• ${esc(x)}`).join('<br>');
         errBox.classList.add('show');
+        errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
 
       const submitBtn = document.getElementById('btnSubmitReservation');
       const prevBtnText = submitBtn.innerHTML;
       submitBtn.disabled = true;
-      submitBtn.innerHTML = '⏳ Registrando reserva...';
+      submitBtn.innerHTML = '⏳ Enviando solicitação...';
 
       try {
+        checkLocalRateLimit();
         let result = null;
 
         if (currentDataSource === 'remote' && cfg.url && cfg.key && isUuid(payload.unit_id)) {
-          // Fluxo transacional no Supabase via RPC (com lock FOR UPDATE + unique index)
           const endpoint = cfg.url.replace(/\/$/, '');
-          const res = await fetch(`${endpoint}/rest/v1/rpc/create_public_unit_reservation`, {
+          const res = await fetch(`${endpoint}/rest/v1/rpc/submit_reservation_request`, {
             method: 'POST',
             headers: {
               apikey: cfg.key,
@@ -1482,13 +1604,18 @@
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
+              p_dev_id: currentDev.id,
               p_unit_id: payload.unit_id,
+              p_showcase_token: currentDev.public_showcase_token || null,
               p_client_name: payload.client_name,
               p_client_phone: payload.client_phone,
               p_client_email: payload.client_email,
-              p_agency_name: payload.agency_name,
               p_broker_name: payload.broker_name,
               p_broker_phone: payload.broker_phone,
+              p_agency_name: payload.agency_name,
+              p_agency_phone: payload.agency_phone,
+              p_is_autonomous: payload.is_autonomous_broker,
+              p_broker_creci: payload.broker_creci,
               p_client_cpf: payload.client_cpf,
               p_client_rg: payload.client_rg,
               p_client_marital_status: payload.client_marital_status,
@@ -1500,21 +1627,23 @@
               p_client_zip_code: payload.client_zip_code,
               p_spouse_name: payload.spouse_name,
               p_spouse_cpf: payload.spouse_cpf,
-              p_broker_creci: payload.broker_creci,
-              p_notes: payload.notes
+              p_notes: payload.notes,
+              p_declaration_accepted: true,
+              p_website: hp,
+              p_fingerprint: getDeviceFingerprint()
             })
           });
           const data = await res.json();
           if (!res.ok) {
-            throw new Error(data?.message || data?.error || 'Não foi possível concluir a reserva. Verifique se a unidade ainda está disponível.');
+            throw new Error(data?.message || data?.error || 'Não foi possível enviar a solicitação. Verifique se a unidade ainda está disponível.');
           }
           result = data;
         } else {
-          // Fluxo atômico no localStorage (ambiente local / offline)
+          // Fluxo atômico no localStorage: cria SOLICITAÇÃO ('aguardando_confirmacao') e bloqueia unidade como 'em_analise'
           expireLocalOverdueReservations();
           const raw = localStorage.getItem(ADMIN_STORE_KEY);
           const store = raw ? JSON.parse(raw) : {
-            org: { id: 'admin-org', name: currentDev.company_name || 'CalcuLar', default_reservation_hours: 24 },
+            org: { id: 'admin-org', name: currentDev.company_name || 'CalcuLar', default_reservation_hours: 24, default_review_hours: 4 },
             deals: [currentDev],
             units: allUnits,
             customers: [],
@@ -1530,18 +1659,26 @@
           const unitObj = store.units.find(u => String(u.id) === String(payload.unit_id));
           if (!unitObj) throw new Error('Unidade não encontrada no estoque local.');
           if (unitObj.status !== 'disponivel') {
-            throw new Error(`Esta unidade já foi reservada ou não está disponível (situação atual: ${unitObj.status}).`);
+            throw new Error(unitObj.status === 'em_analise'
+              ? 'Esta unidade já recebeu uma solicitação e está em análise pelo gestor no momento.'
+              : `Esta unidade não está mais disponível (situação atual: ${unitObj.status}).`);
           }
-          const dupActive = store.unit_reservations.find(r => String(r.unit_id) === String(payload.unit_id) && ['ativa', 'confirmada'].includes(r.status));
+          const dupActive = store.unit_reservations.find(r =>
+            String(r.unit_id) === String(payload.unit_id) &&
+            ['aguardando_confirmacao', 'devolvida_correcao', 'ativa', 'confirmada'].includes(r.status)
+          );
           if (dupActive) {
-            throw new Error('Esta unidade já possui uma reserva ativa no momento.');
+            throw new Error('Já existe uma solicitação em análise ou reserva ativa para esta unidade.');
           }
 
+          const reviewHours = Number(currentDev.review_deadline_hours) || Number(store.org?.default_review_hours) || 4;
           const durationHours = Number(currentDev.reservation_duration_hours) || Number(store.org?.default_reservation_hours) || 24;
           const nowIso = new Date().toISOString();
-          const expiresIso = new Date(Date.now() + durationHours * 3600 * 1000).toISOString();
+          const reviewExpIso = new Date(Date.now() + reviewHours * 3600 * 1000).toISOString();
+          const reqId = `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const protocol = `RES-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
-          // Criar ou atualizar cliente no CRM
+          // Reaproveitar ou criar cliente para a aba de contratos
           let customer = store.customers.find(c =>
             (payload.client_cpf && c.cpf === payload.client_cpf) ||
             (c.email && c.email.toLowerCase() === payload.client_email)
@@ -1550,25 +1687,15 @@
             customer = {
               id: `cust-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               organization_id: store.org?.id || 'admin-org',
-              name: payload.client_name,
-              phone: payload.client_phone,
-              email: payload.client_email,
-              cpf: payload.client_cpf,
-              rg: payload.client_rg,
-              marital_status: payload.client_marital_status,
-              profession: payload.client_profession,
-              nationality: payload.client_nationality,
-              address: payload.client_address,
-              city: payload.client_city,
-              state: payload.client_state,
-              zip_code: payload.client_zip_code,
-              spouse_name: payload.spouse_name,
-              spouse_cpf: payload.spouse_cpf,
-              source: 'Espelho de Vendas',
+              name: payload.client_name, phone: payload.client_phone, email: payload.client_email,
+              cpf: payload.client_cpf, rg: payload.client_rg, marital_status: payload.client_marital_status,
+              profession: payload.client_profession, nationality: payload.client_nationality,
+              address: payload.client_address, city: payload.client_city, state: payload.client_state,
+              zip_code: payload.client_zip_code, spouse_name: payload.spouse_name, spouse_cpf: payload.spouse_cpf,
+              source: 'Solicitação Espelho de Vendas',
               owner_label: `${payload.broker_name} (${payload.agency_name})`,
               created_by: store.user?.id || 'admin-user-01',
-              created_at: nowIso,
-              updated_at: nowIso
+              created_at: nowIso, updated_at: nowIso
             };
             store.customers.unshift(customer);
           } else {
@@ -1589,26 +1716,30 @@
           }
 
           const resRecord = {
-            id: `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            id: reqId,
+            protocol_code: protocol,
             organization_id: store.org?.id || 'admin-org',
             development_id: currentDev.id,
             unit_id: unitObj.id,
             customer_id: customer.id,
             simulation_id: null,
             ...payload,
-            status: 'ativa',
+            status: 'aguardando_confirmacao',
             duration_hours: durationHours,
+            review_deadline_hours: reviewHours,
             reserved_at: nowIso,
-            expires_at: expiresIso,
-            source: 'espelho_vendas',
+            review_expires_at: reviewExpIso,
+            expires_at: null,
+            lgpd_consent: true,
+            source: 'espelho_publico',
             created_at: nowIso,
             updated_at: nowIso
           };
 
           store.unit_reservations.unshift(resRecord);
 
-          unitObj.status = 'reservada';
-          unitObj.reserved_until = expiresIso;
+          unitObj.status = 'em_analise';
+          unitObj.reserved_until = reviewExpIso;
           unitObj.updated_at = nowIso;
 
           store.unit_status_history.unshift({
@@ -1616,11 +1747,11 @@
             organization_id: store.org?.id || 'admin-org',
             unit_id: unitObj.id,
             previous_status: 'disponivel',
-            new_status: 'reservada',
-            event_type: 'reservada',
+            new_status: 'em_analise',
+            event_type: 'solicitada',
             customer_id: customer.id,
-            reservation_id: resRecord.id,
-            notes: `Reserva registrada pelo Espelho de Vendas (${durationHours}h). Cliente: ${payload.client_name} | Imobiliária: ${payload.agency_name} | Corretor: ${payload.broker_name}.`,
+            reservation_id: reqId,
+            notes: `Solicitação ${protocol} enviada (${reviewHours}h p/ análise). Cliente: ${payload.client_name} | Corretor: ${payload.broker_name} (${payload.agency_name}).`,
             changed_by: null,
             actor_label: `${payload.broker_name} (${payload.agency_name})`,
             changed_at: nowIso
@@ -1628,55 +1759,53 @@
 
           localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify(store));
           result = {
-            reservation_id: resRecord.id,
+            reservation_id: reqId,
+            protocol_code: protocol,
             unit_id: unitObj.id,
-            duration_hours: durationHours,
-            reserved_at: nowIso,
-            expires_at: expiresIso
+            status: 'aguardando_confirmacao',
+            review_deadline_hours: reviewHours,
+            review_expires_at: reviewExpIso,
+            reservation_duration_hours: durationHours,
+            submitted_at: nowIso
           };
         }
 
-        // Exibir confirmação organizada
+        // Exibir confirmação dentro do mesmo modal
+        lastModalProtocol = result.protocol_code;
         const disp = formatUnitDisplay(activeModalUnit, currentDev);
-        const reservedAtStr = new Date(result.reserved_at || Date.now()).toLocaleString('pt-BR');
-        const expiresAtStr = new Date(result.expires_at).toLocaleString('pt-BR');
+        const submittedStr = new Date(result.submitted_at || Date.now()).toLocaleString('pt-BR');
+        const reviewExpStr = new Date(result.review_expires_at).toLocaleString('pt-BR');
 
         document.getElementById('reservationForm').classList.add('hidden');
+        document.getElementById('interestModalFooter').classList.add('hidden');
         document.getElementById('reservationSuccessPanel').classList.remove('hidden');
+        document.getElementById('resSuccessProtocol').textContent = result.protocol_code;
         document.getElementById('resSuccessHeadline').textContent =
-          `${disp.fullLabel} (${currentDev.name}) reservada por ${result.duration_hours} horas.`;
+          `${disp.fullLabel} (${currentDev.name}) está agora "Em análise" e bloqueada para novas solicitações até ${reviewExpStr}. A reserva efetiva (${result.reservation_duration_hours}h) inicia após a confirmação do gestor.`;
 
         document.getElementById('resSuccessSummary').innerHTML = `
-          <div><b>Protocolo</b>${esc(String(result.reservation_id).slice(0, 12).toUpperCase())}</div>
           <div><b>Unidade</b>${esc(disp.fullLabel)}</div>
+          <div><b>Situação</b><span style="color:#6d28d9;font-weight:700">Aguardando confirmação do gestor</span></div>
           <div><b>Cliente</b>${esc(payload.client_name)} (${esc(payload.client_phone)})</div>
           <div><b>E-mail</b>${esc(payload.client_email)}</div>
-          <div><b>Imobiliária</b>${esc(payload.agency_name)}</div>
           <div><b>Corretor</b>${esc(payload.broker_name)} (${esc(payload.broker_phone)})</div>
-          <div><b>Reservado em</b>${esc(reservedAtStr)}</div>
-          <div><b>Expira automaticamente em</b><span style="color:#b45309;font-weight:700">${esc(expiresAtStr)}</span></div>
+          <div><b>Imobiliária</b>${esc(payload.agency_name)}${payload.agency_phone ? ' · ' + esc(payload.agency_phone) : ''}</div>
+          <div><b>Enviado em</b>${esc(submittedStr)}</div>
+          <div><b>Prazo de análise</b>${result.review_deadline_hours}h (até ${esc(reviewExpStr)})</div>
         `;
 
-        const receiptWa = encodeURIComponent(
-          `Reserva registrada no CalcuLar!\n` +
-          `Empreendimento: ${currentDev.name}\n` +
-          `Unidade: ${disp.fullLabel}\n` +
-          `Cliente: ${payload.client_name} (${payload.client_phone})\n` +
-          `Imobiliária: ${payload.agency_name} | Corretor: ${payload.broker_name}\n` +
-          `Validade da reserva: até ${expiresAtStr}`
-        );
-        document.getElementById('btnWhatsappReceipt').href = currentDev.whatsapp_number
-          ? `https://api.whatsapp.com/send?phone=${onlyDigits(currentDev.whatsapp_number)}&text=${receiptWa}`
-          : `https://api.whatsapp.com/send?text=${receiptWa}`;
+        document.getElementById('btnTrackFromModal').href = `./solicitar-reserva.html?id=${encodeURIComponent(currentDev.id)}&protocolo=${encodeURIComponent(result.protocol_code)}`;
+        document.getElementById('interestModalScrollBody').scrollTop = 0;
 
-        // Atualizar imediatamente o espelho de vendas em segundo plano
+        // Atualizar imediatamente o espelho de vendas em tempo real
         const refreshed = await fetchAvailabilityData();
         if (refreshed && refreshed.dev) {
           renderPage(refreshed.dev, refreshed.units, refreshed.source);
         }
       } catch (err) {
-        errBox.textContent = err.message || 'Erro inesperado ao registrar a reserva.';
+        errBox.textContent = err.message || 'Erro inesperado ao enviar a solicitação.';
         errBox.classList.add('show');
+        errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } finally {
         submitBtn.disabled = false;
         submitBtn.innerHTML = prevBtnText;
@@ -1726,6 +1855,29 @@
     // Máscaras e acordeão do formulário
     document.getElementById('resClientPhone').addEventListener('input', e => maskPhone(e.target));
     document.getElementById('resBrokerPhone').addEventListener('input', e => maskPhone(e.target));
+    document.getElementById('resAgencyPhone')?.addEventListener('input', e => maskPhone(e.target));
+    document.getElementById('resIsAutonomous')?.addEventListener('change', e => {
+      const auto = e.target.checked;
+      const ag = document.getElementById('resAgencyName');
+      const agPh = document.getElementById('resAgencyPhone');
+      if (auto) {
+        ag.value = 'Corretor autônomo';
+        ag.disabled = true;
+        agPh.value = '';
+        agPh.disabled = true;
+      } else {
+        if (ag.value === 'Corretor autônomo') ag.value = '';
+        ag.disabled = false;
+        agPh.disabled = false;
+      }
+    });
+    document.getElementById('btnCopyModalProtocol')?.addEventListener('click', () => {
+      if (!lastModalProtocol) return;
+      navigator.clipboard?.writeText(lastModalProtocol).then(() => {
+        document.getElementById('btnCopyModalProtocol').textContent = '✓ Protocolo copiado!';
+        setTimeout(() => { document.getElementById('btnCopyModalProtocol').textContent = '📋 Copiar protocolo'; }, 2000);
+      });
+    });
     document.getElementById('resClientCpf').addEventListener('input', e => maskCpf(e.target));
     document.getElementById('resSpouseCpf').addEventListener('input', e => maskCpf(e.target));
     document.getElementById('resClientZip').addEventListener('input', e => maskCep(e.target));
