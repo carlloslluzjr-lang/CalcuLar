@@ -51,14 +51,14 @@
   <div id="appShell" class="main-app">
     <aside class="sidebar"><button type="button" class="logo logo-home" data-view="dashboard" aria-label="CalcuLar: voltar à visão geral"><img src="./calcular-mark.svg" alt=""><div><b class="logo-word"><span class="logo-base">Calcu</span><span class="logo-accent">Lar</span></b><small class="brand-caption">plataforma imobiliária</small></div></button><button class="org-switch" id="orgSwitch"><small>EMPRESA ATIVA</small><strong id="orgName">Selecionar empresa</strong></button>
       <div class="navgroup"><label>Operação</label><nav class="nav"><button class="active" data-view="dashboard"><span class="ico">⌂</span>Visão geral</button><button data-view="simulator"><span class="ico">▦</span>Simulador</button><button data-view="units"><span class="ico">⊞</span>Unidades e Vendas</button>
-          <button data-view="reservations"><span class="ico">⏳</span>Reservas</button>
+          <button data-view="reservations"><span class="ico">⏳</span>Solicitações e Reservas<span id="pendingResBadge" class="hidden" style="margin-left:auto;background:#dc2626;color:#fff;font-size:11px;font-weight:800;padding:1px 7px;border-radius:12px">0</span></button>
           <button data-view="contracts"><span class="ico">📜</span>Contratos</button>
           <button data-view="customers"><span class="ico">♧</span>Clientes e leads</button><button data-view="proposals"><span class="ico">◇</span>Propostas</button></nav></div>
       <div class="navgroup"><label>Configuração</label><nav class="nav"><button data-view="rates"><span class="ico">％</span>Taxas e métodos</button><button data-view="developments"><span class="ico">▤</span>Empreendimentos</button>
           <button data-view="pricing"><span class="ico">🏷</span>Preços e Regras</button><button data-view="branches"><span class="ico">⌖</span>Filiais</button><button data-view="team"><span class="ico">♙</span>Usuários e equipe</button><button data-view="profile"><span class="ico">◉</span>Meu perfil</button><button data-view="settings"><span class="ico">⚙</span>Configurações</button><button data-view="plans"><span class="ico">▣</span>Planos CalcuLar</button></nav></div>
       <div class="sidebar-foot"><span id="userLabel"></span><br><button id="signOut">Sair da conta</button></div></aside>
     <main class="right"><header class="topbar"><div class="breadcrumb"><button type="button" class="breadcrumb-home" id="homeLink">CalcuLar</button> / <span id="crumb">Visão geral</span></div><div class="profile"><div class="avatar" id="avatar">CL</div><span class="name" id="profileName">Conta</span><button type="button" id="topSignOut" class="btn small" style="margin-left:8px;padding:3px 8px;font-size:11px;background:#fee2e2;border-color:#fca5a5;color:#991b1b;cursor:pointer" title="Sair da conta">Sair</button><button class="mobile-menu" id="mobileMenu">☰</button></div></header><div class="content">
-      <section class="view" id="dashboardView"><div class="heading"><div><div class="eyebrow">Painel da empresa</div><h1>Visão geral</h1><p>Resumo da operação e atalhos para o próximo atendimento.</p></div><button class="btn primary" data-goto="simulator">＋ Nova simulação</button></div><div class="result-grid" id="dashMetrics"></div><div class="grid"><div class="card cardpad col8"><div class="section-head"><div><h2>Atividade recente</h2><p>Simulações salvas nesta empresa.</p></div><button class="btn small" data-goto="proposals">Ver propostas</button></div><div id="recentSims"></div></div><div class="card cardpad col4"><div class="section-head"><div><h2>Comece por aqui</h2><p>Configure a conta para sua operação.</p></div></div><div class="actions" style="display:grid"><button class="btn" data-goto="rates">Cadastrar ou importar taxas</button><button class="btn" data-goto="developments">Cadastrar empreendimento</button><button class="btn" data-goto="team">Convidar equipe</button></div></div></div><div class="grid" style="margin-top:14px"><div class="card cardpad col8"><div class="section-head"><div><h2>Desempenho por corretor</h2><p>Simulações, volume financiado e propostas.</p></div></div><div id="brokerPerformance"></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Desempenho por filial</h2><p>Compare simulações e volume por unidade.</p></div></div><div id="branchPerformance"></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Avisos da operação</h2><p>Propostas aprovadas, pendentes e documentos.</p></div></div><div id="noticeFeed"></div></div><div class="card cardpad col12"><div class="section-head"><div><h2>Guia rápido</h2><p>Passos para organizar o atendimento.</p></div></div><div class="grid"><div class="col4"><b>1. Configure</b><p class="mini">Cadastre taxas, custos locais e empreendimentos.</p></div><div class="col4"><b>2. Simule e salve</b><p class="mini">Vincule o cliente para formar o histórico.</p></div><div class="col4"><b>3. Acompanhe</b><p class="mini">Atualize a proposta e trate os documentos pendentes.</p></div></div></div></div></section>
+      <section class="view" id="dashboardView"><div class="heading"><div><div class="eyebrow">Painel da empresa</div><h1>Visão geral</h1><p>Resumo da operação e atalhos para o próximo atendimento.</p></div><button class="btn primary" data-goto="simulator">＋ Nova simulação</button></div><div id="dashPendingBanner" class="hidden" style="background:#f5f3ff;border:1px solid #c4b5fd;color:#5b21b6;border-radius:10px;padding:12px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div id="dashPendingBannerText" style="font-size:13px;font-weight:700"></div><button type="button" class="btn small primary" data-goto="reservations">🔎 Analisar solicitações agora</button></div><div class="result-grid" id="dashMetrics"></div><div class="grid"><div class="card cardpad col8"><div class="section-head"><div><h2>Atividade recente</h2><p>Simulações salvas nesta empresa.</p></div><button class="btn small" data-goto="proposals">Ver propostas</button></div><div id="recentSims"></div></div><div class="card cardpad col4"><div class="section-head"><div><h2>Comece por aqui</h2><p>Configure a conta para sua operação.</p></div></div><div class="actions" style="display:grid"><button class="btn" data-goto="rates">Cadastrar ou importar taxas</button><button class="btn" data-goto="developments">Cadastrar empreendimento</button><button class="btn" data-goto="team">Convidar equipe</button></div></div></div><div class="grid" style="margin-top:14px"><div class="card cardpad col8"><div class="section-head"><div><h2>Desempenho por corretor</h2><p>Simulações, volume financiado e propostas.</p></div></div><div id="brokerPerformance"></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Desempenho por filial</h2><p>Compare simulações e volume por unidade.</p></div></div><div id="branchPerformance"></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Avisos da operação</h2><p>Propostas aprovadas, pendentes e documentos.</p></div></div><div id="noticeFeed"></div></div><div class="card cardpad col12"><div class="section-head"><div><h2>Guia rápido</h2><p>Passos para organizar o atendimento.</p></div></div><div class="grid"><div class="col4"><b>1. Configure</b><p class="mini">Cadastre taxas, custos locais e empreendimentos.</p></div><div class="col4"><b>2. Simule e salve</b><p class="mini">Vincule o cliente para formar o histórico.</p></div><div class="col4"><b>3. Acompanhe</b><p class="mini">Atualize a proposta e trate os documentos pendentes.</p></div></div></div></div></section>
       <section class="view hidden" id="simulatorView"><div class="heading"><div><div class="eyebrow">Calcule e compare cenários</div><h1>Simulador</h1><p>Escolha o produto, o método e uma taxa da sua empresa.</p></div><button class="btn" id="printSim">Imprimir tela</button><button class="btn primary" id="btnCommercialProposalSheet" style="background:#0f172a;border-color:#0f172a;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px">📄 Folha de Proposta Comercial</button></div><div class="card cardpad" id="simInputCard"><div class="tabbar" id="productTabs"><button class="active" data-product="imovel">Imóvel</button><button data-product="terreno">Terreno</button><button data-product="loteamento">Loteamento</button><button data-product="comercial">Imóvel comercial</button></div>
     <!-- Aba de Tipo de Imóvel: Visível exclusivamente na simulação de imóvel (opcional) -->
     <div class="imovel-only-field" id="imovelTypeTabWrapper" style="margin-top:14px;margin-bottom:14px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
@@ -202,6 +202,7 @@
               <select id="filterUnitStatus">
                 <option value="">Todas</option>
                 <option value="disponivel">Disponíveis</option>
+                <option value="em_analise">Em análise</option>
                 <option value="reservada">Reservadas</option>
                 <option value="vendida">Vendidas</option>
                 <option value="bloqueada">Bloqueadas</option>
@@ -260,8 +261,8 @@
         <div class="heading">
           <div>
             <div class="eyebrow">Fluxo Comercial · Espelho de Vendas</div>
-            <h1>Reservas & Interesses</h1>
-            <p>Gerencie todas as reservas recebidas pelo Espelho de Vendas com prazo automático (24h, 36h ou 48h), confirmação, prorrogação e conversão em venda.</p>
+            <h1>Solicitações & Reservas</h1>
+            <p>Analise solicitações recebidas pelo Espelho de Vendas, confirme para iniciar o prazo de reserva (24h, 36h ou 48h), devolva para correção ou recuse com registro de autoria.</p>
           </div>
           <div class="actions">
             <button class="btn" id="btnCheckExpiredReservations" title="Executar verificação de reservas vencidas agora">🔄 Verificar expirações</button>
@@ -271,24 +272,35 @@
         <div class="result-grid" id="reservationMetrics"></div>
         <div class="card cardpad" style="margin-bottom:14px">
           <div class="grid" style="align-items:flex-end">
-            <div class="field col4">
+            <div class="field col3">
               <label for="filterResDev">Empreendimento</label>
-              <select id="filterResDev"><option value="">Todos os empreendimentos</option></select>
+              <select id="filterResDev"><option value="">Todos</option></select>
             </div>
             <div class="field col3">
-              <label for="filterResStatus">Status da reserva</label>
+              <label for="filterResStatus">Situação</label>
               <select id="filterResStatus">
-                <option value="">Todos os status</option>
-                <option value="ativa">Ativas (aguardando prazo)</option>
-                <option value="confirmada">Confirmadas</option>
+                <option value="">Todas as situações</option>
+                <option value="aguardando_confirmacao">Aguardando confirmação do gestor</option>
+                <option value="devolvida_correcao">Devolvidas para correção</option>
+                <option value="confirmada">Reservas confirmadas</option>
+                <option value="ativa">Reservas ativas</option>
                 <option value="convertida_venda">Convertidas em venda</option>
+                <option value="recusada">Recusadas</option>
                 <option value="expirada">Expiradas automaticamente</option>
                 <option value="cancelada">Canceladas</option>
               </select>
             </div>
-            <div class="field col5">
-              <label for="filterResSearch">Buscar cliente, corretor, imobiliária ou quadra/lote</label>
-              <input id="filterResSearch" placeholder="Ex.: Maria, Imobiliária Horizonte, Quadra 3...">
+            <div class="field col2">
+              <label for="filterResDateFrom">Data inicial</label>
+              <input id="filterResDateFrom" type="date">
+            </div>
+            <div class="field col2">
+              <label for="filterResDateTo">Data final</label>
+              <input id="filterResDateTo" type="date">
+            </div>
+            <div class="field col2">
+              <label for="filterResSearch">Busca</label>
+              <input id="filterResSearch" placeholder="Protocolo, cliente...">
             </div>
           </div>
         </div>
@@ -452,7 +464,7 @@
         </div><div class="card tablewrap"><table class="table"><thead><tr><th>Nome</th><th>Tipo</th><th>Cidade / UF</th><th>Unidades / lotes</th><th>Valor de referência</th><th></th></tr></thead><tbody id="developmentRows"></tbody></table></div></section>
       <section class="view hidden" id="branchesView"><div class="heading"><div><div class="eyebrow">Estrutura da empresa</div><h1>Filiais</h1><p>Organize unidades e compare o desempenho de cada operação.</p></div><button class="btn primary" id="addBranch">＋ Nova filial</button></div><div class="card tablewrap"><table class="table"><thead><tr><th>Unidade</th><th>Cidade / UF</th><th>Simulações</th><th>Volume financiado</th><th></th></tr></thead><tbody id="branchRows"></tbody></table></div><p class="disclaimer">Filiais são separações gerenciais dentro da empresa; o isolamento de dados continua por empresa.</p></section><section class="view hidden" id="teamView"><div class="heading"><div><div class="eyebrow">Acesso e gestão</div><h1>Usuários e equipe</h1><p>Convide usuários, altere papéis e revogue acesso nesta empresa.</p></div><button class="btn primary" id="inviteMember">＋ Cadastrar / convidar usuário</button></div><div class="message">Os membros ingressam usando o mesmo e-mail verificado com que foram convidados. A entrega automática de convites será configurada após provisionar o projeto Supabase e o serviço de e-mail.</div><div class="card tablewrap" style="margin-top:13px"><table class="table"><thead><tr><th>Usuário</th><th>Papel</th><th>Entrou em</th><th>Ações</th></tr></thead><tbody id="teamRows"></tbody></table></div></section>
       <section class="view hidden" id="profileView"><div class="heading"><div><div class="eyebrow">Sua conta</div><h1>Meu perfil</h1><p>Edite os dados de apresentação usados no CalcuLar. Esta tela não altera sua senha, e-mail de acesso nem dados financeiros.</p></div><div class="actions"><button class="btn danger" id="clearProfile">Limpar perfil</button><button class="btn primary" id="saveProfile">Salvar perfil</button></div></div><form id="profileForm" class="card cardpad"><div class="grid"><div class="field col6"><label for="profileFullName">Nome para exibição</label><input id="profileFullName" maxlength="120" autocomplete="name"></div><div class="field col6"><label for="profilePhone">Telefone de contato (opcional)</label><input id="profilePhone" maxlength="30" autocomplete="tel"></div><div class="field col6"><label for="profileJob">Cargo</label><input id="profileJob" maxlength="100" placeholder="Ex.: Corretor(a)"></div><div class="field col6"><label for="profileDepartment">Área / equipe</label><input id="profileDepartment" maxlength="100"></div><div class="field col3"><label for="profileCity">Cidade</label><input id="profileCity" maxlength="100" autocomplete="address-level2"></div><div class="field col3"><label for="profileState">UF</label><input id="profileState" maxlength="2" autocomplete="address-level1"></div><div class="field col6"><label for="profileBio">Apresentação (opcional)</label><input id="profileBio" maxlength="240" placeholder="Breve descrição profissional"></div><div class="col12 message warn">Não informe CPF, senha, dados bancários, documentos ou informações de crédito neste perfil.</div></div></form></section>
-      <section class="view hidden" id="settingsView"><div class="heading"><div><div class="eyebrow">Identidade e regras</div><h1>Configurações</h1><p>Personalize os resultados da empresa e os campos do simulador.</p></div><button class="btn primary" id="saveSettings">Salvar configuração</button></div><div class="grid"><div class="card cardpad col6"><div class="section-head"><div><h2>Marca da empresa</h2><p>Identidade exibida nos relatórios PDF.</p></div></div><div class="field"><label for="companyName">Nome exibido</label><input id="companyName"></div><div class="field"><label for="brandColor">Cor principal</label><input id="brandColor" type="color" value="#1468d4" style="max-width:120px;padding:4px"></div><div class="field"><label for="brandLogo">Logo da empresa (PNG/JPG, até 500 KB)</label><input id="brandLogo" type="file" accept="image/png,image/jpeg,image/webp"><img id="brandPreview" alt="Prévia do logo da empresa" class="hidden" style="max-width:150px;max-height:70px;object-fit:contain;margin-top:8px"></div><div class="field"><label for="disclaimerText">Aviso dos resultados</label><textarea id="disclaimerText" placeholder="Texto exibido em simulações e relatórios"></textarea></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Preferências de cálculo</h2><p>Parâmetros padrão para novos cenários.</p></div></div><div class="field"><label for="itbiRate">ITBI padrão da localidade (%)</label><input id="itbiRate" type="number" min="0" max="100" step="0.0001" value="0"><div class="hint">Informe a alíquota aplicável à cidade e à operação.</div></div><div class="field"><label for="registryFee">Estimativa de cartório (R$)</label><input id="registryFee" type="number" min="0" step="0.01" value="0"></div><div class="field"><label for="feeReference">Referência dos custos</label><input id="feeReference" maxlength="160" placeholder="Cidade/UF e ano da tabela"></div><div class="field"><label for="defaultCorrection">Periodicidade de correção (meses)</label><input id="defaultCorrection" type="number" min="1" value="12"></div><div class="field"><label for="incomeLimit">Comprometimento máximo de renda (%)</label><input id="incomeLimit" type="number" min="1" max="100" value="30"></div><div class="field"><label for="defaultReservationHours">Prazo padrão de reserva no Espelho de Vendas (owner/admin)</label><select id="defaultReservationHours"><option value="24">24 horas</option><option value="36">36 horas</option><option value="48">48 horas</option></select><div class="hint" id="reservationHoursRoleHint">Duração padrão usada para expiração automática das reservas. Editável apenas por proprietários e administradores.</div></div><div class="message warn">O CalcuLar não inclui análise de crédito, consulta de CPF nem condições oficiais de bancos sem contrato de integração. Taxas e índices são definidos pela empresa.</div><div class="card cardpad col12" id="adminControlCard" style="border: 1px solid #1468d4; background: #f0f7ff; margin-top: 14px;"><div class="section-head"><div><h2 style="color: #1468d4;">Painel do Administrador Geral (Acesso Total)</h2><p>Gerenciamento autônomo dos dados, exportação de backup e redefinição.</p></div></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="btnAdminExportData">Exportar backup (JSON)</button><button type="button" class="btn small danger" id="btnAdminResetData">Restaurar dados padrão</button><span class="mini" style="color:#475669">Modo Administrador ativo · Permissões totais de criação, edição e exclusão</span></div></div></div></div></section>
+      <section class="view hidden" id="settingsView"><div class="heading"><div><div class="eyebrow">Identidade e regras</div><h1>Configurações</h1><p>Personalize os resultados da empresa e os campos do simulador.</p></div><button class="btn primary" id="saveSettings">Salvar configuração</button></div><div class="grid"><div class="card cardpad col6"><div class="section-head"><div><h2>Marca da empresa</h2><p>Identidade exibida nos relatórios PDF.</p></div></div><div class="field"><label for="companyName">Nome exibido</label><input id="companyName"></div><div class="field"><label for="brandColor">Cor principal</label><input id="brandColor" type="color" value="#1468d4" style="max-width:120px;padding:4px"></div><div class="field"><label for="brandLogo">Logo da empresa (PNG/JPG, até 500 KB)</label><input id="brandLogo" type="file" accept="image/png,image/jpeg,image/webp"><img id="brandPreview" alt="Prévia do logo da empresa" class="hidden" style="max-width:150px;max-height:70px;object-fit:contain;margin-top:8px"></div><div class="field"><label for="disclaimerText">Aviso dos resultados</label><textarea id="disclaimerText" placeholder="Texto exibido em simulações e relatórios"></textarea></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Preferências de cálculo</h2><p>Parâmetros padrão para novos cenários.</p></div></div><div class="field"><label for="itbiRate">ITBI padrão da localidade (%)</label><input id="itbiRate" type="number" min="0" max="100" step="0.0001" value="0"><div class="hint">Informe a alíquota aplicável à cidade e à operação.</div></div><div class="field"><label for="registryFee">Estimativa de cartório (R$)</label><input id="registryFee" type="number" min="0" step="0.01" value="0"></div><div class="field"><label for="feeReference">Referência dos custos</label><input id="feeReference" maxlength="160" placeholder="Cidade/UF e ano da tabela"></div><div class="field"><label for="defaultCorrection">Periodicidade de correção (meses)</label><input id="defaultCorrection" type="number" min="1" value="12"></div><div class="field"><label for="incomeLimit">Comprometimento máximo de renda (%)</label><input id="incomeLimit" type="number" min="1" max="100" value="30"></div><div class="field"><label for="defaultReservationHours">Prazo da reserva confirmada (owner/admin)</label><select id="defaultReservationHours"><option value="24">24 horas</option><option value="36">36 horas</option><option value="48">48 horas</option></select><div class="hint">Contado a partir da confirmação do gestor.</div></div><div class="field"><label for="defaultReviewHours">Prazo máximo para o gestor analisar solicitação (owner/admin)</label><select id="defaultReviewHours"><option value="2">2 horas</option><option value="4">4 horas</option><option value="12">12 horas</option></select><div class="hint">Se esgotar sem análise, a solicitação expira e a unidade volta para Disponível automaticamente.</div></div><div class="message warn">O CalcuLar não inclui análise de crédito, consulta de CPF nem condições oficiais de bancos sem contrato de integração. Taxas e índices são definidos pela empresa.</div><div class="card cardpad col12" id="adminControlCard" style="border: 1px solid #1468d4; background: #f0f7ff; margin-top: 14px;"><div class="section-head"><div><h2 style="color: #1468d4;">Painel do Administrador Geral (Acesso Total)</h2><p>Gerenciamento autônomo dos dados, exportação de backup e redefinição.</p></div></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="btnAdminExportData">Exportar backup (JSON)</button><button type="button" class="btn small danger" id="btnAdminResetData">Restaurar dados padrão</button><span class="mini" style="color:#475669">Modo Administrador ativo · Permissões totais de criação, edição e exclusão</span></div></div></div></div></section>
       <section class="view hidden" id="plansView"><div class="heading"><div><div class="eyebrow">Produto CalcuLar</div><h1>Planos comerciais</h1><p>Edite nome, público, preço, descrição e itens de cada oferta desta empresa.</p></div></div><div id="commercialPlanCards" class="plans"></div><div class="message warn" style="margin-top:15px">Os dados são salvos no Supabase desta empresa e ficam disponíveis para seus administradores. A cobrança automática continua dependendo da configuração de um provedor de pagamentos.</div></section>
     </div></main>
   </div>
@@ -469,8 +481,8 @@
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const labelProduct={casa:'Casa',imovel:'Imóvel',terreno:'Terreno',loteamento:'Loteamento',comercial:'Imóvel comercial'};
     const labelUnitCategory={apartamento:'Apartamento',casa:'Casa',casa_condominio:'Casa em Condomínio',sobrado:'Sobrado',lote:'Lote / Terreno',cobertura:'Cobertura',studio:'Studio / Kitnet',sala_comercial:'Sala Comercial',galpao:'Galpão',padrao:'Padrão',outro:'Outro'};
-    const labelUnitStatus={disponivel:'Disponível',reservada:'Reservada',vendida:'Vendida',bloqueada:'Bloqueada'};
-    const tagClassUnitStatus={disponivel:'green',reservada:'amber',vendida:'blue',bloqueada:'red'};const labelMethod={SAC:'SAC',PRICE:'Price',SACOQ2:'SACOQ Anual 2 · crescente mensal',SACOQ12:'SACOQ anual · acumulado em 12 meses',SAC_INDEXED:'SAC corrigido',PRICE_INDEXED:'Price corrigido',CUSTOM:'Personalizado'};
+    const labelUnitStatus={disponivel:'Disponível',em_analise:'Em análise',reservada:'Reservada',vendida:'Vendida',bloqueada:'Bloqueada'};
+    const tagClassUnitStatus={disponivel:'green',em_analise:'blue',reservada:'amber',vendida:'blue',bloqueada:'red'};const labelMethod={SAC:'SAC',PRICE:'Price',SACOQ2:'SACOQ Anual 2 · crescente mensal',SACOQ12:'SACOQ anual · acumulado em 12 meses',SAC_INDEXED:'SAC corrigido',PRICE_INDEXED:'Price corrigido',CUSTOM:'Personalizado'};
     const toast=m=>{let x=$('#toast');x.textContent=m;x.classList.add('show');setTimeout(()=>x.classList.remove('show'),2700)};
 
     const HABITATIONAL_BANK_RATES = [
@@ -643,6 +655,7 @@
           registry_fee_estimate: 2500,
           fee_reference: 'Tabela Oficial Notarial / ONR 2026',
           default_reservation_hours: 24,
+          default_review_hours: 4,
           commercial_plans: defaultCommercialPlans
         },
         user: {
@@ -668,9 +681,9 @@
           { id: 'rate-4', name: 'Loteamento SACOQ 12 meses · 1% a.m.', product_type: 'terreno', method_code: 'SACOQ12', annual_rate_pct: 12.68, rate_basis: 'effective', index_name: 'IGPM', index_rate_pct: 5.00, correction_months: 12, valid_from: '2026-01-01', version: 1, created_at: '2026-01-01T10:00:00Z', created_by: 'admin-user-01', organization_id: 'admin-org' }
         ],
         deals: [
-          { id: 'deal-1', name: 'Residencial Jardim das Flores', product_type: 'imovel', address: 'Av. das Flores, 1200', city: 'São Paulo', state: 'SP', stage: 'em_obras', description: 'Condomínio fechado com lazer completo e segurança 24h.', units_count: 48, reference_value: 450000, lot_area: 120, reservation_duration_hours: 48, block_label: 'Torre', unit_label: 'Apartamento', whatsapp_number: '', created_by: 'admin-user-01', organization_id: 'admin-org', archived: false },
-          { id: 'deal-2', name: 'Loteamento Bosque Real', product_type: 'loteamento', address: 'Estrada das Palmeiras, km 4', city: 'Campinas', state: 'SP', stage: 'lancamento', description: 'Loteamento planejado com infraestrutura completa e áreas verdes preservadas.', units_count: 120, reference_value: 180000, lot_area: 250, reservation_duration_hours: 24, block_label: 'Quadra', unit_label: 'Lote', whatsapp_number: '', created_by: 'admin-user-01', organization_id: 'admin-org', archived: false },
-          { id: 'deal-3', name: 'Reserva Imperial Lotes', product_type: 'terreno', address: 'Rodovia SP-330, saída 310', city: 'Ribeirão Preto', state: 'SP', stage: 'pronto', description: 'Terrenos e lotes prontos para construir em bairro nobre.', units_count: 80, reference_value: 150000, lot_area: 300, reservation_duration_hours: 36, block_label: 'Quadra', unit_label: 'Lote', whatsapp_number: '', created_by: 'admin-user-01', organization_id: 'admin-org', archived: false }
+          { id: 'deal-1', name: 'Residencial Jardim das Flores', product_type: 'imovel', address: 'Av. das Flores, 1200', city: 'São Paulo', state: 'SP', stage: 'em_obras', description: 'Condomínio fechado com lazer completo e segurança 24h.', units_count: 48, reference_value: 450000, lot_area: 120, reservation_duration_hours: 48, review_deadline_hours: 4, require_broker_creci: false, block_label: 'Torre', unit_label: 'Apartamento', whatsapp_number: '', created_by: 'admin-user-01', organization_id: 'admin-org', archived: false },
+          { id: 'deal-2', name: 'Loteamento Bosque Real', product_type: 'loteamento', address: 'Estrada das Palmeiras, km 4', city: 'Campinas', state: 'SP', stage: 'lancamento', description: 'Loteamento planejado com infraestrutura completa e áreas verdes preservadas.', units_count: 120, reference_value: 180000, lot_area: 250, reservation_duration_hours: 24, review_deadline_hours: 4, require_broker_creci: false, block_label: 'Quadra', unit_label: 'Lote', whatsapp_number: '', created_by: 'admin-user-01', organization_id: 'admin-org', archived: false },
+          { id: 'deal-3', name: 'Reserva Imperial Lotes', product_type: 'terreno', address: 'Rodovia SP-330, saída 310', city: 'Ribeirão Preto', state: 'SP', stage: 'pronto', description: 'Terrenos e lotes prontos para construir em bairro nobre.', units_count: 80, reference_value: 150000, lot_area: 300, reservation_duration_hours: 36, review_deadline_hours: 2, require_broker_creci: false, block_label: 'Quadra', unit_label: 'Lote', whatsapp_number: '', created_by: 'admin-user-01', organization_id: 'admin-org', archived: false }
         ],
         units: [
           {
@@ -920,6 +933,7 @@
         unit_reservations: [
           {
             id: 'res-init-1',
+            protocol_code: 'RES-2026-INIT01',
             organization_id: 'admin-org',
             development_id: 'deal-1',
             unit_id: 'unit-2',
@@ -942,9 +956,11 @@
             broker_phone: '(11) 98811-2233',
             broker_creci: 'CRECI-SP 198422-F',
             broker_user_id: 'admin-user-01',
-            status: 'ativa',
+            status: 'confirmada',
             duration_hours: 48,
+            review_deadline_hours: 4,
             reserved_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
+            confirmed_at: new Date(Date.now() - 11 * 3600 * 1000).toISOString(),
             expires_at: new Date(Date.now() + 36 * 3600 * 1000).toISOString(),
             notes: 'Interesse confirmado com simulação Price vinculada.',
             source: 'espelho_vendas',
@@ -1841,12 +1857,15 @@ ______________________________________________
         store.unit_reservations = store.unit_reservations || [];
         store.unit_status_history = store.unit_status_history || [];
         store.unit_reservations.forEach(r => {
-          if (r.status === 'ativa' && r.expires_at && new Date(r.expires_at).getTime() <= nowMs) {
+          const isPendingOverdue = ['aguardando_confirmacao', 'devolvida_correcao'].includes(r.status) && r.review_expires_at && new Date(r.review_expires_at).getTime() <= nowMs;
+          const isResOverdue = ['ativa', 'confirmada'].includes(r.status) && r.expires_at && new Date(r.expires_at).getTime() <= nowMs;
+          if (isPendingOverdue || isResOverdue) {
+            const prevSt = isPendingOverdue ? 'em_analise' : 'reservada';
             r.status = 'expirada';
             r.expired_at = nowIso;
             r.updated_at = nowIso;
             const u = (store.units || []).find(x => String(x.id) === String(r.unit_id));
-            if (u && u.status === 'reservada') {
+            if (u && ['em_analise', 'reservada'].includes(u.status)) {
               u.status = 'disponivel';
               u.reserved_until = null;
               u.updated_at = nowIso;
@@ -1854,12 +1873,14 @@ ______________________________________________
                 id: `ush-exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 organization_id: store.org.id,
                 unit_id: u.id,
-                previous_status: 'reservada',
+                previous_status: prevSt,
                 new_status: 'disponivel',
                 event_type: 'expirada',
                 customer_id: r.customer_id || null,
                 reservation_id: r.id,
-                notes: `Reserva expirada automaticamente após ${r.duration_hours || 24}h. Cliente: ${r.client_name || '—'} | Corretor: ${r.broker_name || '—'}.`,
+                notes: isPendingOverdue
+                  ? `Solicitação ${r.protocol_code || ''} expirada automaticamente sem análise do gestor no prazo.`
+                  : `Reserva ${r.protocol_code || ''} expirada automaticamente após ${r.duration_hours || 24}h.`,
                 changed_by: null,
                 actor_label: 'sistema',
                 changed_at: nowIso
@@ -1978,14 +1999,49 @@ ______________________________________________
         let nextExp = resRec.expires_at;
 
         if (action === 'confirm') {
+          const devObj = (store.deals || []).find(d => String(d.id) === String(resRec.development_id));
+          const hrs = Number(body.p_extra_hours) || Number(devObj?.reservation_duration_hours) || Number(store.org?.default_reservation_hours) || Number(resRec.duration_hours) || 24;
+          nextExp = new Date(Date.now() + hrs * 3600 * 1000).toISOString();
           resRec.status = 'confirmada';
+          resRec.duration_hours = hrs;
           resRec.confirmed_at = nowIso;
           resRec.confirmed_by = store.user.id;
+          resRec.reviewed_at = nowIso;
+          resRec.reviewed_by = store.user.id;
+          resRec.expires_at = nextExp;
+          const prevSt = unit?.status || 'em_analise';
+          if (unit) { unit.status = 'reservada'; unit.reserved_until = nextExp; unit.updated_at = nowIso; }
           store.unit_status_history.unshift({
             id: `ush-${Date.now()}`, organization_id: store.org.id, unit_id: resRec.unit_id,
-            previous_status: unit?.status || 'reservada', new_status: 'reservada', event_type: 'confirmada',
+            previous_status: prevSt, new_status: 'reservada', event_type: 'confirmada',
             customer_id: resRec.customer_id, reservation_id: resRec.id,
-            notes: body.p_reason || 'Reserva confirmada pela loteadora/incorporadora.',
+            notes: `Solicitação ${resRec.protocol_code || ''} confirmada pelo gestor. Unidade RESERVADA por ${hrs}h (expira em ${new Date(nextExp).toLocaleString('pt-BR')}). ${body.p_reason || ''}`.trim(),
+            changed_by: store.user.id, actor_label: actor, changed_at: nowIso
+          });
+        } else if (action === 'return_correction') {
+          resRec.status = 'devolvida_correcao';
+          resRec.review_message = body.p_reason || 'Verifique os dados informados.';
+          resRec.reviewed_at = nowIso;
+          resRec.reviewed_by = store.user.id;
+          store.unit_status_history.unshift({
+            id: `ush-${Date.now()}`, organization_id: store.org.id, unit_id: resRec.unit_id,
+            previous_status: unit?.status || 'em_analise', new_status: 'em_analise', event_type: 'devolvida',
+            customer_id: resRec.customer_id, reservation_id: resRec.id,
+            notes: `Solicitação ${resRec.protocol_code || ''} devolvida para correção: ${resRec.review_message}`,
+            changed_by: store.user.id, actor_label: actor, changed_at: nowIso
+          });
+        } else if (action === 'reject') {
+          resRec.status = 'recusada';
+          resRec.rejection_reason = body.p_reason || 'Solicitação recusada pelo gestor.';
+          resRec.reviewed_at = nowIso;
+          resRec.reviewed_by = store.user.id;
+          const prevSt = unit?.status || 'em_analise';
+          if (unit) { unit.status = 'disponivel'; unit.reserved_until = null; unit.updated_at = nowIso; }
+          store.unit_status_history.unshift({
+            id: `ush-${Date.now()}`, organization_id: store.org.id, unit_id: resRec.unit_id,
+            previous_status: prevSt, new_status: 'disponivel', event_type: 'recusada',
+            customer_id: resRec.customer_id, reservation_id: resRec.id,
+            notes: `Solicitação ${resRec.protocol_code || ''} recusada. Motivo: ${resRec.rejection_reason}`,
             changed_by: store.user.id, actor_label: actor, changed_at: nowIso
           });
         } else if (action === 'extend') {
@@ -2161,7 +2217,7 @@ ______________________________________________
     if($('#topSignOut')) $('#topSignOut').onclick=()=>$('#signOut').click();
     function openModal(title,desc,html,onSave,opts={}){$('#modalTitle').textContent=title;$('#modalDesc').textContent=desc;$('#modalBody').innerHTML=html;const dlg=$('#modal .dialog');if(dlg)dlg.classList.toggle('wide',Boolean(opts.wide));$('#modal').classList.add('open');$('#modalConfirm').onclick=async()=>{try{await onSave();$('#modal').classList.remove('open')}catch(e){toast(e.message)}}}
     $('#modalCancel').onclick=()=>$('#modal').classList.remove('open');$('#modal').onclick=e=>{if(e.target===$('#modal'))$('#modal').classList.remove('open')};
-    async function loadOrganizations(){const rows=await rest('organization_members?select=role,organization_id,organizations(id,name,slug,plan,brand_color,brand_logo_data_url,disclaimer,correction_months,income_limit_pct,itbi_rate_pct,registry_fee_estimate,fee_reference,default_reservation_hours,commercial_plans)&user_id=eq.'+encodeURIComponent(user.id));return rows.map(x=>({...x.organizations,role:x.role}))}
+    async function loadOrganizations(){const rows=await rest('organization_members?select=role,organization_id,organizations(id,name,slug,plan,brand_color,brand_logo_data_url,disclaimer,correction_months,income_limit_pct,itbi_rate_pct,registry_fee_estimate,fee_reference,default_reservation_hours,default_review_hours,commercial_plans)&user_id=eq.'+encodeURIComponent(user.id));return rows.map(x=>({...x.organizations,role:x.role}))}
     async function boot(){
       if(isAdminSession()){
         const store = getAdminStore();
@@ -2198,6 +2254,10 @@ ______________________________________________
         if ($('#defaultReservationHours')) {
           $('#defaultReservationHours').value = String(org.default_reservation_hours || 24);
           $('#defaultReservationHours').disabled = !['owner', 'admin'].includes(org.role);
+        }
+        if ($('#defaultReviewHours')) {
+          $('#defaultReviewHours').value = String(org.default_review_hours || 4);
+          $('#defaultReviewHours').disabled = !['owner', 'admin'].includes(org.role);
         }
 
         $('#inviteMember').classList.toggle('hidden', false);
@@ -2306,6 +2366,11 @@ ______________________________________________
         $('#defaultReservationHours').value = String(org.default_reservation_hours || 24);
         $('#defaultReservationHours').disabled = !['owner', 'admin'].includes(org?.role);
       }
+      if ($('#defaultReviewHours')) {
+        $('#defaultReviewHours').value = String(org.default_review_hours || 4);
+        $('#defaultReviewHours').disabled = !['owner', 'admin'].includes(org?.role);
+      }
+      updatePendingNotifications();
 
       paintRates();
       paintDevelopments();
@@ -2973,21 +3038,29 @@ ______________________________________________
             <label>Endereço / Localização</label>
             <input id="newDevAddress" placeholder="Bairro ou endereço completo">
           </div>
-          <div class="field col4">
-            <label>Duração da reserva (owner/admin)</label>
+          <div class="field col3">
+            <label>Prazo reserva confirmada</label>
             <select id="newDevResHours" ${['owner','admin'].includes(org?.role)?'':'disabled'}>
               <option value="24" ${(org?.default_reservation_hours||24)==24?'selected':''}>24 horas</option>
               <option value="36" ${(org?.default_reservation_hours)==36?'selected':''}>36 horas</option>
               <option value="48" ${(org?.default_reservation_hours)==48?'selected':''}>48 horas</option>
             </select>
           </div>
-          <div class="field col4">
-            <label>Rótulo de agrupamento</label>
-            <input id="newDevBlockLabel" value="Quadra" placeholder="Ex.: Quadra, Torre, Bloco">
+          <div class="field col3">
+            <label>Prazo análise do gestor</label>
+            <select id="newDevRevHours" ${['owner','admin'].includes(org?.role)?'':'disabled'}>
+              <option value="2" ${(org?.default_review_hours)==2?'selected':''}>2 horas</option>
+              <option value="4" ${(org?.default_review_hours||4)==4?'selected':''}>4 horas</option>
+              <option value="12" ${(org?.default_review_hours)==12?'selected':''}>12 horas</option>
+            </select>
           </div>
-          <div class="field col4">
-            <label>Rótulo da unidade</label>
-            <input id="newDevUnitLabel" value="Lote" placeholder="Ex.: Lote, Apartamento, Casa">
+          <div class="field col3">
+            <label>Rótulo agrupamento</label>
+            <input id="newDevBlockLabel" value="Quadra" placeholder="Quadra, Torre, Bloco">
+          </div>
+          <div class="field col3">
+            <label>Rótulo unidade</label>
+            <input id="newDevUnitLabel" value="Lote" placeholder="Lote, Apartamento, Casa">
           </div>
           <div class="field col8">
             <label>Descrição ou diferenciais</label>
@@ -3133,6 +3206,7 @@ ______________________________________________
           address: $('#newDevAddress')?.value.trim() || '',
           description: $('#newDevDesc')?.value.trim() || '',
           reservation_duration_hours: Number($('#newDevResHours')?.value) || Number(org?.default_reservation_hours) || 24,
+          review_deadline_hours: Number($('#newDevRevHours')?.value) || Number(org?.default_review_hours) || 4,
           block_label: $('#newDevBlockLabel')?.value.trim() || 'Quadra',
           unit_label: $('#newDevUnitLabel')?.value.trim() || 'Lote',
           whatsapp_number: $('#newDevWhatsapp')?.value.trim() || null,
@@ -3548,13 +3622,19 @@ ______________________________________________
           <div class="field col12"><label>Endereço / Localização</label><input id="editDAddress" value="${esc(dev.address||'')}" placeholder="Ex.: Av. Brasil, 1500 - Bairro Centro"></div>
           <div class="field col6"><label>Cidade</label><input id="editDCity" value="${esc(dev.city||'')}"></div>
           <div class="field col6"><label>UF</label><input id="editDState" maxlength="2" value="${esc(dev.state||'')}"></div>
-          <div class="field col4"><label>Prazo da reserva (owner/admin)</label><select id="editDResHours" ${['owner','admin'].includes(org?.role)?'':'disabled'}>
+          <div class="field col3"><label>Prazo reserva (owner/admin)</label><select id="editDResHours" ${['owner','admin'].includes(org?.role)?'':'disabled'}>
             <option value="24" ${(dev.reservation_duration_hours||24)==24?'selected':''}>24 horas</option>
             <option value="36" ${(dev.reservation_duration_hours)==36?'selected':''}>36 horas</option>
             <option value="48" ${(dev.reservation_duration_hours)==48?'selected':''}>48 horas</option>
           </select></div>
-          <div class="field col4"><label>Rótulo de agrupamento</label><input id="editDBlockLabel" value="${esc(dev.block_label || getDevLabels(dev).blockLabel)}" placeholder="Quadra, Torre, Bloco"></div>
-          <div class="field col4"><label>Rótulo da unidade</label><input id="editDUnitLabel" value="${esc(dev.unit_label || getDevLabels(dev).unitLabel)}" placeholder="Lote, Apartamento, Casa"></div>
+          <div class="field col3"><label>Prazo análise (owner/admin)</label><select id="editDRevHours" ${['owner','admin'].includes(org?.role)?'':'disabled'}>
+            <option value="2" ${(dev.review_deadline_hours)==2?'selected':''}>2 horas</option>
+            <option value="4" ${(dev.review_deadline_hours||4)==4?'selected':''}>4 horas</option>
+            <option value="12" ${(dev.review_deadline_hours)==12?'selected':''}>12 horas</option>
+          </select></div>
+          <div class="field col3"><label>Rótulo agrupamento</label><input id="editDBlockLabel" value="${esc(dev.block_label || getDevLabels(dev).blockLabel)}" placeholder="Quadra, Torre, Bloco"></div>
+          <div class="field col3"><label>Rótulo unidade</label><input id="editDUnitLabel" value="${esc(dev.unit_label || getDevLabels(dev).unitLabel)}" placeholder="Lote, Apartamento, Casa"></div>
+          <div class="field col12"><label class="check"><input type="checkbox" id="editDReqCreci" ${dev.require_broker_creci?'checked':''}> Exigir número do CRECI do corretor na solicitação de reserva</label></div>
           <div class="field col4"><label>Unidades estimadas</label><input id="editDUnits" type="number" value="${dev.units_count||''}"></div>
           <div class="field col4"><label>Valor de referência (R$)</label><input id="editDValue" type="number" step="0.01" value="${dev.reference_value||''}"></div>
           <div class="field col4"><label>WhatsApp apoio (opcional)</label><input id="editDWhatsapp" value="${esc(dev.whatsapp_number||'')}" placeholder="(11) 99999-9999"></div>
@@ -3591,8 +3671,10 @@ ______________________________________________
           description: $('#editDDesc').value.trim(),
           archived: $('#editDArchived').checked
         };
-        if (['owner', 'admin'].includes(org?.role) && $('#editDResHours')) {
-          payload.reservation_duration_hours = Number($('#editDResHours').value) || 24;
+        if ($('#editDReqCreci')) payload.require_broker_creci = $('#editDReqCreci').checked;
+        if (['owner', 'admin'].includes(org?.role)) {
+          if ($('#editDResHours')) payload.reservation_duration_hours = Number($('#editDResHours').value) || 24;
+          if ($('#editDRevHours')) payload.review_deadline_hours = Number($('#editDRevHours').value) || 4;
         }
         await rest(`developments?id=eq.${id}&${q()}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(payload) });
         await refreshView();
@@ -3687,7 +3769,7 @@ ______________________________________________
         const pricing = calculateUnitPricing(u, dev, null);
 
         const disp = formatUnitDisplay(u, dev);
-        const timerInfo = (u.status === 'reservada' && u.reserved_until) ? formatRemainingTime(u.reserved_until) : null;
+        const timerInfo = (['reservada', 'em_analise'].includes(u.status) && u.reserved_until) ? formatRemainingTime(u.reserved_until) : null;
         const unitRes = (currentReservations || []).find(r => String(r.unit_id) === String(u.id) && ['ativa', 'confirmada', 'convertida_venda'].includes(r.status));
         return `<tr>
           <td>${imgCell}</td>
@@ -5110,7 +5192,7 @@ ______________________________________________
     if($('#btnCommercialProposalSheet2')) {
       $('#btnCommercialProposalSheet2').onclick = () => openCommercialProposalModal();
     }
-    $('#saveSettings').onclick=async()=>{try{const payload={name:$('#companyName').value.trim(),brand_color:$('#brandColor').value,brand_logo_data_url:orgLogoData,disclaimer:$('#disclaimerText').value,correction_months:Number($('#defaultCorrection').value)||12,income_limit_pct:Number($('#incomeLimit').value)||30,itbi_rate_pct:Number($('#itbiRate').value)||0,registry_fee_estimate:Number($('#registryFee').value)||0,fee_reference:$('#feeReference').value.trim()};if(['owner','admin'].includes(org?.role)&&$('#defaultReservationHours')){payload.default_reservation_hours=Number($('#defaultReservationHours').value)||24;}await rest(`organizations?id=eq.${org.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(payload)});await boot();toast('Configuração salva.')}catch(e){toast(e.message)}};
+    $('#saveSettings').onclick=async()=>{try{const payload={name:$('#companyName').value.trim(),brand_color:$('#brandColor').value,brand_logo_data_url:orgLogoData,disclaimer:$('#disclaimerText').value,correction_months:Number($('#defaultCorrection').value)||12,income_limit_pct:Number($('#incomeLimit').value)||30,itbi_rate_pct:Number($('#itbiRate').value)||0,registry_fee_estimate:Number($('#registryFee').value)||0,fee_reference:$('#feeReference').value.trim()};if(['owner','admin'].includes(org?.role)){if($('#defaultReservationHours'))payload.default_reservation_hours=Number($('#defaultReservationHours').value)||24;if($('#defaultReviewHours'))payload.default_review_hours=Number($('#defaultReviewHours').value)||4;}await rest(`organizations?id=eq.${org.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(payload)});await boot();toast('Configuração salva.')}catch(e){toast(e.message)}};
     $('#exportSims').onclick=()=>{const byMember=Object.fromEntries(members.map(x=>[x.user_id,x.email||x.user_id]));const byBranch=Object.fromEntries(currentBranches.map(x=>[x.id,x.name]));const rows=[['cliente','produto','tipo_imovel','metodo','valor_imovel','entrada','valor_financiado','prazo_meses','parcela_inicial','parcela_final','juros_totais','corretor','filial','data'],...simCache.map(x=>[x.client_label||'',x.product_type,x.property_subtype||'',x.method_code,x.property_value,x.entry_amount,x.financed_amount,x.term_months,x.first_payment,x.last_payment,x.total_interest,byMember[x.created_by]||'',byBranch[x.branch_id]||'Sem filial',x.created_at])];const s='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv;charset=utf-8'}));a.download='calcular-simulacoes.csv';a.click();URL.revokeObjectURL(a.href)};
     $('#orgSwitch').addEventListener('click',async()=>{try{const orgs=await loadOrganizations();if(orgs.length<2){toast('Sua conta possui uma empresa.');return}openModal('Trocar empresa','Cada empresa mantém os próprios dados.',orgs.map(x=>`<button class="btn full org-choice" data-org="${x.id}" style="margin-bottom:8px;text-align:left">${esc(x.name)}</button>`).join(''),async()=>{});$$('.org-choice').forEach(b=>b.onclick=async()=>{org=orgs.find(x=>x.id===b.dataset.org);$('#modal').classList.remove('open');await boot()})}catch(e){toast(e.message)}});
     $('#rateValid').value=new Date().toISOString().slice(0,10);$('#brandLogo').onchange=()=>{const file=$('#brandLogo').files[0];if(!file)return;if(!file.type.startsWith('image/')||file.size>500*1024){toast('Use uma imagem de até 500 KB.');$('#brandLogo').value='';return}const reader=new FileReader();reader.onload=()=>{orgLogoData=String(reader.result);$('#brandPreview').src=orgLogoData;$('#brandPreview').classList.remove('hidden')};reader.readAsDataURL(file)};$$('input[inputmode="decimal"]').forEach(x=>x.addEventListener('blur',()=>moneyInput(x)));
@@ -5234,20 +5316,52 @@ ______________________________________________
     };
 
     const labelReservationStatus = {
-      ativa: 'Ativa',
-      confirmada: 'Confirmada',
+      aguardando_confirmacao: 'Aguardando confirmação',
+      devolvida_correcao: 'Devolvida p/ correção',
+      ativa: 'Reservada (Ativa)',
+      confirmada: 'Reservada (Confirmada)',
+      recusada: 'Recusada',
       expirada: 'Expirada',
       cancelada: 'Cancelada',
       convertida_venda: 'Convertida em Venda'
     };
 
     const tagClassReservationStatus = {
+      aguardando_confirmacao: 'blue',
+      devolvida_correcao: 'amber',
       ativa: 'amber',
-      confirmada: 'blue',
+      confirmada: 'green',
+      recusada: 'red',
       expirada: 'red',
       cancelada: 'red',
       convertida_venda: 'green'
     };
+
+    let lastPendingCount = null;
+    function updatePendingNotifications() {
+      const pending = (currentReservations || []).filter(r => ['aguardando_confirmacao', 'devolvida_correcao'].includes(r.status));
+      const waitingOnly = (currentReservations || []).filter(r => r.status === 'aguardando_confirmacao');
+      const count = pending.length;
+
+      const badge = $('#pendingResBadge');
+      if (badge) {
+        badge.textContent = String(count);
+        badge.classList.toggle('hidden', count === 0);
+      }
+
+      const banner = $('#dashPendingBanner');
+      if (banner) {
+        banner.classList.toggle('hidden', count === 0);
+        if ($('#dashPendingBannerText')) {
+          $('#dashPendingBannerText').textContent = `🔔 ${waitingOnly.length} solicitação(ões) aguardando análise do gestor${pending.length > waitingOnly.length ? ` (+${pending.length - waitingOnly.length} devolvida(s) p/ correção)` : ''}.`;
+        }
+      }
+
+      if (lastPendingCount !== null && waitingOnly.length > lastPendingCount) {
+        toast(`🔔 Nova solicitação de reserva recebida! (${waitingOnly.length} aguardando análise)`);
+      }
+      lastPendingCount = waitingOnly.length;
+    }
 
     function getDevLabels(dev) {
       const pt = dev?.product_type || 'loteamento';
@@ -5397,38 +5511,43 @@ ______________________________________________
       const devSel = $('#filterResDev');
       if (devSel) {
         const prev = devSel.value;
-        devSel.innerHTML = '<option value="">Todos os empreendimentos</option>' +
+        devSel.innerHTML = '<option value="">Todos</option>' +
           currentDeals.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
         if (prev) devSel.value = prev;
       }
 
-      const activeCnt = list.filter(r => r.status === 'ativa').length;
-      const confCnt = list.filter(r => r.status === 'confirmada').length;
+      const waitCnt = list.filter(r => r.status === 'aguardando_confirmacao').length;
+      const retCnt = list.filter(r => r.status === 'devolvida_correcao').length;
+      const confCnt = list.filter(r => ['confirmada', 'ativa'].includes(r.status)).length;
       const soldCnt = list.filter(r => r.status === 'convertida_venda').length;
-      const expCnt = list.filter(r => r.status === 'expirada').length;
 
       if ($('#reservationMetrics')) {
         $('#reservationMetrics').innerHTML = [
-          ['Reservas Ativas', String(activeCnt), 'Aguardando confirmação ou prazo'],
-          ['Confirmadas', String(confCnt), 'Aprovadas pela loteadora'],
-          ['Convertidas em Venda', String(soldCnt), 'Vendas concluídas'],
-          ['Expiradas Automáticas', String(expCnt), 'Devolvidas para Disponível']
+          ['Aguardando Análise', String(waitCnt), 'Solicitações pendentes do gestor'],
+          ['Devolvidas p/ Correção', String(retCnt), 'Aguardando ajuste do corretor'],
+          ['Reservas Confirmadas', String(confCnt), 'Com prazo 24/36/48h em contagem'],
+          ['Convertidas em Venda', String(soldCnt), 'Vendas formalizadas']
         ].map(x => `<div class="metric"><span>${x[0]}</span><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join('');
       }
 
       const fDev = $('#filterResDev')?.value || '';
       const fStatus = $('#filterResStatus')?.value || '';
+      const fDateFrom = $('#filterResDateFrom')?.value || '';
+      const fDateTo = $('#filterResDateTo')?.value || '';
       const fQuery = ($('#filterResSearch')?.value || '').trim().toLowerCase();
       const isAdmin = ['owner', 'admin'].includes(org?.role);
 
       const filtered = list.filter(r => {
         if (fDev && String(r.development_id) !== String(fDev)) return false;
         if (fStatus && r.status !== fStatus) return false;
+        const dtStr = String(r.reserved_at || r.created_at || '').slice(0, 10);
+        if (fDateFrom && dtStr && dtStr < fDateFrom) return false;
+        if (fDateTo && dtStr && dtStr > fDateTo) return false;
         if (fQuery) {
           const u = currentUnits.find(x => String(x.id) === String(r.unit_id));
           const dev = currentDeals.find(x => String(x.id) === String(r.development_id));
           const disp = u ? formatUnitDisplay(u, dev) : { fullLabel: '' };
-          const hay = `${r.client_name||''} ${r.client_email||''} ${r.broker_name||''} ${r.agency_name||''} ${disp.fullLabel} ${dev?.name||''}`.toLowerCase();
+          const hay = `${r.protocol_code||''} ${r.client_name||''} ${r.client_email||''} ${r.broker_name||''} ${r.agency_name||''} ${disp.fullLabel} ${dev?.name||''}`.toLowerCase();
           if (!hay.includes(fQuery)) return false;
         }
         return true;
@@ -5440,13 +5559,16 @@ ______________________________________________
         const u = currentUnits.find(x => String(x.id) === String(r.unit_id));
         const dev = currentDeals.find(x => String(x.id) === String(r.development_id));
         const disp = u ? formatUnitDisplay(u, dev) : { fullLabel: 'Unidade' };
-        const timerInfo = (['ativa', 'confirmada'].includes(r.status) && r.expires_at) ? formatRemainingTime(r.expires_at) : null;
+        const isPending = ['aguardando_confirmacao', 'devolvida_correcao'].includes(r.status);
+        const isConfirmed = ['ativa', 'confirmada'].includes(r.status);
+        const reviewTimer = (isPending && r.review_expires_at) ? formatRemainingTime(r.review_expires_at) : null;
+        const resTimer = (isConfirmed && r.expires_at) ? formatRemainingTime(r.expires_at) : null;
         const stTag = tagClassReservationStatus[r.status] || 'blue';
         const stLabel = labelReservationStatus[r.status] || r.status;
-        const isOpen = ['ativa', 'confirmada'].includes(r.status);
 
-        return `<tr>
+        return `<tr style="${r.status==='aguardando_confirmacao'?'background:#faf5ff':''}">
           <td>
+            <span class="mini" style="font-family:monospace;font-weight:700;color:#475569">${esc(r.protocol_code || String(r.id).slice(0,10))}</span><br>
             <strong>${esc(disp.fullLabel)}</strong>
             <br><small style="color:#64748b">${esc(dev?.name || 'Empreendimento')}</small>
           </td>
@@ -5456,29 +5578,33 @@ ______________________________________________
             ${r.client_cpf ? `<br><span class="mini">CPF: ${esc(r.client_cpf)}</span>` : '<br><span class="mini" style="color:#b45309">CPF/dados contratuais pendentes</span>'}
           </td>
           <td>
-            <strong>${esc(r.broker_name || '—')}</strong>
-            <br><small style="color:#475569">${esc(r.agency_name || '—')}</small>
-            <br><span class="mini">${esc(r.broker_phone || '')} ${r.broker_creci ? '· '+esc(r.broker_creci) : ''}</span>
+            <strong>${esc(r.broker_name || '—')}</strong> ${r.broker_creci ? `<span class="mini">(${esc(r.broker_creci)})</span>` : ''}
+            <br><small style="color:#475569">${esc(r.agency_name || '—')}${r.agency_phone ? ' · '+esc(r.agency_phone) : ''}</small>
+            <br><span class="mini">Tel. corretor: ${esc(r.broker_phone || '—')}</span>
           </td>
           <td>
-            <div style="font-size:12px">Início: <b>${new Date(r.reserved_at || r.created_at).toLocaleString('pt-BR')}</b></div>
-            <div style="font-size:11px;color:#64748b">Prazo configurado: ${r.duration_hours || 24}h</div>
-            ${timerInfo ? `<div style="font-size:11px;font-weight:700;color:#b45309;margin-top:2px">⏳ Expira em ${esc(timerInfo.text)} (${esc(timerInfo.expStr)})</div>` : ''}
+            <div style="font-size:12px">Enviado: <b>${new Date(r.reserved_at || r.created_at).toLocaleString('pt-BR')}</b></div>
+            ${reviewTimer ? `<div style="font-size:11px;font-weight:700;color:#6d28d9;margin-top:2px">🔍 Prazo análise (${r.review_deadline_hours||4}h): ${esc(reviewTimer.text)} (até ${esc(reviewTimer.expStr)})</div>` : ''}
+            ${resTimer ? `<div style="font-size:11px;font-weight:700;color:#b45309;margin-top:2px">⏳ Reserva (${r.duration_hours||24}h) expira em ${esc(resTimer.text)} (${esc(resTimer.expStr)})</div>` : ''}
+            ${r.review_message && r.status==='devolvida_correcao' ? `<div style="font-size:11px;color:#92400e;margin-top:3px"><b>Mensagem:</b> ${esc(r.review_message)}</div>` : ''}
+            ${r.rejection_reason && r.status==='recusada' ? `<div style="font-size:11px;color:#991b1b;margin-top:3px"><b>Motivo:</b> ${esc(r.rejection_reason)}</div>` : ''}
           </td>
           <td><span class="tag ${stTag}">${stLabel}</span></td>
           <td style="text-align:right">
             <div class="actions" style="justify-content:flex-end;flex-wrap:wrap">
-              ${isAdmin && r.status === 'ativa' ? `<button class="btn small" style="background:#dcfce7;border-color:#86efac;color:#166534;font-weight:700" data-res-action="confirm" data-res-id="${r.id}">✓ Confirmar</button>` : ''}
-              ${isAdmin && isOpen ? `<button class="btn small" data-res-action="extend" data-res-id="${r.id}">⏱ Prorrogar</button>` : ''}
-              ${isAdmin && isOpen ? `<button class="btn small primary" data-res-action="convert_sale" data-res-id="${r.id}">✔ Vender</button>` : ''}
-              ${isAdmin && isOpen ? `<button class="btn small danger" data-res-action="cancel" data-res-id="${r.id}">✕ Cancelar</button>` : ''}
-              <button class="btn small" data-res-edit-client="${r.id}" title="Complementar CPF, estado civil e endereço">✏️ Dados</button>
-              <button class="btn small" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700" data-res-contract="${r.id}">📜 Contrato</button>
+              ${isAdmin && isPending ? `<button class="btn small" style="background:#dcfce7;border-color:#86efac;color:#166534;font-weight:700" data-res-action="confirm" data-res-id="${r.id}" title="Confirmar solicitação e iniciar contagem da reserva">✅ Confirmar</button>` : ''}
+              ${isAdmin && isPending ? `<button class="btn small" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;font-weight:700" data-res-action="return_correction" data-res-id="${r.id}" title="Devolver solicitação para correção com mensagem">↩ Devolver</button>` : ''}
+              ${isAdmin && isPending ? `<button class="btn small danger" data-res-action="reject" data-res-id="${r.id}" title="Recusar solicitação e liberar unidade">✕ Recusar</button>` : ''}
+              ${isAdmin && isConfirmed ? `<button class="btn small" data-res-action="extend" data-res-id="${r.id}">⏱ Prorrogar</button>` : ''}
+              ${isAdmin && isConfirmed ? `<button class="btn small primary" data-res-action="convert_sale" data-res-id="${r.id}">✔ Vender</button>` : ''}
+              ${isAdmin && isConfirmed ? `<button class="btn small danger" data-res-action="cancel" data-res-id="${r.id}">✕ Cancelar</button>` : ''}
+              <button class="btn small" data-res-edit-client="${r.id}" title="Conferir ou editar dados antes de confirmar / para contrato">✏️ Dados</button>
+              ${(isConfirmed || r.status === 'convertida_venda') ? `<button class="btn small" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700" data-res-contract="${r.id}">📜 Contrato</button>` : ''}
               ${u ? `<button class="btn small" data-res-history="${u.id}" title="Ver histórico da unidade">🕒</button>` : ''}
             </div>
           </td>
         </tr>`;
-      }).join('') : '<tr><td colspan="6" class="empty">Nenhuma reserva encontrada. Registre uma reserva aqui ou pelo botão "Tenho Interesse" no Espelho de Vendas.</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="empty">Nenhuma solicitação ou reserva encontrada para os filtros selecionados.</td></tr>';
 
       $$('[data-res-action]').forEach(b => b.onclick = () => handleReservationAction(b.dataset.resId, b.dataset.resAction));
       $$('[data-res-edit-client]').forEach(b => b.onclick = () => openEditReservationClientModal(b.dataset.resEditClient));
@@ -5496,6 +5622,69 @@ ______________________________________________
       const u = currentUnits.find(x => String(x.id) === String(res.unit_id));
       const dev = currentDeals.find(x => String(x.id) === String(res.development_id));
       const disp = u ? formatUnitDisplay(u, dev) : { fullLabel: 'Unidade' };
+
+      if (action === 'confirm') {
+        const defHours = Number(dev?.reservation_duration_hours) || Number(org?.default_reservation_hours) || 24;
+        openModal(`Confirmar reserva · ${esc(disp.fullLabel)}`, `Protocolo ${esc(res.protocol_code || '')} · Cliente: ${esc(res.client_name)}. A contagem da reserva começará a partir desta confirmação.`, `
+          <div class="field"><label>Prazo da reserva confirmada</label>
+            <select id="confResHours">
+              <option value="24" ${defHours===24?'selected':''}>24 horas a partir de agora</option>
+              <option value="36" ${defHours===36?'selected':''}>36 horas a partir de agora</option>
+              <option value="48" ${defHours===48?'selected':''}>48 horas a partir de agora</option>
+            </select>
+          </div>
+          <div class="field"><label>Observação do gestor (opcional)</label><input id="confResReason" placeholder="Ex.: Documentação conferida e aprovada"></div>
+        `, async () => {
+          await rest('rpc/manage_unit_reservation', {
+            method: 'POST',
+            body: JSON.stringify({
+              p_reservation_id: resId,
+              p_action: 'confirm',
+              p_extra_hours: Number($('#confResHours').value) || defHours,
+              p_reason: $('#confResReason').value.trim() || null
+            })
+          });
+          await refreshView();
+          toast('Solicitação confirmada! Unidade agora está RESERVADA com contagem iniciada.');
+        });
+        return;
+      }
+
+      if (action === 'return_correction') {
+        openModal(`Devolver para correção · ${esc(disp.fullLabel)}`, `Protocolo ${esc(res.protocol_code || '')}. Informe claramente o que o corretor/solicitante deve corrigir.`, `
+          <div class="field"><label>Mensagem para correção *</label>
+            <textarea id="retCorrMsg" rows="3" required placeholder="Ex.: Favor informar CPF completo e corrigir o telefone do cliente."></textarea>
+          </div>
+        `, async () => {
+          const msg = $('#retCorrMsg').value.trim();
+          if (msg.length < 3) throw Error('Informe uma mensagem explicando quais dados precisam ser corrigidos.');
+          await rest('rpc/manage_unit_reservation', {
+            method: 'POST',
+            body: JSON.stringify({ p_reservation_id: resId, p_action: 'return_correction', p_reason: msg })
+          });
+          await refreshView();
+          toast('Solicitação devolvida para correção. O solicitante poderá visualizar sua mensagem pelo protocolo.');
+        });
+        return;
+      }
+
+      if (action === 'reject') {
+        openModal(`Recusar solicitação · ${esc(disp.fullLabel)}`, `Ao recusar, a unidade voltará imediatamente para "Disponível" no Espelho de Vendas.`, `
+          <div class="field"><label>Motivo da recusa *</label>
+            <textarea id="rejReason" rows="3" required placeholder="Ex.: Dados inconsistentes / unidade destinada à tabela especial."></textarea>
+          </div>
+        `, async () => {
+          const reason = $('#rejReason').value.trim();
+          if (reason.length < 3) throw Error('Informe o motivo da recusa.');
+          await rest('rpc/manage_unit_reservation', {
+            method: 'POST',
+            body: JSON.stringify({ p_reservation_id: resId, p_action: 'reject', p_reason: reason })
+          });
+          await refreshView();
+          toast('Solicitação recusada e unidade devolvida para Disponível.');
+        });
+        return;
+      }
 
       if (action === 'extend') {
         openModal(`Prorrogar reserva · ${esc(disp.fullLabel)}`, `Cliente: ${esc(res.client_name)}. Escolha o prazo adicional.`, `
@@ -5520,7 +5709,6 @@ ______________________________________________
       }
 
       const labels = {
-        confirm: { title: 'Confirmar reserva', desc: `Confirma a reserva de ${disp.fullLabel} para ${res.client_name}?`, ok: 'Reserva confirmada com sucesso.' },
         cancel: { title: 'Cancelar reserva', desc: `Cancelar a reserva devolverá ${disp.fullLabel} imediatamente para "Disponível".`, ok: 'Reserva cancelada e unidade devolvida para Disponível.' },
         convert_sale: { title: 'Converter reserva em venda', desc: `Marcar ${disp.fullLabel} como VENDIDA para ${res.client_name}?`, ok: 'Reserva convertida em venda com sucesso!' }
       };
@@ -5598,6 +5786,24 @@ ______________________________________________
           broker_phone: $('#erBrokerPhone').value.trim()
         };
         await rest(`unit_reservations?id=eq.${r.id}&${q()}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+        try {
+          await rest('unit_status_history?select=*', {
+            method: 'POST',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({
+              organization_id: org.id,
+              unit_id: r.unit_id,
+              previous_status: currentUnits.find(u=>String(u.id)===String(r.unit_id))?.status || 'em_analise',
+              new_status: currentUnits.find(u=>String(u.id)===String(r.unit_id))?.status || 'em_analise',
+              event_type: 'dados_editados',
+              customer_id: r.customer_id || null,
+              reservation_id: r.id,
+              notes: `Dados da solicitação/reserva ${r.protocol_code || ''} revisados/editados pelo gestor.`,
+              changed_by: user.id,
+              actor_label: user?.email || currentProfile?.full_name || 'Gestor'
+            })
+          });
+        } catch {}
         if (r.customer_id) {
           await rest(`customers?id=eq.${r.customer_id}&${q()}`, {
             method: 'PATCH',
@@ -5757,6 +5963,7 @@ ______________________________________________
         telefone_corretor: r.broker_phone || '',
         creci_corretor: r.broker_creci || 'Não informado',
         imobiliaria: r.agency_name || '',
+        telefone_imobiliaria: r.agency_phone || '',
         data_reserva: new Date(r.reserved_at || r.created_at).toLocaleString('pt-BR'),
         data_atual: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
       };
@@ -6283,8 +6490,11 @@ ______________________________________________
     ['filterUnitQuadra', 'filterUnitSort'].forEach(id => {
       if ($('#' + id)) $('#' + id).addEventListener('change', () => paintUnits(currentUnits));
     });
-    ['filterResDev', 'filterResStatus'].forEach(id => {
+    ['filterResDev', 'filterResStatus', 'filterResDateFrom', 'filterResDateTo'].forEach(id => {
       if ($('#' + id)) $('#' + id).addEventListener('change', paintReservations);
+    });
+    window.addEventListener('storage', (e) => {
+      if (e.key === ADMIN_STORE_KEY && org) refreshView();
     });
     if ($('#filterResSearch')) $('#filterResSearch').addEventListener('input', paintReservations);
     if ($('#btnNewManualReservation')) $('#btnNewManualReservation').onclick = () => openManualReservationModal();

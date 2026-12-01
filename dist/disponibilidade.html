@@ -239,7 +239,11 @@
       letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
     }
     .st-disponivel { background: var(--green-light); color: var(--green-text); border: 1px solid #86efac; }
+    .st-em_analise { background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; }
     .st-reservada { background: var(--amber-light); color: var(--amber-text); border: 1px solid #fcd34d; }
+    .stat-ana .stat-val { color: #6d28d9; }
+    .progress-fill-ana { background: #8b5cf6; transition: width 0.4s ease; }
+    .analysis-timer-box { background: #f5f3ff; border-bottom: 1px solid #ddd6fe; padding: 8px 16px; font-size: 11px; color: #5b21b6; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 700; }
     .st-vendida { background: var(--sold-light); color: var(--sold-text); border: 1px solid #cbd5e1; }
     .st-bloqueada { background: var(--red-light); color: var(--red-text); border: 1px solid #fca5a5; }
 
@@ -415,6 +419,9 @@
         <div class="live-badge">
           <span class="live-dot"></span> Online em tempo real
         </div>
+        <a class="btn-refresh" id="btnTrackProtocolTop" href="./solicitar-reserva.html" style="text-decoration:none" title="Acompanhar solicitação de reserva pelo protocolo">
+          🔎 Protocolo
+        </a>
         <button class="btn-refresh" id="btnRefresh" title="Atualizar disponibilidade agora">
           🔄 Atualizar
         </button>
@@ -461,6 +468,11 @@
         <div class="stat-val" id="statDisp">0</div>
         <div class="stat-sub" id="statDispPct">0% do total</div>
       </div>
+      <div class="stat-card stat-ana">
+        <div class="stat-label">Em Análise <span>🟣</span></div>
+        <div class="stat-val" id="statAna">0</div>
+        <div class="stat-sub" id="statAnaPct">0% do total</div>
+      </div>
       <div class="stat-card stat-res">
         <div class="stat-label">Reservadas <span>🟡</span></div>
         <div class="stat-val" id="statRes">0</div>
@@ -482,11 +494,13 @@
       <div class="progress-track">
         <div class="progress-fill-sold" id="fillSold" style="width: 0%" title="Vendidas"></div>
         <div class="progress-fill-res" id="fillRes" style="width: 0%" title="Reservadas"></div>
+        <div class="progress-fill-ana" id="fillAna" style="width: 0%" title="Em análise"></div>
         <div class="progress-fill-disp" id="fillDisp" style="width: 0%" title="Disponíveis"></div>
       </div>
       <div class="progress-legend">
         <div class="legend-item"><span class="legend-dot" style="background:#22c55e"></span> Disponíveis</div>
-        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span> Reservadas (com prazo automático)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#8b5cf6"></span> Em análise (aguardando gestor)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span> Reservadas (confirmadas)</div>
         <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span> Vendidas</div>
       </div>
     </div>
@@ -528,6 +542,7 @@
       <div class="status-pills">
         <button class="pill-btn active" data-filter-status="">Todas (<span id="pillCountAll">0</span>)</button>
         <button class="pill-btn" data-filter-status="disponivel">🟢 Disponíveis (<span id="pillCountDisp">0</span>)</button>
+        <button class="pill-btn" data-filter-status="em_analise">🟣 Em análise (<span id="pillCountAna">0</span>)</button>
         <button class="pill-btn" data-filter-status="reservada">🟡 Reservadas (<span id="pillCountRes">0</span>)</button>
         <button class="pill-btn" data-filter-status="vendida">🔵 Vendidas (<span id="pillCountSold">0</span>)</button>
       </div>
@@ -865,12 +880,15 @@
         store.unit_status_history = store.unit_status_history || [];
 
         store.unit_reservations.forEach(r => {
-          if (r.status === 'ativa' && r.expires_at && new Date(r.expires_at).getTime() <= nowMs) {
+          const isPendingOverdue = ['aguardando_confirmacao', 'devolvida_correcao'].includes(r.status) && r.review_expires_at && new Date(r.review_expires_at).getTime() <= nowMs;
+          const isResOverdue = ['ativa', 'confirmada'].includes(r.status) && r.expires_at && new Date(r.expires_at).getTime() <= nowMs;
+          if (isPendingOverdue || isResOverdue) {
+            const prevSt = isPendingOverdue ? 'em_analise' : 'reservada';
             r.status = 'expirada';
             r.expired_at = nowIso;
             r.updated_at = nowIso;
             const u = (store.units || []).find(x => String(x.id) === String(r.unit_id));
-            if (u && u.status === 'reservada') {
+            if (u && ['em_analise', 'reservada'].includes(u.status)) {
               u.status = 'disponivel';
               u.reserved_until = null;
               u.updated_at = nowIso;
@@ -878,12 +896,14 @@
                 id: `ush-exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 organization_id: store.org?.id || 'admin-org',
                 unit_id: u.id,
-                previous_status: 'reservada',
+                previous_status: prevSt,
                 new_status: 'disponivel',
                 event_type: 'expirada',
                 customer_id: r.customer_id || null,
                 reservation_id: r.id,
-                notes: `Reserva expirada automaticamente após ${r.duration_hours || 24}h. Cliente: ${r.client_name || '—'} | Corretor: ${r.broker_name || '—'}.`,
+                notes: isPendingOverdue
+                  ? `Solicitação ${r.protocol_code || ''} expirada automaticamente sem análise do gestor no prazo.`
+                  : `Reserva ${r.protocol_code || ''} expirada automaticamente após ${r.duration_hours || 24}h.`,
                 changed_by: null,
                 actor_label: 'sistema',
                 changed_at: nowIso
@@ -1078,13 +1098,16 @@
 
       const labels = getDevLabels(dev);
       const durationHours = Number(dev.reservation_duration_hours) || 24;
+      const reviewHours = Number(dev.review_deadline_hours) || 4;
 
       document.title = `${dev.name} · Disponibilidade e Espelho de Vendas`;
       document.getElementById('devName').textContent = dev.name;
       document.getElementById('devStage').textContent = labelStage[dev.stage] || dev.stage || 'Em Obras';
       document.getElementById('devLocation').textContent = `📍 ${dev.address ? dev.address + ' · ' : ''}${dev.city || '—'} / ${dev.state || '—'}`;
       document.getElementById('devTotalUnits').textContent = `🏢 ${allUnits.length} unidades`;
-      document.getElementById('devReservationRule').textContent = `⏱️ Reserva online: ${durationHours}h automáticas`;
+      document.getElementById('devReservationRule').textContent = `⏱️ Análise do gestor: ${reviewHours}h · Reserva confirmada: ${durationHours}h`;
+      const trackBtn = document.getElementById('btnTrackProtocolTop');
+      if (trackBtn) trackBtn.href = `./solicitar-reserva.html?id=${encodeURIComponent(dev.id)}&protocolo=`;
       document.getElementById('devDesc').textContent = dev.description || 'Confira abaixo todas as unidades disponíveis, quadras, lotes, metragens e valores atualizados em tempo real.';
       document.getElementById('companyBrandTitle').innerHTML = dev.company_name ? esc(dev.company_name) : 'Calcu<span>Lar</span>';
 
@@ -1137,29 +1160,35 @@
     function updateMetrics() {
       const total = allUnits.length;
       const disp = allUnits.filter(u => u.status === 'disponivel').length;
+      const ana = allUnits.filter(u => u.status === 'em_analise').length;
       const res = allUnits.filter(u => u.status === 'reservada').length;
       const sold = allUnits.filter(u => u.status === 'vendida').length;
 
       document.getElementById('statTotal').textContent = total;
       document.getElementById('statDisp').textContent = disp;
+      if (document.getElementById('statAna')) document.getElementById('statAna').textContent = ana;
       document.getElementById('statRes').textContent = res;
       document.getElementById('statSold').textContent = sold;
 
       const pDisp = total ? Math.round((disp / total) * 100) : 0;
+      const pAna = total ? Math.round((ana / total) * 100) : 0;
       const pRes = total ? Math.round((res / total) * 100) : 0;
       const pSold = total ? Math.round((sold / total) * 100) : 0;
 
       document.getElementById('statDispPct').textContent = `${pDisp}% do estoque`;
+      if (document.getElementById('statAnaPct')) document.getElementById('statAnaPct').textContent = `${pAna}% do estoque`;
       document.getElementById('statResPct').textContent = `${pRes}% do estoque`;
       document.getElementById('statSoldPct').textContent = `${pSold}% do estoque`;
 
       document.getElementById('fillDisp').style.width = pDisp + '%';
+      if (document.getElementById('fillAna')) document.getElementById('fillAna').style.width = pAna + '%';
       document.getElementById('fillRes').style.width = pRes + '%';
       document.getElementById('fillSold').style.width = pSold + '%';
-      document.getElementById('progressSummary').textContent = `${pSold + pRes}% comercializado (${sold + res}/${total} un.)`;
+      document.getElementById('progressSummary').textContent = `${pSold + pRes}% comercializado · ${ana} em análise`;
 
       document.getElementById('pillCountAll').textContent = total;
       document.getElementById('pillCountDisp').textContent = disp;
+      if (document.getElementById('pillCountAna')) document.getElementById('pillCountAna').textContent = ana;
       document.getElementById('pillCountRes').textContent = res;
       document.getElementById('pillCountSold').textContent = sold;
     }
@@ -1221,12 +1250,13 @@
         gridContainer.innerHTML = filtered.map(u => {
           const disp = formatUnitDisplay(u, currentDev);
           const stClass = `st-${u.status || 'disponivel'}`;
-          const stLabel = u.status === 'disponivel' ? 'Disponível' : (u.status === 'reservada' ? 'Reservada' : (u.status === 'vendida' ? 'Vendida' : 'Bloqueada'));
+          const stLabel = u.status === 'disponivel' ? 'Disponível' : (u.status === 'em_analise' ? 'Em análise' : (u.status === 'reservada' ? 'Reservada' : (u.status === 'vendida' ? 'Vendida' : 'Bloqueada')));
           const areaBuilt = u.area_built ? `${Number(u.area_built).toFixed(2)} m²` : '—';
           const areaTotal = u.area_total ? `${Number(u.area_total).toFixed(2)} m²` : '—';
           const coverImg = (u.images && u.images[0]?.url) ? u.images[0].url : '';
           const isDisp = u.status === 'disponivel';
-          const timerInfo = (u.status === 'reservada' && u.reserved_until) ? formatRemainingTime(u.reserved_until) : null;
+          const timerInfo = (['reservada', 'em_analise'].includes(u.status) && u.reserved_until) ? formatRemainingTime(u.reserved_until) : null;
+          const requestHref = `./solicitar-reserva.html?id=${encodeURIComponent(currentDev.id)}&unit=${encodeURIComponent(u.id)}`;
 
           return `
             <div class="unit-card" data-unit-id="${esc(u.id)}">
@@ -1238,9 +1268,15 @@
                 </div>
                 <span class="unit-status-tag ${stClass}">${stLabel}</span>
               </div>
-              ${timerInfo ? `
+              ${timerInfo && u.status === 'em_analise' ? `
+                <div class="analysis-timer-box">
+                  <span>🔍 Em análise pelo gestor (${esc(timerInfo.text)})</span>
+                  ${timerInfo.expStr ? `<span class="exp-dt">até ${esc(timerInfo.expStr)}</span>` : ''}
+                </div>
+              ` : ''}
+              ${timerInfo && u.status === 'reservada' ? `
                 <div class="reservation-timer-box">
-                  <span>⏳ Expira em ${esc(timerInfo.text)}</span>
+                  <span>⏳ Reserva expira em ${esc(timerInfo.text)}</span>
                   ${timerInfo.expStr ? `<span class="exp-dt">até ${esc(timerInfo.expStr)}</span>` : ''}
                 </div>
               ` : ''}
@@ -1273,12 +1309,12 @@
               </div>
               <div class="unit-card-footer">
                 ${isDisp ? `
-                  <button class="btn-action btn-interest" onclick="openInterestModal('${esc(u.id)}')">
+                  <a class="btn-action btn-interest" href="${requestHref}">
                     📝 Tenho Interesse
-                  </button>
+                  </a>
                 ` : `
                   <button class="btn-action btn-disabled" disabled>
-                    ${u.status === 'reservada' ? '⏳ Unidade Reservada' : stLabel}
+                    ${u.status === 'em_analise' ? '🔍 Em análise pelo gestor' : (u.status === 'reservada' ? '⏳ Unidade Reservada' : stLabel)}
                   </button>
                 `}
               </div>
@@ -1292,9 +1328,10 @@
         tableBody.innerHTML = filtered.map(u => {
           const disp = formatUnitDisplay(u, currentDev);
           const stClass = `st-${u.status || 'disponivel'}`;
-          const stLabel = u.status === 'disponivel' ? 'Disponível' : (u.status === 'reservada' ? 'Reservada' : (u.status === 'vendida' ? 'Vendida' : 'Bloqueada'));
+          const stLabel = u.status === 'disponivel' ? 'Disponível' : (u.status === 'em_analise' ? 'Em análise' : (u.status === 'reservada' ? 'Reservada' : (u.status === 'vendida' ? 'Vendida' : 'Bloqueada')));
           const isDisp = u.status === 'disponivel';
-          const timerInfo = (u.status === 'reservada' && u.reserved_until) ? formatRemainingTime(u.reserved_until) : null;
+          const timerInfo = (['reservada', 'em_analise'].includes(u.status) && u.reserved_until) ? formatRemainingTime(u.reserved_until) : null;
+          const requestHref = `./solicitar-reserva.html?id=${encodeURIComponent(currentDev.id)}&unit=${encodeURIComponent(u.id)}`;
 
           return `
             <tr>
@@ -1306,13 +1343,13 @@
               <td><b>${currency(u.base_price)}</b></td>
               <td>
                 <span class="unit-status-tag ${stClass}">${stLabel}</span>
-                ${timerInfo ? `<div style="font-size:11px;color:#92400e;font-weight:700;margin-top:3px">⏳ ${esc(timerInfo.text)} (${esc(timerInfo.expStr)})</div>` : ''}
+                ${timerInfo ? `<div style="font-size:11px;color:${u.status==='em_analise'?'#5b21b6':'#92400e'};font-weight:700;margin-top:3px">${u.status==='em_analise'?'🔍':'⏳'} ${esc(timerInfo.text)} (${esc(timerInfo.expStr)})</div>` : ''}
               </td>
               <td style="text-align: right">
                 ${isDisp ? `
-                  <button class="btn-action btn-interest" style="height:32px;padding:0 12px;font-size:12px" onclick="openInterestModal('${esc(u.id)}')">
+                  <a class="btn-action btn-interest" style="height:32px;padding:0 12px;font-size:12px" href="${requestHref}">
                     📝 Tenho Interesse
-                  </button>
+                  </a>
                 ` : `
                   <span style="color:#94a3b8;font-size:12px">${stLabel}</span>
                 `}
@@ -1748,6 +1785,11 @@
         loadAll(false);
       }
     }, 15000);
+
+    // Sincronização em tempo real entre abas locais quando uma solicitação ou aprovação ocorrer
+    window.addEventListener('storage', (e) => {
+      if (e.key === ADMIN_STORE_KEY) loadAll(false);
+    });
 
     // Boot inicial
     loadAll(true);

@@ -70,19 +70,27 @@ A migração `supabase/migrations/202612010001_reservations_quadra_lote_contract
 | `public.contract_templates` | Nova | Modelos de contrato por empresa ou por empreendimento com `body_template`, `required_fields` e versionamento. |
 | `public.unit_contracts` | Nova | Contratos preenchidos automaticamente, versionados (`version`), vinculados à unidade, reserva, cliente e simulação, com `storage_path` no bucket `contracts`. |
 
-### 2. Fluxo de Reserva, Concorrência e Expiração Automática
+### 2. Fluxo de Solicitação, Conferência do Gestor, Concorrência e Expiração Automática
 
-1. **Registro pelo botão "Tenho Interesse" (`disponibilidade.html`):**
-   - Abre formulário responsivo coletando dados do cliente (nome, telefone, e-mail + dados contratuais opcionais como CPF, estado civil e endereço) e da intermediação (imobiliária, corretor responsável e telefone).
-   - O WhatsApp permanece apenas como opção secundária de suporte ou envio de comprovante.
-2. **Prevenção de reservas duplicadas (Concorrência no Postgres):**
-   - A RPC `public.create_public_unit_reservation` aplica lock transacional (`SELECT ... FROM public.units WHERE id = ... FOR UPDATE`), expira pendências vencidas e valida `status = 'disponivel'`.
-   - O índice parcial único `unit_reservations_one_active_per_unit_idx` em `unit_reservations(unit_id) WHERE status IN ('ativa', 'confirmada')` impede a existência simultânea de duas reservas ativas para a mesma unidade.
-3. **Expiração automática no servidor (`24h`, `36h` ou `48h`):**
-   - A função `public.expire_overdue_unit_reservations()` devolve reservas vencidas (`status = 'ativa' AND expires_at <= now()`) para `status = 'expirada'`, atualiza a unidade para `disponivel` (`reserved_until = null`) e registra no histórico com `actor_label = 'sistema'`.
-   - A migração agenda automaticamente o job `calcular_expire_unit_reservations` no `pg_cron` a cada 5 minutos (`*/5 * * * *`), além de executar a checagem nas RPCs de consulta e reserva para consistência imediata.
-4. **Ações explícitas da loteadora (`public.manage_unit_reservation`):**
-   - Apenas `owner` e `admin` podem **confirmar**, **prorrogar (+24h/+36h/+48h)**, **cancelar** ou **converter em venda**, sempre registrando autor, data e hora no histórico.
+A migração complementar `supabase/migrations/202612010002_reservation_request_approval_flow.sql` implementa o fluxo em duas etapas com aprovação do gestor:
+
+1. **Solicitação pelo botão "Tenho Interesse" (`disponibilidade.html` → `solicitar-reserva.html`):**
+   - Ao clicar em **"Tenho Interesse"** em uma unidade disponível no espelho público, o visitante/corretor é levado à página responsiva `solicitar-reserva.html?id=<dev>&unit=<unit>`, exibindo empreendimento, quadra, lote, área e valor de tabela.
+   - O formulário coleta dados do cliente (nome, telefone/WhatsApp, e-mail, CPF e dados contratuais opcionais), corretor/imobiliária (com opção *Corretor autônomo*, telefone da imobiliária e CRECI opcional ou obrigatório por empreendimento), observações, aviso LGPD e aceite obrigatório de veracidade.
+   - Ao enviar via RPC controlada `public.submit_reservation_request`, a solicitação é criada com status **`aguardando_confirmacao`**, protocolo único (`RES-AAAA-XXXXXX`), e a unidade muda no espelho para **`em_analise`** (bloqueada para novas solicitações, **sem** se tornar reservada ainda).
+2. **Acompanhamento seguro por protocolo (`get_reservation_request_status`):**
+   - Qualquer solicitante pode consultar a situação em `solicitar-reserva.html?protocolo=RES-...` sem login e **sem exposição de PII de terceiros** (o nome aparece mascarado e CPF/telefone/e-mail são omitidos).
+   - Se o gestor devolver para correção, o solicitante vê a mensagem do gestor e pode reenviar os ajustes validando o e-mail cadastrado (`resubmit_returned_reservation_request`).
+3. **Conferência e decisão do gestor (`app.html` → `Solicitações e Reservas`):**
+   - Badge visível na barra lateral e banner no painel inicial indicam quantas solicitações aguardam análise.
+   - Proprietários (`owner`) e administradores (`admin`) podem: **Confirmar** (somente neste momento a unidade passa para **`reservada`** e inicia a contagem de **24, 36 ou 48 horas**), **Devolver para correção** (com mensagem), **Recusar** (com motivo, devolvendo a unidade para `disponivel`), ou **Editar dados evidentes de erro** antes de confirmar.
+   - Reservas confirmadas podem ser prorrogadas (+24h/+36h/+48h), canceladas ou convertidas em venda com registro explícito de responsável, data e hora em `unit_status_history`.
+4. **Prevenção de duplicidade e expiração automática no servidor:**
+   - Índice parcial único `unit_reservations_one_active_per_unit_idx` em `unit_reservations(unit_id) WHERE status IN ('aguardando_confirmacao', 'devolvida_correcao', 'ativa', 'confirmada')` + lock `FOR UPDATE` garantem que dois envios simultâneos resultem em apenas um aceito.
+   - A função `public.expire_overdue_unit_reservations()` (agendada via `pg_cron` a cada 5 minutos) expira automaticamente tanto **solicitações pendentes** não analisadas no prazo configurado (**2, 4 ou 12 horas**) quanto **reservas confirmadas** vencidas (**24, 36 ou 48 horas**), devolvendo a unidade para `disponivel` com autor `sistema`.
+5. **Proteções do acesso público e LGPD:**
+   - Visitantes anônimos (`anon`) não possuem `INSERT` nem `SELECT` direto nas tabelas; todas as operações públicas passam pelas RPCs `SECURITY DEFINER` (`get_public_development_units`, `submit_reservation_request`, `get_reservation_request_status`, `resubmit_returned_reservation_request`).
+   - Proteções implementadas: validação do token público do empreendimento (`public_showcase_token`), campo oculto anti-robô (honeypot `p_website`), rate limit por IP/dispositivo na tabela `public.reservation_rate_limits` (máx. 5 envios em 10 minutos), sanitização server-side (`sanitize_plain_text`) e aviso explícito de finalidade/retenção LGPD (dados mantidos apenas enquanto houver relacionamento comercial ou obrigação legal da loteadora, com acesso restrito aos gestores/responsáveis da empresa).
 
 ### 3. Campos Variáveis dos Modelos de Contrato
 
@@ -103,10 +111,12 @@ Use variáveis no formato `{{campo}}` nos modelos cadastrados em **Contratos →
 - **Corretores externos / Espelho público (`anon`):** consultam via `get_public_development_units` apenas dados públicos do empreendimento, quadra/lote, valores, status e data de expiração — sem acesso a CPF, telefone, e-mail de compradores ou observações internas.
 - **Storage (`contracts`):** bucket privado (`public = false`, limite 20 MB, MIME `application/pdf` e `text/html`), organizado em `<organization_id>/<development_id>/<arquivo>.pdf`, com políticas em `storage.objects` validando `is_org_member` para leitura e `has_org_role` para escrita/exclusão.
 
-### 5. Como Aplicar a Nova Migração no Supabase
+### 5. Como Aplicar as Novas Migrações no Supabase
 
 - **Supabase Local (Docker):** `npx supabase migration up --local`
 - **Supabase Remoto (Projeto hospedado):**
   1. Via CLI autenticado: `npx supabase db push`
-  2. Ou abra o **SQL Editor** do painel Supabase do projeto e execute o arquivo `supabase/migrations/202612010001_reservations_quadra_lote_contracts.sql`.
-  3. Confirme que a extensão **`pg_cron`** está habilitada em *Database → Extensions* para que o agendamento automático de expiração a cada 5 minutos permaneça ativo no servidor.
+  2. Ou abra o **SQL Editor** do painel Supabase e execute em ordem:
+     - `supabase/migrations/202612010001_reservations_quadra_lote_contracts.sql`
+     - `supabase/migrations/202612010002_reservation_request_approval_flow.sql`
+  3. Confirme que a extensão **`pg_cron`** está habilitada em *Database → Extensions* para que a expiração automática de solicitações pendentes e reservas confirmadas rode no servidor a cada 5 minutos mesmo sem navegadores abertos.

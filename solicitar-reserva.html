@@ -1,0 +1,1383 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101e35">
+  <title>Solicitação de Reserva | CalcuLar</title>
+  <link rel="icon" href="./calcular-mark.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --navy: #101e35;
+      --navy2: #192b48;
+      --blue: #1468d4;
+      --green: #15803d;
+      --green-light: #dcfce7;
+      --amber: #b45309;
+      --amber-light: #fef3c7;
+      --purple: #6d28d9;
+      --purple-light: #ede9fe;
+      --red: #b91c1c;
+      --red-light: #fee2e2;
+      --ink: #18243a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --bg: #f8fafc;
+      --white: #ffffff;
+      --shadow: 0 10px 30px rgba(16, 35, 61, 0.08);
+      --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 14px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.16);
+    }
+    .header-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { height: 32px; max-width: 110px; object-fit: contain; }
+    .brand-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-title span { color: #38bdf8; }
+    .back-link {
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.22);
+      padding: 6px 12px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .back-link:hover { background: rgba(255,255,255,0.22); }
+
+    .container {
+      max-width: 820px;
+      margin: 20px auto 56px;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: var(--white);
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+
+    .unit-banner {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy2) 100%);
+      color: #fff;
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .unit-banner .eyebrow {
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.08em; color: #38bdf8; margin-bottom: 4px;
+    }
+    .unit-banner h1 {
+      font-size: clamp(20px, 4vw, 28px); font-weight: 800;
+      letter-spacing: -0.02em; margin-bottom: 8px;
+    }
+    .unit-pills {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .unit-pill {
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .unit-pill small { display: block; font-size: 10px; color: #cbd5e1; text-transform: uppercase; font-weight: 700; }
+    .unit-pill strong { font-size: 15px; color: #fff; font-weight: 800; }
+
+    .flow-note {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .section-title {
+      font-size: 13px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--navy);
+      margin: 20px 0 12px; padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .section-title:first-child { margin-top: 0; }
+
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+    .col-12 { grid-column: span 12; }
+    .col-8 { grid-column: span 8; }
+    .col-6 { grid-column: span 6; }
+    .col-4 { grid-column: span 4; }
+    .col-3 { grid-column: span 3; }
+
+    .field label {
+      display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px;
+    }
+    .input, .select, .textarea {
+      width: 100%; border: 1px solid #cbd6e2; border-radius: 9px;
+      padding: 0 12px; font-size: 14px; font-family: inherit;
+      color: var(--ink); background: #fff;
+    }
+    .input, .select { height: 44px; }
+    .textarea { padding: 10px 12px; min-height: 76px; resize: vertical; }
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none; border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(20, 104, 212, 0.16);
+    }
+    .input:disabled { background: #f1f5f9; color: #64748b; }
+
+    .check-row {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 13px; color: #1e293b; cursor: pointer;
+    }
+    .check-row input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: var(--blue); }
+
+    .extra-toggle {
+      background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px;
+      padding: 11px 14px; margin-top: 14px; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 13px; font-weight: 700; color: #334155;
+    }
+    .extra-toggle:hover { background: #f1f5f9; }
+    .extra-box {
+      display: none; padding: 14px; background: #f8fafc;
+      border: 1px solid #e2e8f0; border-top: 0; border-radius: 0 0 10px 10px;
+    }
+    .extra-box.open { display: block; }
+
+    .lgpd-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 12px 14px; font-size: 12px; color: #475569; margin-top: 16px;
+    }
+    .lgpd-box strong { color: var(--navy); }
+
+    .alert {
+      border-radius: 10px; padding: 12px 14px; font-size: 13px; font-weight: 600;
+      margin-top: 14px; display: none;
+    }
+    .alert.show { display: block; }
+    .alert-error { background: var(--red-light); border: 1px solid #fca5a5; color: #991b1b; }
+    .alert-warn { background: var(--amber-light); border: 1px solid #fcd34d; color: #92400e; }
+    .alert-info { background: #eff6ff; border: 1px solid #93c5fd; color: #1e40af; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 46px; padding: 0 20px; border-radius: 10px; border: 1px solid #cbd6e2;
+      background: #fff; color: var(--ink); font-size: 14px; font-weight: 700;
+      cursor: pointer; text-decoration: none; transition: all 0.15s;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-primary:hover { background: #0f52aa; }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-full { width: 100%; }
+
+    .protocol-badge {
+      display: inline-block;
+      background: var(--navy);
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 10px 20px;
+      border-radius: 10px;
+      margin: 12px 0;
+    }
+
+    .summary-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      background: #f8fafc; border: 1px solid var(--line); border-radius: 10px;
+      padding: 14px; text-align: left; font-size: 13px; margin: 14px 0;
+    }
+    .summary-grid div small { display: block; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .summary-grid div strong { color: var(--navy); }
+
+    .status-chip {
+      display: inline-block; padding: 5px 12px; border-radius: 20px;
+      font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .st-aguardando_confirmacao, .st-em_analise { background: var(--purple-light); color: var(--purple); border: 1px solid #c4b5fd; }
+    .st-devolvida_correcao { background: var(--amber-light); color: var(--amber); border: 1px solid #fcd34d; }
+    .st-confirmada, .st-ativa, .st-reservada { background: var(--green-light); color: var(--green); border: 1px solid #86efac; }
+    .st-recusada, .st-expirada, .st-cancelada { background: var(--red-light); color: var(--red); border: 1px solid #fca5a5; }
+    .st-convertida_venda, .st-vendida { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
+
+    /* Honeypot invisível para humanos */
+    .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .hidden { display: none !important; }
+
+    .tabs-bar {
+      display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .tab-pill {
+      padding: 8px 16px; border-radius: 20px; border: 1px solid #cbd6e2;
+      background: #fff; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--ink);
+    }
+    .tab-pill.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    footer {
+      text-align: center; padding: 24px 16px; font-size: 12px; color: var(--muted);
+      border-top: 1px solid var(--line); background: #fff;
+    }
+
+    @media (max-width: 640px) {
+      .col-8, .col-6, .col-4, .col-3 { grid-column: span 12; }
+      .summary-grid { grid-template-columns: 1fr; }
+      .card { padding: 18px 16px; }
+      .unit-banner { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand-group">
+        <img src="./calcular-mark.svg" alt="CalcuLar" class="brand-logo" id="brandLogo">
+        <div>
+          <div class="brand-title" id="brandName">Calcu<span>Lar</span></div>
+          <div style="font-size:11px;opacity:0.78">Solicitação de Reserva</div>
+        </div>
+      </div>
+      <a class="back-link" id="backToMirrorLink" href="./disponibilidade.html">← Voltar ao Espelho</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="tabs-bar">
+      <button type="button" class="tab-pill active" id="tabBtnRequest">📝 Nova Solicitação de Reserva</button>
+      <button type="button" class="tab-pill" id="tabBtnTrack">🔎 Acompanhar por Protocolo</button>
+    </div>
+
+    <!-- ESTADO DE CARREGAMENTO -->
+    <div id="loadingCard" class="card" style="text-align:center;padding:36px 20px">
+      <div style="font-size:28px;margin-bottom:8px">⏳</div>
+      <strong>Carregando informações da unidade...</strong>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODO 1: PÁGINA DE SOLICITAÇÃO DE RESERVA                  -->
+    <!-- ========================================================= -->
+    <section id="requestSection" class="hidden">
+
+      <!-- DADOS DA UNIDADE ESCOLHIDA -->
+      <div class="unit-banner">
+        <div class="eyebrow" id="uDevName">Empreendimento</div>
+        <h1 id="uFullLabel">Quadra · Lote</h1>
+        <div style="font-size:13px;color:#cbd5e1" id="uDevLocation"></div>
+        <div class="unit-pills">
+          <div class="unit-pill">
+            <small id="uBlockLbl">Quadra</small>
+            <strong id="uQuadraVal">—</strong>
+          </div>
+          <div class="unit-pill">
+            <small id="uUnitLbl">Lote</small>
+            <strong id="uLoteVal">—</strong>
+          </div>
+          <div class="unit-pill">
+            <small>Área</small>
+            <strong id="uAreaVal">—</strong>
+          </div>
+          <div class="unit-pill">
+            <small>Valor de Tabela</small>
+            <strong id="uPriceVal">—</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- AVISO DE UNIDADE INDISPONÍVEL -->
+      <div id="unitBlockedCard" class="card hidden" style="text-align:center">
+        <div style="font-size:40px;margin-bottom:8px">🔒</div>
+        <h2 style="font-size:19px;margin-bottom:6px;color:var(--navy)" id="unitBlockedTitle">Unidade indisponível para nova solicitação</h2>
+        <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px" id="unitBlockedDesc"></p>
+        <a class="btn btn-primary" id="btnBlockedBack" href="./disponibilidade.html">← Ver outras unidades disponíveis</a>
+      </div>
+
+      <!-- FORMULÁRIO DE SOLICITAÇÃO -->
+      <div id="requestFormCard" class="card hidden">
+        <div class="flow-note" id="flowRuleBanner">
+          <strong>Como funciona:</strong> Ao enviar esta solicitação, a unidade fica temporariamente <b>Em análise</b> (bloqueada para novas solicitações). A reserva efetiva somente é ativada após conferência e confirmação do gestor da loteadora/incorporadora.
+        </div>
+
+        <form id="solicitationForm" novalidate>
+          <!-- Campo oculto anti-robô (honeypot) -->
+          <div class="hp-field" aria-hidden="true">
+            <label for="hpWebsite">Website</label>
+            <input id="hpWebsite" name="website" tabindex="-1" autocomplete="off">
+          </div>
+
+          <div class="section-title">
+            <span>1. Dados do Cliente</span>
+            <span style="font-size:11px;font-weight:600;color:var(--muted)">* obrigatórios</span>
+          </div>
+          <div class="grid">
+            <div class="field col-12">
+              <label for="fClientName">Nome completo do cliente *</label>
+              <input id="fClientName" class="input" required autocomplete="name" placeholder="Ex.: Maria Aparecida dos Santos">
+            </div>
+            <div class="field col-6">
+              <label for="fClientPhone">Telefone / WhatsApp do cliente *</label>
+              <input id="fClientPhone" class="input" type="tel" required autocomplete="tel" placeholder="(11) 99999-9999">
+            </div>
+            <div class="field col-6">
+              <label for="fClientEmail">E-mail do cliente *</label>
+              <input id="fClientEmail" class="input" type="email" required autocomplete="email" placeholder="cliente@email.com.br">
+            </div>
+            <div class="field col-6">
+              <label for="fClientCpf">CPF do cliente (opcional agora — usado no contrato)</label>
+              <input id="fClientCpf" class="input" maxlength="14" placeholder="000.000.000-00">
+            </div>
+            <div class="field col-6">
+              <label for="fClientMarital">Estado civil (opcional agora)</label>
+              <select id="fClientMarital" class="select">
+                <option value="">Informar depois...</option>
+                <option value="solteiro">Solteiro(a)</option>
+                <option value="casado">Casado(a)</option>
+                <option value="uniao_estavel">União Estável</option>
+                <option value="divorciado">Divorciado(a)</option>
+                <option value="viuvo">Viúvo(a)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="extra-toggle" id="btnToggleExtra">
+            <span>📄 Mais dados para o contrato (RG, profissão, endereço, cônjuge) — opcional</span>
+            <span id="extraChevron">＋ Expandir</span>
+          </div>
+          <div class="extra-box" id="extraContractFields">
+            <p style="font-size:12px;color:var(--muted);margin-bottom:10px">
+              Quando a reserva for confirmada pelo gestor, todos os dados preenchidos aqui serão inseridos automaticamente no contrato da unidade.
+            </p>
+            <div class="grid">
+              <div class="field col-4">
+                <label for="fClientRg">RG</label>
+                <input id="fClientRg" class="input" placeholder="00.000.000-0">
+              </div>
+              <div class="field col-4">
+                <label for="fClientProfession">Profissão</label>
+                <input id="fClientProfession" class="input" placeholder="Ex.: Engenheiro(a)">
+              </div>
+              <div class="field col-4">
+                <label for="fClientNationality">Nacionalidade</label>
+                <input id="fClientNationality" class="input" value="Brasileiro(a)">
+              </div>
+              <div class="field col-8">
+                <label for="fClientAddress">Endereço completo (Rua, Nº, Bairro)</label>
+                <input id="fClientAddress" class="input" placeholder="Rua das Flores, 150 - Centro">
+              </div>
+              <div class="field col-4">
+                <label for="fClientZip">CEP</label>
+                <input id="fClientZip" class="input" maxlength="9" placeholder="00000-000">
+              </div>
+              <div class="field col-8">
+                <label for="fClientCity">Cidade</label>
+                <input id="fClientCity" class="input" placeholder="Campinas">
+              </div>
+              <div class="field col-4">
+                <label for="fClientState">UF</label>
+                <input id="fClientState" class="input" maxlength="2" placeholder="SP">
+              </div>
+              <div class="field col-6 spouse-row hidden">
+                <label for="fSpouseName">Nome do cônjuge</label>
+                <input id="fSpouseName" class="input" placeholder="Nome completo">
+              </div>
+              <div class="field col-6 spouse-row hidden">
+                <label for="fSpouseCpf">CPF do cônjuge</label>
+                <input id="fSpouseCpf" class="input" maxlength="14" placeholder="000.000.000-00">
+              </div>
+            </div>
+          </div>
+
+          <div class="section-title">
+            <span>2. Corretor e Imobiliária</span>
+          </div>
+          <div class="grid">
+            <div class="field col-6">
+              <label for="fBrokerName">Nome do corretor responsável *</label>
+              <input id="fBrokerName" class="input" required placeholder="Ex.: João Carlos Pereira">
+            </div>
+            <div class="field col-6">
+              <label for="fBrokerPhone">Telefone do corretor *</label>
+              <input id="fBrokerPhone" class="input" type="tel" required placeholder="(11) 98888-7777">
+            </div>
+            <div class="field col-12">
+              <label class="check-row">
+                <input type="checkbox" id="fIsAutonomous">
+                <span>Atuação como <strong>Corretor autônomo</strong> (sem vínculo com imobiliária)</span>
+              </label>
+            </div>
+            <div class="field col-6">
+              <label for="fAgencyName" id="lblAgencyName">Imobiliária *</label>
+              <input id="fAgencyName" class="input" required placeholder="Ex.: Imobiliária Horizonte">
+            </div>
+            <div class="field col-6">
+              <label for="fAgencyPhone">Telefone da imobiliária (quando houver)</label>
+              <input id="fAgencyPhone" class="input" type="tel" placeholder="(11) 3333-4444">
+            </div>
+            <div class="field col-6">
+              <label for="fBrokerCreci" id="lblBrokerCreci">CRECI (opcional)</label>
+              <input id="fBrokerCreci" class="input" placeholder="Ex.: CRECI-SP 123456-F">
+            </div>
+          </div>
+
+          <div class="section-title">
+            <span>3. Observações e Declaração</span>
+          </div>
+          <div class="grid">
+            <div class="field col-12">
+              <label for="fNotes">Observações livres (condição pretendida, entrada, horário para contato)</label>
+              <textarea id="fNotes" class="textarea" placeholder="Opcional..."></textarea>
+            </div>
+          </div>
+
+          <div class="lgpd-box">
+            <strong>Privacidade e Proteção de Dados (LGPD):</strong> Os dados pessoais informados (nome, telefone, e-mail, CPF e dados complementares) serão utilizados exclusivamente pela loteadora/incorporadora responsável para análise desta solicitação de reserva, contato comercial e eventual formalização contratual. O acesso é restrito aos gestores e responsáveis autorizados da empresa, não sendo exibidos a visitantes externos.
+          </div>
+
+          <div style="margin-top:14px">
+            <label class="check-row">
+              <input type="checkbox" id="fDeclarationAccepted" required>
+              <span><strong>Declaro que os dados informados são verdadeiros</strong> e estou ciente de que esta solicitação não efetiva imediatamente a reserva, dependendo da conferência e confirmação do gestor responsável. *</span>
+            </label>
+          </div>
+
+          <div id="formAlert" class="alert alert-error" role="alert"></div>
+
+          <div style="margin-top:18px;display:flex;flex-direction:column;gap:10px">
+            <button type="submit" id="btnSubmitSolicitation" class="btn btn-primary btn-full">
+              📨 Enviar Solicitação de Reserva para Análise
+            </button>
+            <a class="btn btn-full" id="btnCancelBack" href="./disponibilidade.html">Cancelar e voltar ao espelho</a>
+          </div>
+        </form>
+      </div>
+
+      <!-- TELA DE CONFIRMAÇÃO APÓS ENVIO -->
+      <div id="confirmationCard" class="card hidden" style="text-align:center">
+        <div style="font-size:44px;margin-bottom:6px">📩</div>
+        <span class="status-chip st-aguardando_confirmacao">Aguardando confirmação do gestor</span>
+        <h2 style="font-size:21px;margin:10px 0 6px;color:var(--navy)">Solicitação enviada com sucesso!</h2>
+        <p style="font-size:13.5px;color:var(--muted);max-width:560px;margin:0 auto" id="confSubtext"></p>
+
+        <div style="margin-top:14px">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted)">Código / Protocolo da Solicitação</div>
+          <div class="protocol-badge" id="confProtocolCode">RES-2026-000000</div>
+          <div>
+            <button type="button" class="btn" style="height:34px;font-size:12px;padding:0 14px" id="btnCopyProtocol">📋 Copiar protocolo</button>
+          </div>
+        </div>
+
+        <div class="summary-grid" id="confSummaryGrid"></div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:16px">
+          <button type="button" class="btn btn-primary" id="btnGoTrackProtocol" style="flex:1;min-width:190px">🔎 Acompanhar pelo Protocolo</button>
+          <a class="btn" id="btnConfBackMirror" href="./disponibilidade.html" style="flex:1;min-width:190px">← Voltar ao Espelho de Vendas</a>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODO 2: ACOMPANHAMENTO POR PROTOCOLO (SEM PII DE TERCEIROS)-->
+    <!-- ========================================================= -->
+    <section id="trackSection" class="hidden">
+      <div class="card">
+        <h2 style="font-size:19px;color:var(--navy);margin-bottom:6px">Acompanhar Solicitação de Reserva</h2>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:14px">
+          Informe o protocolo recebido no envio para consultar o status em tempo real. Por segurança (LGPD), dados pessoais sensíveis não são exibidos nesta consulta pública.
+        </p>
+        <form id="trackForm" style="display:flex;gap:10px;flex-wrap:wrap">
+          <input id="trackCodeInput" class="input" style="flex:1;min-width:220px;text-transform:uppercase;font-family:monospace;font-weight:700" placeholder="Ex.: RES-2026-A1B2C3" required>
+          <button type="submit" id="btnSearchProtocol" class="btn btn-primary">🔎 Consultar</button>
+        </form>
+        <div id="trackAlert" class="alert alert-error"></div>
+        <div id="trackResultBox" class="hidden" style="margin-top:18px;border-top:1px solid var(--line);padding-top:16px"></div>
+
+        <!-- REENVIO DE CORREÇÃO QUANDO DEVOLVIDA PELO GESTOR -->
+        <div id="resubmitBox" class="hidden" style="margin-top:16px;padding:16px;background:#fffbeb;border:1px solid #fcd34d;border-radius:12px">
+          <h3 style="font-size:15px;color:#92400e;margin-bottom:6px">✏️ Corrigir e reenviar solicitação devolvida</h3>
+          <p style="font-size:12.5px;color:#78350f;margin-bottom:12px" id="resubmitManagerMsg"></p>
+          <form id="resubmitForm">
+            <div class="grid">
+              <div class="field col-6">
+                <label for="rsConfirmEmail">Confirme o e-mail do cliente cadastrado *</label>
+                <input id="rsConfirmEmail" class="input" type="email" required placeholder="Para validar sua identidade">
+              </div>
+              <div class="field col-6">
+                <label for="rsClientCpf">CPF corrigido (opcional)</label>
+                <input id="rsClientCpf" class="input" maxlength="14" placeholder="000.000.000-00">
+              </div>
+              <div class="field col-6">
+                <label for="rsClientName">Nome do cliente (se precisar corrigir)</label>
+                <input id="rsClientName" class="input" placeholder="Deixe vazio para manter">
+              </div>
+              <div class="field col-6">
+                <label for="rsClientPhone">Telefone do cliente (se precisar corrigir)</label>
+                <input id="rsClientPhone" class="input" type="tel" placeholder="Deixe vazio para manter">
+              </div>
+              <div class="field col-12">
+                <label for="rsNotes">Observação / resposta ao gestor</label>
+                <textarea id="rsNotes" class="textarea" placeholder="Descreva a correção realizada..."></textarea>
+              </div>
+            </div>
+            <div id="resubmitAlert" class="alert alert-error"></div>
+            <button type="submit" id="btnResubmit" class="btn btn-primary" style="margin-top:12px">📨 Reenviar para nova análise do gestor</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    CalcuLar · Solicitação de Reserva protegida com validação no servidor e conformidade LGPD.
+  </footer>
+
+  <script src="./supabase-config.js"></script>
+  <script>
+    const cfg = window.CALCULAR_SUPABASE || {};
+    const ADMIN_STORE_KEY = 'calcular_admin_store_v1';
+    const RATE_LIMIT_KEY = 'calcular_req_ratelimit_v1';
+    const currency = n => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(n) || 0);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const onlyDigits = s => String(s || '').replace(/\D/g, '');
+    const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ''));
+    const sanitizeText = (s, max = 300) => String(s || '').replace(/<[^>]*>/g, '').replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, max);
+
+    const isValidEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim());
+    const isValidPhone = p => { const d = onlyDigits(p); return d.length >= 10 && d.length <= 15; };
+    function isValidCpf(cpf) {
+      const c = onlyDigits(cpf);
+      if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+      let sum = 0;
+      for (let i = 0; i < 9; i++) sum += parseInt(c.charAt(i)) * (10 - i);
+      let rev = 11 - (sum % 11); if (rev >= 10) rev = 0;
+      if (rev !== parseInt(c.charAt(9))) return false;
+      sum = 0;
+      for (let i = 0; i < 10; i++) sum += parseInt(c.charAt(i)) * (11 - i);
+      rev = 11 - (sum % 11); if (rev >= 10) rev = 0;
+      return rev === parseInt(c.charAt(10));
+    }
+
+    function maskPhone(el) {
+      const d = onlyDigits(el.value).slice(0, 11);
+      if (d.length > 10) el.value = `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+      else if (d.length > 6) el.value = `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
+      else if (d.length > 2) el.value = `(${d.slice(0,2)}) ${d.slice(2)}`;
+      else el.value = d;
+    }
+    function maskCpf(el) {
+      const d = onlyDigits(el.value).slice(0, 11);
+      if (d.length > 9) el.value = `${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6,9)}-${d.slice(9)}`;
+      else if (d.length > 6) el.value = `${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6)}`;
+      else if (d.length > 3) el.value = `${d.slice(0,3)}.${d.slice(3)}`;
+      else el.value = d;
+    }
+    function maskCep(el) {
+      const d = onlyDigits(el.value).slice(0, 8);
+      el.value = d.length > 5 ? `${d.slice(0,5)}-${d.slice(5)}` : d;
+    }
+
+    function getDeviceFingerprint() {
+      let fp = localStorage.getItem('calcular_device_fp');
+      if (!fp) {
+        fp = 'dev-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        try { localStorage.setItem('calcular_device_fp', fp); } catch {}
+      }
+      return fp;
+    }
+
+    function checkLocalRateLimit() {
+      const now = Date.now();
+      const windowMs = 10 * 60 * 1000;
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(RATE_LIMIT_KEY) || '[]'); } catch {}
+      list = list.filter(ts => now - ts < windowMs);
+      if (list.length >= 5) {
+        throw new Error('Muitas solicitações enviadas em sequência por este dispositivo. Aguarde alguns minutos e tente novamente.');
+      }
+      list.push(now);
+      try { localStorage.setItem(RATE_LIMIT_KEY, JSON.stringify(list)); } catch {}
+    }
+
+    function getDevLabels(dev) {
+      const pt = dev?.product_type || 'loteamento';
+      const defaultBlock = (pt === 'imovel') ? 'Torre' : (pt === 'comercial' ? 'Bloco' : 'Quadra');
+      const defaultUnit = (pt === 'imovel') ? 'Apartamento' : (pt === 'casa' ? 'Casa' : (pt === 'comercial' ? 'Sala' : 'Lote'));
+      return {
+        blockLabel: (dev?.block_label || defaultBlock).trim(),
+        unitLabel: (dev?.unit_label || defaultUnit).trim()
+      };
+    }
+
+    function extractQuadra(u) {
+      if (u?.quadra && String(u.quadra).trim()) return String(u.quadra).trim();
+      const raw = String(u?.block || '').trim();
+      return raw.replace(/^(quadra|qd\.?|bloco|bl\.?|torre)\s*/i, '').trim() || raw;
+    }
+
+    function extractLote(u) {
+      if (u?.lote && String(u.lote).trim()) return String(u.lote).trim();
+      const raw = String(u?.unit_number || '').trim();
+      return raw.replace(/^(lote|lt\.?|apto\.?|apartamento|casa|unidade|unid\.?|sala)\s*/i, '').trim() || raw;
+    }
+
+    function prefixLabel(label, value) {
+      if (!value) return '';
+      const clean = String(value).trim();
+      if (/^(quadra|bloco|torre|setor|lote|apto\.?|apartamento|casa|sala|unidade)\b/i.test(clean)) return clean;
+      return `${label} ${clean}`;
+    }
+
+    function formatUnitDisplay(u, dev) {
+      const { blockLabel, unitLabel } = getDevLabels(dev);
+      const qVal = extractQuadra(u), lVal = extractLote(u);
+      const qFmt = qVal ? prefixLabel(blockLabel, qVal) : '';
+      const lFmt = lVal ? prefixLabel(unitLabel, lVal) : (u?.unit_number || 'Unidade');
+      return {
+        blockLabel, unitLabel,
+        quadraRaw: qVal, loteRaw: lVal,
+        quadraFormatted: qFmt || 'Geral',
+        loteFormatted: lFmt,
+        fullLabel: qFmt ? `${qFmt} · ${lFmt}` : lFmt
+      };
+    }
+
+    function expireLocalOverdue() {
+      try {
+        const raw = localStorage.getItem(ADMIN_STORE_KEY);
+        if (!raw) return;
+        const store = JSON.parse(raw);
+        let changed = false;
+        const nowMs = Date.now(), nowIso = new Date().toISOString();
+        store.unit_reservations = store.unit_reservations || [];
+        store.unit_status_history = store.unit_status_history || [];
+
+        store.unit_reservations.forEach(r => {
+          const isPendingOverdue = ['aguardando_confirmacao', 'devolvida_correcao'].includes(r.status) && r.review_expires_at && new Date(r.review_expires_at).getTime() <= nowMs;
+          const isResOverdue = ['ativa', 'confirmada'].includes(r.status) && r.expires_at && new Date(r.expires_at).getTime() <= nowMs;
+          if (isPendingOverdue || isResOverdue) {
+            const prevUnitSt = isPendingOverdue ? 'em_analise' : 'reservada';
+            r.status = 'expirada';
+            r.expired_at = nowIso;
+            r.updated_at = nowIso;
+            const u = (store.units || []).find(x => String(x.id) === String(r.unit_id));
+            if (u && ['em_analise', 'reservada'].includes(u.status)) {
+              u.status = 'disponivel';
+              u.reserved_until = null;
+              u.updated_at = nowIso;
+              store.unit_status_history.unshift({
+                id: `ush-exp-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,
+                organization_id: store.org?.id || 'admin-org',
+                unit_id: u.id,
+                previous_status: prevUnitSt,
+                new_status: 'disponivel',
+                event_type: 'expirada',
+                customer_id: r.customer_id || null,
+                reservation_id: r.id,
+                notes: isPendingOverdue
+                  ? `Solicitação ${r.protocol_code || ''} expirada automaticamente sem análise do gestor no prazo.`
+                  : `Reserva ${r.protocol_code || ''} expirada automaticamente após o prazo configurado.`,
+                changed_by: null,
+                actor_label: 'sistema',
+                changed_at: nowIso
+              });
+            }
+            changed = true;
+          }
+        });
+        if (changed) localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify(store));
+      } catch {}
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const paramDevId = params.get('id') || params.get('dev');
+    const paramUnitId = params.get('unit');
+    const paramProtocol = params.get('protocolo');
+
+    let currentDev = null;
+    let currentUnit = null;
+    let dataSource = 'local';
+    let lastProtocolCode = null;
+    let activeTrackProtocol = null;
+    const pageLoadedAt = Date.now();
+
+    function switchMode(mode) {
+      document.getElementById('tabBtnRequest').classList.toggle('active', mode === 'request');
+      document.getElementById('tabBtnTrack').classList.toggle('active', mode === 'track');
+      document.getElementById('requestSection').classList.toggle('hidden', mode !== 'request');
+      document.getElementById('trackSection').classList.toggle('hidden', mode !== 'track');
+    }
+
+    async function loadUnitContext() {
+      expireLocalOverdue();
+      const mirrorHref = paramDevId ? `./disponibilidade.html?id=${encodeURIComponent(paramDevId)}` : './disponibilidade.html';
+      ['backToMirrorLink', 'btnBlockedBack', 'btnCancelBack', 'btnConfBackMirror'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.href = mirrorHref;
+      });
+
+      // Tentar remoto se UUID
+      if (cfg.url && cfg.key && paramDevId && isUuid(paramDevId)) {
+        try {
+          const res = await fetch(`${cfg.url.replace(/\/$/, '')}/rest/v1/rpc/get_public_development_units`, {
+            method: 'POST',
+            headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_dev_id: paramDevId })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.development && !data.error) {
+              dataSource = 'remote';
+              currentDev = data.development;
+              currentUnit = (data.units || []).find(u => String(u.id) === String(paramUnitId)) || (data.units || [])[0] || null;
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn('Falha ao consultar Supabase remoto, usando store local:', err);
+        }
+      }
+
+      // Fallback store local
+      const raw = localStorage.getItem(ADMIN_STORE_KEY);
+      if (raw) {
+        const store = JSON.parse(raw);
+        currentDev = paramDevId
+          ? (store.deals || []).find(d => String(d.id) === String(paramDevId))
+          : (store.deals || [])[0];
+        if (currentDev) {
+          currentDev = {
+            ...currentDev,
+            company_name: store.org?.name || 'CalcuLar',
+            brand_color: store.org?.brand_color || '#1468d4',
+            logo_url: store.org?.brand_logo_data_url || null,
+            reservation_duration_hours: currentDev.reservation_duration_hours || store.org?.default_reservation_hours || 24,
+            review_deadline_hours: currentDev.review_deadline_hours || store.org?.default_review_hours || 4
+          };
+          const devUnits = (store.units || []).filter(u => String(u.development_id) === String(currentDev.id));
+          currentUnit = paramUnitId
+            ? devUnits.find(u => String(u.id) === String(paramUnitId))
+            : devUnits.find(u => u.status === 'disponivel') || devUnits[0] || null;
+          dataSource = 'local';
+        }
+      }
+    }
+
+    function renderUnitContext() {
+      document.getElementById('loadingCard').classList.add('hidden');
+      if (!currentDev || !currentUnit) {
+        document.getElementById('requestSection').classList.remove('hidden');
+        document.querySelector('.unit-banner').classList.add('hidden');
+        document.getElementById('unitBlockedCard').classList.remove('hidden');
+        document.getElementById('unitBlockedTitle').textContent = 'Unidade não selecionada';
+        document.getElementById('unitBlockedDesc').textContent = 'Retorne ao Espelho de Vendas e clique em "Tenho Interesse" sobre a unidade desejada.';
+        return;
+      }
+
+      if (currentDev.brand_color) document.documentElement.style.setProperty('--blue', currentDev.brand_color);
+      if (currentDev.logo_url) document.getElementById('brandLogo').src = currentDev.logo_url;
+      document.getElementById('brandName').innerHTML = currentDev.company_name ? esc(currentDev.company_name) : 'Calcu<span>Lar</span>';
+
+      const disp = formatUnitDisplay(currentUnit, currentDev);
+      const areaVal = currentUnit.area_total
+        ? `${Number(currentUnit.area_total).toFixed(2)} m²`
+        : (currentUnit.area_built ? `${Number(currentUnit.area_built).toFixed(2)} m²` : '—');
+      const reviewHrs = Number(currentDev.review_deadline_hours) || 4;
+      const resHrs = Number(currentDev.reservation_duration_hours) || 24;
+
+      document.title = `Solicitar Reserva · ${disp.fullLabel} | ${currentDev.name}`;
+      document.getElementById('uDevName').textContent = currentDev.name;
+      document.getElementById('uFullLabel').textContent = disp.fullLabel;
+      document.getElementById('uDevLocation').textContent = `📍 ${currentDev.address ? currentDev.address + ' · ' : ''}${currentDev.city || '—'} / ${currentDev.state || '—'}`;
+      document.getElementById('uBlockLbl').textContent = disp.blockLabel;
+      document.getElementById('uUnitLbl').textContent = disp.unitLabel;
+      document.getElementById('uQuadraVal').textContent = disp.quadraFormatted;
+      document.getElementById('uLoteVal').textContent = disp.loteFormatted;
+      document.getElementById('uAreaVal').textContent = areaVal;
+      document.getElementById('uPriceVal').textContent = currency(currentUnit.base_price);
+
+      document.getElementById('flowRuleBanner').innerHTML =
+        `<strong>Fluxo de aprovação:</strong> Ao enviar, esta unidade ficará marcada como <b>Em análise</b> (prazo de análise do gestor: <b>${reviewHrs} horas</b>) e bloqueada para novas solicitações. Somente após a <b>confirmação do gestor</b> ela passa para <b>Reservada</b> por <b>${resHrs} horas</b>.`;
+
+      if (currentDev.require_broker_creci) {
+        document.getElementById('lblBrokerCreci').textContent = 'CRECI do corretor *';
+        document.getElementById('fBrokerCreci').required = true;
+      }
+
+      if (currentUnit.status !== 'disponivel') {
+        document.getElementById('unitBlockedCard').classList.remove('hidden');
+        document.getElementById('requestFormCard').classList.add('hidden');
+        const reasonMap = {
+          em_analise: 'Esta unidade já recebeu uma solicitação e está EM ANÁLISE pelo gestor. Não é possível enviar outra solicitação enquanto a análise estiver ativa.',
+          reservada: 'Esta unidade já possui uma reserva confirmada ativa no momento.',
+          vendida: 'Esta unidade já foi comercializada (Vendida).',
+          bloqueada: 'Esta unidade está bloqueada temporariamente pela loteadora/incorporadora.'
+        };
+        document.getElementById('unitBlockedDesc').textContent = reasonMap[currentUnit.status] || 'Esta unidade não está disponível para reserva.';
+      } else {
+        document.getElementById('unitBlockedCard').classList.add('hidden');
+        document.getElementById('requestFormCard').classList.remove('hidden');
+      }
+    }
+
+    async function handleSolicitationSubmit(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('formAlert');
+      alertEl.classList.remove('show');
+
+      // Anti-bot honeypot
+      const hp = document.getElementById('hpWebsite').value;
+      if (hp) {
+        alertEl.textContent = 'Envio bloqueado pela verificação de segurança.';
+        alertEl.classList.add('show');
+        return;
+      }
+
+      const isAutonomous = document.getElementById('fIsAutonomous').checked;
+      const data = {
+        client_name: sanitizeText(document.getElementById('fClientName').value, 140),
+        client_phone: sanitizeText(document.getElementById('fClientPhone').value, 30),
+        client_email: sanitizeText(document.getElementById('fClientEmail').value, 160).toLowerCase(),
+        client_cpf: sanitizeText(document.getElementById('fClientCpf').value, 20) || null,
+        client_marital_status: document.getElementById('fClientMarital').value || null,
+        client_rg: sanitizeText(document.getElementById('fClientRg').value, 30) || null,
+        client_profession: sanitizeText(document.getElementById('fClientProfession').value, 100) || null,
+        client_nationality: sanitizeText(document.getElementById('fClientNationality').value, 60) || 'Brasileiro(a)',
+        client_address: sanitizeText(document.getElementById('fClientAddress').value, 220) || null,
+        client_zip_code: sanitizeText(document.getElementById('fClientZip').value, 15) || null,
+        client_city: sanitizeText(document.getElementById('fClientCity').value, 100) || null,
+        client_state: sanitizeText(document.getElementById('fClientState').value, 2).toUpperCase() || null,
+        spouse_name: sanitizeText(document.getElementById('fSpouseName').value, 140) || null,
+        spouse_cpf: sanitizeText(document.getElementById('fSpouseCpf').value, 20) || null,
+        broker_name: sanitizeText(document.getElementById('fBrokerName').value, 140),
+        broker_phone: sanitizeText(document.getElementById('fBrokerPhone').value, 30),
+        is_autonomous_broker: isAutonomous,
+        agency_name: isAutonomous ? 'Corretor autônomo' : sanitizeText(document.getElementById('fAgencyName').value, 140),
+        agency_phone: sanitizeText(document.getElementById('fAgencyPhone').value, 30) || null,
+        broker_creci: sanitizeText(document.getElementById('fBrokerCreci').value, 60) || null,
+        notes: sanitizeText(document.getElementById('fNotes').value, 1000) || null,
+        declaration_accepted: document.getElementById('fDeclarationAccepted').checked
+      };
+
+      const errs = [];
+      if (data.client_name.length < 2) errs.push('Informe o nome completo do cliente.');
+      if (!isValidPhone(data.client_phone)) errs.push('Informe um telefone/WhatsApp válido para o cliente (com DDD).');
+      if (!isValidEmail(data.client_email)) errs.push('Informe um e-mail válido para o cliente.');
+      if (data.client_cpf && !isValidCpf(data.client_cpf)) errs.push('O CPF informado para o cliente é inválido.');
+      if (data.spouse_cpf && !isValidCpf(data.spouse_cpf)) errs.push('O CPF informado para o cônjuge é inválido.');
+      if (data.broker_name.length < 2) errs.push('Informe o nome do corretor responsável.');
+      if (!isValidPhone(data.broker_phone)) errs.push('Informe um telefone válido para o corretor.');
+      if (!isAutonomous && data.agency_name.length < 2) errs.push('Informe o nome da imobiliária ou marque "Corretor autônomo".');
+      if (data.agency_phone && !isValidPhone(data.agency_phone)) errs.push('O telefone da imobiliária informado é inválido.');
+      if (currentDev?.require_broker_creci && (!data.broker_creci || data.broker_creci.length < 3)) errs.push('O CRECI do corretor é obrigatório para este empreendimento.');
+      if (!data.declaration_accepted) errs.push('Marque o aceite declarando que os dados são verdadeiros e que a reserva depende da confirmação do gestor.');
+
+      if (errs.length) {
+        alertEl.innerHTML = errs.map(x => `• ${esc(x)}`).join('<br>');
+        alertEl.classList.add('show');
+        alertEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmitSolicitation');
+      const prevTxt = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Enviando solicitação...';
+
+      try {
+        checkLocalRateLimit();
+        let result = null;
+
+        if (dataSource === 'remote' && cfg.url && cfg.key && isUuid(currentUnit.id)) {
+          const res = await fetch(`${cfg.url.replace(/\/$/, '')}/rest/v1/rpc/submit_reservation_request`, {
+            method: 'POST',
+            headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              p_dev_id: currentDev.id,
+              p_unit_id: currentUnit.id,
+              p_showcase_token: currentDev.public_showcase_token || null,
+              p_client_name: data.client_name,
+              p_client_phone: data.client_phone,
+              p_client_email: data.client_email,
+              p_broker_name: data.broker_name,
+              p_broker_phone: data.broker_phone,
+              p_agency_name: data.agency_name,
+              p_agency_phone: data.agency_phone,
+              p_is_autonomous: data.is_autonomous_broker,
+              p_broker_creci: data.broker_creci,
+              p_client_cpf: data.client_cpf,
+              p_client_rg: data.client_rg,
+              p_client_marital_status: data.client_marital_status,
+              p_client_profession: data.client_profession,
+              p_client_nationality: data.client_nationality,
+              p_client_address: data.client_address,
+              p_client_city: data.client_city,
+              p_client_state: data.client_state,
+              p_client_zip_code: data.client_zip_code,
+              p_spouse_name: data.spouse_name,
+              p_spouse_cpf: data.spouse_cpf,
+              p_notes: data.notes,
+              p_declaration_accepted: true,
+              p_website: hp,
+              p_fingerprint: getDeviceFingerprint()
+            })
+          });
+          const out = await res.json();
+          if (!res.ok) throw new Error(out?.message || out?.error || 'Não foi possível enviar a solicitação.');
+          result = out;
+        } else {
+          // Fluxo atômico no localStorage (ambiente local)
+          expireLocalOverdue();
+          const raw = localStorage.getItem(ADMIN_STORE_KEY);
+          if (!raw) throw new Error('Base local não inicializada. Abra o painel do CalcuLar primeiro.');
+          const store = JSON.parse(raw);
+          store.unit_reservations = store.unit_reservations || [];
+          store.unit_status_history = store.unit_status_history || [];
+          store.customers = store.customers || [];
+
+          const u = (store.units || []).find(x => String(x.id) === String(currentUnit.id));
+          if (!u) throw new Error('Unidade não encontrada.');
+          if (u.status !== 'disponivel') {
+            throw new Error(u.status === 'em_analise'
+              ? 'Esta unidade já recebeu uma solicitação e está em análise pelo gestor no momento.'
+              : `Esta unidade não está mais disponível (situação atual: ${u.status}).`);
+          }
+          const dup = store.unit_reservations.find(r =>
+            String(r.unit_id) === String(u.id) &&
+            ['aguardando_confirmacao', 'devolvida_correcao', 'ativa', 'confirmada'].includes(r.status)
+          );
+          if (dup) throw new Error('Já existe uma solicitação em análise ou reserva ativa para esta unidade.');
+
+          const devObj = (store.deals || []).find(d => String(d.id) === String(currentDev.id));
+          const reviewHours = Number(devObj?.review_deadline_hours) || Number(store.org?.default_review_hours) || 4;
+          const resHours = Number(devObj?.reservation_duration_hours) || Number(store.org?.default_reservation_hours) || 24;
+          const nowIso = new Date().toISOString();
+          const reviewExpIso = new Date(Date.now() + reviewHours * 3600 * 1000).toISOString();
+          const reqId = `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const protocol = `RES-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+          // Reaproveitar ou criar cliente para o contrato
+          let cust = store.customers.find(c =>
+            (data.client_cpf && c.cpf === data.client_cpf) ||
+            (c.email && c.email.toLowerCase() === data.client_email)
+          );
+          if (!cust) {
+            cust = {
+              id: `cust-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              organization_id: store.org?.id || 'admin-org',
+              name: data.client_name, phone: data.client_phone, email: data.client_email,
+              cpf: data.client_cpf, rg: data.client_rg, marital_status: data.client_marital_status,
+              profession: data.client_profession, nationality: data.client_nationality,
+              address: data.client_address, city: data.client_city, state: data.client_state,
+              zip_code: data.client_zip_code, spouse_name: data.spouse_name, spouse_cpf: data.spouse_cpf,
+              source: 'Solicitação Espelho de Vendas',
+              owner_label: `${data.broker_name} (${data.agency_name})`,
+              created_by: store.user?.id || 'admin-user-01',
+              created_at: nowIso, updated_at: nowIso
+            };
+            store.customers.unshift(cust);
+          } else {
+            Object.assign(cust, {
+              phone: data.client_phone || cust.phone,
+              cpf: data.client_cpf || cust.cpf,
+              rg: data.client_rg || cust.rg,
+              marital_status: data.client_marital_status || cust.marital_status,
+              profession: data.client_profession || cust.profession,
+              address: data.client_address || cust.address,
+              city: data.client_city || cust.city,
+              state: data.client_state || cust.state,
+              zip_code: data.client_zip_code || cust.zip_code,
+              spouse_name: data.spouse_name || cust.spouse_name,
+              spouse_cpf: data.spouse_cpf || cust.spouse_cpf,
+              updated_at: nowIso
+            });
+          }
+
+          const record = {
+            id: reqId,
+            protocol_code: protocol,
+            organization_id: store.org?.id || 'admin-org',
+            development_id: currentDev.id,
+            unit_id: u.id,
+            customer_id: cust.id,
+            simulation_id: null,
+            ...data,
+            status: 'aguardando_confirmacao',
+            duration_hours: resHours,
+            review_deadline_hours: reviewHours,
+            reserved_at: nowIso,
+            review_expires_at: reviewExpIso,
+            expires_at: null,
+            lgpd_consent: true,
+            source: 'espelho_publico',
+            created_at: nowIso,
+            updated_at: nowIso
+          };
+
+          store.unit_reservations.unshift(record);
+          u.status = 'em_analise';
+          u.reserved_until = reviewExpIso;
+          u.updated_at = nowIso;
+
+          store.unit_status_history.unshift({
+            id: `ush-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,
+            organization_id: store.org?.id || 'admin-org',
+            unit_id: u.id,
+            previous_status: 'disponivel',
+            new_status: 'em_analise',
+            event_type: 'solicitada',
+            customer_id: cust.id,
+            reservation_id: reqId,
+            notes: `Solicitação ${protocol} enviada (${reviewHours}h p/ análise). Cliente: ${data.client_name} | Corretor: ${data.broker_name} (${data.agency_name}).`,
+            changed_by: null,
+            actor_label: `${data.broker_name} (${data.agency_name})`,
+            changed_at: nowIso
+          });
+
+          localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify(store));
+          result = {
+            reservation_id: reqId,
+            protocol_code: protocol,
+            status: 'aguardando_confirmacao',
+            unit_status: 'em_analise',
+            review_deadline_hours: reviewHours,
+            review_expires_at: reviewExpIso,
+            reservation_duration_hours: resHours,
+            submitted_at: nowIso
+          };
+        }
+
+        // Exibir tela de confirmação com protocolo
+        lastProtocolCode = result.protocol_code;
+        const disp = formatUnitDisplay(currentUnit, currentDev);
+        document.getElementById('requestFormCard').classList.add('hidden');
+        document.getElementById('confirmationCard').classList.remove('hidden');
+        document.getElementById('confProtocolCode').textContent = result.protocol_code;
+        document.getElementById('confSubtext').textContent =
+          `Sua solicitação para ${disp.fullLabel} (${currentDev.name}) foi recebida e está bloqueada como "Em análise". O gestor tem até ${new Date(result.review_expires_at).toLocaleString('pt-BR')} (${result.review_deadline_hours}h) para conferir e confirmar a reserva de ${result.reservation_duration_hours}h.`;
+
+        document.getElementById('confSummaryGrid').innerHTML = `
+          <div><small>Unidade</small><strong>${esc(disp.fullLabel)}</strong></div>
+          <div><small>Empreendimento</small><strong>${esc(currentDev.name)}</strong></div>
+          <div><small>Cliente</small><strong>${esc(data.client_name)}</strong></div>
+          <div><small>Contato do Cliente</small><strong>${esc(data.client_phone)} · ${esc(data.client_email)}</strong></div>
+          <div><small>Corretor Responsável</small><strong>${esc(data.broker_name)} (${esc(data.broker_phone)})</strong></div>
+          <div><small>Imobiliária</small><strong>${esc(data.agency_name)}${data.agency_phone ? ' · ' + esc(data.agency_phone) : ''}</strong></div>
+          <div><small>Enviado em</small><strong>${new Date(result.submitted_at || Date.now()).toLocaleString('pt-BR')}</strong></div>
+          <div><small>Situação Atual</small><strong style="color:var(--purple)">Aguardando confirmação do gestor</strong></div>
+        `;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        alertEl.textContent = err.message || 'Erro ao enviar solicitação.';
+        alertEl.classList.add('show');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prevTxt;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // ACOMPANHAMENTO SEGURO POR PROTOCOLO (SEM PII DE TERCEIROS)
+    // -------------------------------------------------------------------------
+    const statusDescriptions = {
+      aguardando_confirmacao: { label: 'Aguardando confirmação do gestor', text: 'Sua solicitação foi recebida e a unidade está bloqueada como "Em análise" enquanto o gestor confere os dados.' },
+      devolvida_correcao: { label: 'Devolvida para correção', text: 'O gestor solicitou ajuste em alguma informação antes de confirmar a reserva. Veja a mensagem abaixo.' },
+      confirmada: { label: 'Reserva confirmada', text: 'Parabéns! O gestor conferiu e confirmou a reserva. A unidade está reservada dentro do prazo vigente.' },
+      ativa: { label: 'Reserva ativa', text: 'Unidade reservada dentro do prazo vigente.' },
+      recusada: { label: 'Solicitação recusada', text: 'O gestor recusou a solicitação e a unidade voltou para Disponível.' },
+      expirada: { label: 'Expirada automaticamente', text: 'O prazo se esgotou e a unidade voltou automaticamente para Disponível.' },
+      cancelada: { label: 'Reserva cancelada', text: 'A reserva foi cancelada e a unidade voltou para Disponível.' },
+      convertida_venda: { label: 'Convertida em venda', text: 'A negociação foi concluída e a unidade está marcada como Vendida.' }
+    };
+
+    async function lookupProtocol(codeRaw) {
+      const code = String(codeRaw || '').trim().toUpperCase();
+      const alertEl = document.getElementById('trackAlert');
+      const resBox = document.getElementById('trackResultBox');
+      const resubBox = document.getElementById('resubmitBox');
+      alertEl.classList.remove('show');
+      resBox.classList.add('hidden');
+      resubBox.classList.add('hidden');
+
+      if (code.length < 6) {
+        alertEl.textContent = 'Informe um código de protocolo válido (ex.: RES-2026-XXXXXX).';
+        alertEl.classList.add('show');
+        return;
+      }
+
+      try {
+        let info = null;
+        // Primeiro tenta local store
+        expireLocalOverdue();
+        const raw = localStorage.getItem(ADMIN_STORE_KEY);
+        if (raw) {
+          const store = JSON.parse(raw);
+          const r = (store.unit_reservations || []).find(x => String(x.protocol_code || '').toUpperCase() === code);
+          if (r) {
+            const u = (store.units || []).find(x => String(x.id) === String(r.unit_id));
+            const d = (store.deals || []).find(x => String(x.id) === String(r.development_id));
+            const firstName = String(r.client_name || '').split(' ')[0];
+            info = {
+              source: 'local',
+              protocol_code: r.protocol_code,
+              status: r.status,
+              unit_status: u?.status || '—',
+              development_name: d?.name || 'Empreendimento',
+              block_label: d?.block_label || 'Quadra',
+              unit_label: d?.unit_label || 'Lote',
+              quadra: extractQuadra(u),
+              lote: extractLote(u),
+              client_masked: `${firstName} ***`,
+              agency_name: r.agency_name,
+              submitted_at: r.reserved_at || r.created_at,
+              review_expires_at: r.review_expires_at,
+              confirmed_at: r.confirmed_at,
+              expires_at: r.expires_at,
+              duration_hours: r.duration_hours,
+              review_message: r.status === 'devolvida_correcao' ? r.review_message : null,
+              rejection_reason: r.status === 'recusada' ? r.rejection_reason : null
+            };
+          }
+        }
+
+        // Se não encontrou local, consulta RPC segura no Supabase remoto
+        if (!info && cfg.url && cfg.key) {
+          const res = await fetch(`${cfg.url.replace(/\/$/, '')}/rest/v1/rpc/get_reservation_request_status`, {
+            method: 'POST',
+            headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_protocol_code: code })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && !data.error) info = { source: 'remote', ...data };
+            else if (data?.error) throw new Error(data.error);
+          }
+        }
+
+        if (!info) throw new Error('Protocolo não encontrado. Verifique o código informado.');
+
+        activeTrackProtocol = info;
+        const stMeta = statusDescriptions[info.status] || { label: info.status, text: '' };
+        const qFmt = info.quadra ? prefixLabel(info.block_label || 'Quadra', info.quadra) : '';
+        const lFmt = info.lote ? prefixLabel(info.unit_label || 'Lote', info.lote) : '';
+        const fullUnit = qFmt ? `${qFmt} · ${lFmt}` : lFmt;
+
+        resBox.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--muted)">PROTOCOLO ${esc(info.protocol_code)}</div>
+              <h3 style="font-size:18px;color:var(--navy)">${esc(fullUnit)} · ${esc(info.development_name)}</h3>
+            </div>
+            <span class="status-chip st-${esc(info.status)}">${esc(stMeta.label)}</span>
+          </div>
+          <p style="font-size:13px;color:#334155;margin-bottom:12px">${esc(stMeta.text)}</p>
+          <div class="summary-grid">
+            <div><small>Cliente (protegido LGPD)</small><strong>${esc(info.client_masked)}</strong></div>
+            <div><small>Imobiliária</small><strong>${esc(info.agency_name || '—')}</strong></div>
+            <div><small>Enviado em</small><strong>${new Date(info.submitted_at).toLocaleString('pt-BR')}</strong></div>
+            ${info.status === 'confirmada' && info.expires_at ? `<div><small>Reserva válida até</small><strong style="color:var(--green)">${new Date(info.expires_at).toLocaleString('pt-BR')} (${info.duration_hours}h)</strong></div>` : ''}
+            ${['aguardando_confirmacao','devolvida_correcao'].includes(info.status) && info.review_expires_at ? `<div><small>Prazo limite da análise</small><strong style="color:var(--amber)">${new Date(info.review_expires_at).toLocaleString('pt-BR')}</strong></div>` : ''}
+          </div>
+          ${info.rejection_reason ? `<div class="alert alert-error show"><strong>Motivo informado pelo gestor:</strong> ${esc(info.rejection_reason)}</div>` : ''}
+        `;
+        resBox.classList.remove('hidden');
+
+        if (info.status === 'devolvida_correcao') {
+          document.getElementById('resubmitManagerMsg').textContent = `Mensagem do gestor: "${info.review_message || 'Verifique e corrija os dados cadastrados.'}"`;
+          resubBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        alertEl.textContent = err.message || 'Erro ao consultar protocolo.';
+        alertEl.classList.add('show');
+      }
+    }
+
+    async function handleResubmit(e) {
+      e.preventDefault();
+      if (!activeTrackProtocol) return;
+      const errEl = document.getElementById('resubmitAlert');
+      errEl.classList.remove('show');
+
+      const confirmEmail = sanitizeText(document.getElementById('rsConfirmEmail').value, 160).toLowerCase();
+      const cpf = sanitizeText(document.getElementById('rsClientCpf').value, 20) || null;
+      const name = sanitizeText(document.getElementById('rsClientName').value, 140) || null;
+      const phone = sanitizeText(document.getElementById('rsClientPhone').value, 30) || null;
+      const notes = sanitizeText(document.getElementById('rsNotes').value, 1000) || null;
+
+      if (!isValidEmail(confirmEmail)) {
+        errEl.textContent = 'Informe o e-mail válido do cliente cadastrado nesta solicitação.';
+        errEl.classList.add('show');
+        return;
+      }
+      if (cpf && !isValidCpf(cpf)) {
+        errEl.textContent = 'O CPF informado é inválido.';
+        errEl.classList.add('show');
+        return;
+      }
+
+      try {
+        if (activeTrackProtocol.source === 'remote' && cfg.url && cfg.key) {
+          const res = await fetch(`${cfg.url.replace(/\/$/, '')}/rest/v1/rpc/resubmit_returned_reservation_request`, {
+            method: 'POST',
+            headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              p_protocol_code: activeTrackProtocol.protocol_code,
+              p_client_email: confirmEmail,
+              p_client_name: name,
+              p_client_phone: phone,
+              p_client_cpf: cpf,
+              p_notes: notes
+            })
+          });
+          const out = await res.json();
+          if (!res.ok) throw new Error(out?.message || out?.error || 'Não foi possível reenviar.');
+        } else {
+          const store = JSON.parse(localStorage.getItem(ADMIN_STORE_KEY) || '{}');
+          const r = (store.unit_reservations || []).find(x => String(x.protocol_code).toUpperCase() === activeTrackProtocol.protocol_code);
+          if (!r) throw new Error('Solicitação não encontrada.');
+          if (String(r.client_email || '').toLowerCase() !== confirmEmail) {
+            throw new Error('O e-mail informado não confere com o cadastrado na solicitação.');
+          }
+          const nowIso = new Date().toISOString();
+          const newExp = new Date(Date.now() + (Number(r.review_deadline_hours) || 4) * 3600 * 1000).toISOString();
+          if (name) r.client_name = name;
+          if (phone) r.client_phone = phone;
+          if (cpf) r.client_cpf = cpf;
+          if (notes) r.notes = notes;
+          r.status = 'aguardando_confirmacao';
+          r.review_expires_at = newExp;
+          r.updated_at = nowIso;
+          const u = (store.units || []).find(x => String(x.id) === String(r.unit_id));
+          if (u) { u.status = 'em_analise'; u.reserved_until = newExp; u.updated_at = nowIso; }
+          store.unit_status_history = store.unit_status_history || [];
+          store.unit_status_history.unshift({
+            id: `ush-${Date.now()}`, organization_id: store.org?.id || 'admin-org', unit_id: r.unit_id,
+            previous_status: 'em_analise', new_status: 'em_analise', event_type: 'solicitada',
+            customer_id: r.customer_id, reservation_id: r.id,
+            notes: `Solicitação ${r.protocol_code} corrigida e reenviada para nova análise do gestor.`,
+            changed_by: null, actor_label: `${r.broker_name} (Reenvio)`, changed_at: nowIso
+          });
+          localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify(store));
+        }
+
+        await lookupProtocol(activeTrackProtocol.protocol_code);
+      } catch (err) {
+        errEl.textContent = err.message || 'Erro ao reenviar correção.';
+        errEl.classList.add('show');
+      }
+    }
+
+    // Bindings
+    document.getElementById('tabBtnRequest').onclick = () => switchMode('request');
+    document.getElementById('tabBtnTrack').onclick = () => switchMode('track');
+
+    ['fClientPhone', 'fBrokerPhone', 'fAgencyPhone', 'rsClientPhone'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', e => maskPhone(e.target));
+    });
+    ['fClientCpf', 'fSpouseCpf', 'rsClientCpf'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', e => maskCpf(e.target));
+    });
+    document.getElementById('fClientZip')?.addEventListener('input', e => maskCep(e.target));
+
+    document.getElementById('fClientMarital').addEventListener('change', e => {
+      const show = ['casado', 'uniao_estavel'].includes(e.target.value);
+      document.querySelectorAll('.spouse-row').forEach(el => el.classList.toggle('hidden', !show));
+    });
+
+    document.getElementById('fIsAutonomous').addEventListener('change', e => {
+      const auto = e.target.checked;
+      const ag = document.getElementById('fAgencyName');
+      const agPh = document.getElementById('fAgencyPhone');
+      if (auto) {
+        ag.value = 'Corretor autônomo';
+        ag.disabled = true;
+        agPh.value = '';
+        agPh.disabled = true;
+      } else {
+        if (ag.value === 'Corretor autônomo') ag.value = '';
+        ag.disabled = false;
+        agPh.disabled = false;
+      }
+    });
+
+    document.getElementById('btnToggleExtra').onclick = () => {
+      const box = document.getElementById('extraContractFields');
+      const open = box.classList.toggle('open');
+      document.getElementById('extraChevron').textContent = open ? '▲ Recolher' : '＋ Expandir';
+    };
+
+    document.getElementById('solicitationForm').onsubmit = handleSolicitationSubmit;
+    document.getElementById('trackForm').onsubmit = e => {
+      e.preventDefault();
+      lookupProtocol(document.getElementById('trackCodeInput').value);
+    };
+    document.getElementById('resubmitForm').onsubmit = handleResubmit;
+
+    document.getElementById('btnCopyProtocol').onclick = () => {
+      if (!lastProtocolCode) return;
+      navigator.clipboard?.writeText(lastProtocolCode).then(() => {
+        document.getElementById('btnCopyProtocol').textContent = '✓ Protocolo copiado!';
+        setTimeout(() => { document.getElementById('btnCopyProtocol').textContent = '📋 Copiar protocolo'; }, 2000);
+      });
+    };
+    document.getElementById('btnGoTrackProtocol').onclick = () => {
+      if (!lastProtocolCode) return;
+      switchMode('track');
+      document.getElementById('trackCodeInput').value = lastProtocolCode;
+      lookupProtocol(lastProtocolCode);
+    };
+
+    // Boot
+    (async function init() {
+      await loadUnitContext();
+      renderUnitContext();
+      if (paramProtocol) {
+        switchMode('track');
+        document.getElementById('trackCodeInput').value = paramProtocol.toUpperCase();
+        await lookupProtocol(paramProtocol);
+      } else if (!paramUnitId && !paramDevId) {
+        switchMode('track');
+      } else {
+        switchMode('request');
+      }
+    })();
+  </script>
+</body>
+</html>
