@@ -50,3 +50,63 @@ SACOQ Anual 2: parcelas crescem mensalmente pela taxa mensal efetiva informada; 
 - Cobrança recorrente, limites efetivos dos planos e ativação automática após configurar um gateway.
 - APIs de consulta de CPF, integração Meta Ads, CRMs/ERPs e envio real de propostas a instituições. As estimativas de ITBI e cartório são informadas pela empresa e precisam de atualização conforme cidade, UF e tabela vigente.
 - Auditoria comercial e conferência independente das fórmulas antes de produção.
+
+---
+
+## Espelho de Vendas, Reservas Automáticas, Quadra/Lote e Contratos
+
+A migração `supabase/migrations/202612010001_reservations_quadra_lote_contracts.sql` amplia o CalcuLar preservando integralmente as tabelas e dados existentes.
+
+### 1. Tabelas Criadas e Ampliadas
+
+| Tabela | Tipo | Finalidade |
+|---|---|---|
+| `public.organizations` | Ampliada | Adiciona `default_reservation_hours` (`24`, `36` ou `48`), editável apenas por `owner`/`admin`. |
+| `public.developments` | Ampliada | Adiciona `reservation_duration_hours` (`24`, `36` ou `48`, protegido por trigger `owner`/`admin`), `block_label` (ex.: `Quadra`, `Torre`, `Bloco`), `unit_label` (ex.: `Lote`, `Apartamento`, `Casa`) e `whatsapp_number` (contato secundário). |
+| `public.units` | Ampliada | Adiciona `quadra`, `lote` (migrados sem perda a partir de `block`/`unit_number` e sincronizados por trigger) e `reserved_until` (`timestamptz`). |
+| `public.customers` | Ampliada | Adiciona dados contratuais complementáveis: `cpf`, `rg`, `marital_status`, `profession`, `nationality`, `address`, `city`, `state`, `zip_code`, `spouse_name`, `spouse_cpf`. |
+| `public.unit_reservations` | Nova | Registra interesses e reservas enviados pelo Espelho de Vendas ou internamente: dados do cliente, corretor, imobiliária, prazo (`24`/`36`/`48h`), `reserved_at`, `expires_at`, status (`ativa`, `confirmada`, `expirada`, `cancelada`, `convertida_venda`) e responsáveis pelas ações. |
+| `public.unit_status_history` | Ampliada | Torna `changed_by` opcional (para eventos automáticos do sistema) e adiciona `actor_label` (`sistema` ou nome/e-mail), `event_type` e `reservation_id`. |
+| `public.contract_templates` | Nova | Modelos de contrato por empresa ou por empreendimento com `body_template`, `required_fields` e versionamento. |
+| `public.unit_contracts` | Nova | Contratos preenchidos automaticamente, versionados (`version`), vinculados à unidade, reserva, cliente e simulação, com `storage_path` no bucket `contracts`. |
+
+### 2. Fluxo de Reserva, Concorrência e Expiração Automática
+
+1. **Registro pelo botão "Tenho Interesse" (`disponibilidade.html`):**
+   - Abre formulário responsivo coletando dados do cliente (nome, telefone, e-mail + dados contratuais opcionais como CPF, estado civil e endereço) e da intermediação (imobiliária, corretor responsável e telefone).
+   - O WhatsApp permanece apenas como opção secundária de suporte ou envio de comprovante.
+2. **Prevenção de reservas duplicadas (Concorrência no Postgres):**
+   - A RPC `public.create_public_unit_reservation` aplica lock transacional (`SELECT ... FROM public.units WHERE id = ... FOR UPDATE`), expira pendências vencidas e valida `status = 'disponivel'`.
+   - O índice parcial único `unit_reservations_one_active_per_unit_idx` em `unit_reservations(unit_id) WHERE status IN ('ativa', 'confirmada')` impede a existência simultânea de duas reservas ativas para a mesma unidade.
+3. **Expiração automática no servidor (`24h`, `36h` ou `48h`):**
+   - A função `public.expire_overdue_unit_reservations()` devolve reservas vencidas (`status = 'ativa' AND expires_at <= now()`) para `status = 'expirada'`, atualiza a unidade para `disponivel` (`reserved_until = null`) e registra no histórico com `actor_label = 'sistema'`.
+   - A migração agenda automaticamente o job `calcular_expire_unit_reservations` no `pg_cron` a cada 5 minutos (`*/5 * * * *`), além de executar a checagem nas RPCs de consulta e reserva para consistência imediata.
+4. **Ações explícitas da loteadora (`public.manage_unit_reservation`):**
+   - Apenas `owner` e `admin` podem **confirmar**, **prorrogar (+24h/+36h/+48h)**, **cancelar** ou **converter em venda**, sempre registrando autor, data e hora no histórico.
+
+### 3. Campos Variáveis dos Modelos de Contrato
+
+Use variáveis no formato `{{campo}}` nos modelos cadastrados em **Contratos → Modelos de Contrato**:
+
+- **Cliente:** `{{nome_cliente}}`, `{{cpf}}`, `{{rg}}`, `{{estado_civil}}`, `{{profissao}}`, `{{nacionalidade}}`, `{{endereco_cliente}}`, `{{cidade_cliente}}`, `{{uf_cliente}}`, `{{cep_cliente}}`, `{{telefone_cliente}}`, `{{email_cliente}}`, `{{nome_conjuge}}`, `{{cpf_conjuge}}`
+- **Empresa e Empreendimento:** `{{empresa}}`, `{{empreendimento}}`, `{{endereco_empreendimento}}`, `{{cidade_empreendimento}}`, `{{uf_empreendimento}}`
+- **Unidade:** `{{quadra}}`, `{{lote}}`, `{{unidade_completa}}`, `{{area_m2}}`, `{{area_privativa_m2}}`
+- **Valores e Simulação Vinculada:** `{{valor_total}}`, `{{entrada}}`, `{{valor_financiado}}`, `{{parcelas}}`, `{{prazo_meses}}`, `{{taxa_juros}}`, `{{metodo_amortizacao}}`, `{{indice_correcao}}`
+- **Intermediação e Datas:** `{{corretor}}`, `{{telefone_corretor}}`, `{{creci_corretor}}`, `{{imobiliaria}}`, `{{data_reserva}}`, `{{data_atual}}`
+
+> **Aviso Jurídico:** Antes da geração, o sistema bloqueia a emissão se algum campo obrigatório estiver ausente e aponta exatamente o que falta. Todo modelo deve ser revisado pelo jurídico da empresa; o CalcuLar apenas preenche automaticamente os dados cadastrados.
+
+### 4. Permissões (RLS Multiempresa) e Supabase Storage
+
+- **Proprietários (`owner`) e Administradores (`admin`):** configuram prazo de reserva (`24h`/`36h`/`48h`), criam/editam modelos de contrato e confirmam, prorrogam, cancelam ou convertem reservas em venda.
+- **Corretores (`broker`):** registram interesse/reserva, complementam dados de suas próprias reservas e visualizam apenas as reservas e contratos vinculados ao seu usuário/empresa.
+- **Corretores externos / Espelho público (`anon`):** consultam via `get_public_development_units` apenas dados públicos do empreendimento, quadra/lote, valores, status e data de expiração — sem acesso a CPF, telefone, e-mail de compradores ou observações internas.
+- **Storage (`contracts`):** bucket privado (`public = false`, limite 20 MB, MIME `application/pdf` e `text/html`), organizado em `<organization_id>/<development_id>/<arquivo>.pdf`, com políticas em `storage.objects` validando `is_org_member` para leitura e `has_org_role` para escrita/exclusão.
+
+### 5. Como Aplicar a Nova Migração no Supabase
+
+- **Supabase Local (Docker):** `npx supabase migration up --local`
+- **Supabase Remoto (Projeto hospedado):**
+  1. Via CLI autenticado: `npx supabase db push`
+  2. Ou abra o **SQL Editor** do painel Supabase do projeto e execute o arquivo `supabase/migrations/202612010001_reservations_quadra_lote_contracts.sql`.
+  3. Confirme que a extensão **`pg_cron`** está habilitada em *Database → Extensions* para que o agendamento automático de expiração a cada 5 minutos permaneça ativo no servidor.

@@ -51,6 +51,8 @@
   <div id="appShell" class="main-app">
     <aside class="sidebar"><button type="button" class="logo logo-home" data-view="dashboard" aria-label="CalcuLar: voltar à visão geral"><img src="./calcular-mark.svg" alt=""><div><b class="logo-word"><span class="logo-base">Calcu</span><span class="logo-accent">Lar</span></b><small class="brand-caption">plataforma imobiliária</small></div></button><button class="org-switch" id="orgSwitch"><small>EMPRESA ATIVA</small><strong id="orgName">Selecionar empresa</strong></button>
       <div class="navgroup"><label>Operação</label><nav class="nav"><button class="active" data-view="dashboard"><span class="ico">⌂</span>Visão geral</button><button data-view="simulator"><span class="ico">▦</span>Simulador</button><button data-view="units"><span class="ico">⊞</span>Unidades e Vendas</button>
+          <button data-view="reservations"><span class="ico">⏳</span>Reservas</button>
+          <button data-view="contracts"><span class="ico">📜</span>Contratos</button>
           <button data-view="customers"><span class="ico">♧</span>Clientes e leads</button><button data-view="proposals"><span class="ico">◇</span>Propostas</button></nav></div>
       <div class="navgroup"><label>Configuração</label><nav class="nav"><button data-view="rates"><span class="ico">％</span>Taxas e métodos</button><button data-view="developments"><span class="ico">▤</span>Empreendimentos</button>
           <button data-view="pricing"><span class="ico">🏷</span>Preços e Regras</button><button data-view="branches"><span class="ico">⌖</span>Filiais</button><button data-view="team"><span class="ico">♙</span>Usuários e equipe</button><button data-view="profile"><span class="ico">◉</span>Meu perfil</button><button data-view="settings"><span class="ico">⚙</span>Configurações</button><button data-view="plans"><span class="ico">▣</span>Planos CalcuLar</button></nav></div>
@@ -187,21 +189,25 @@
         <div class="result-grid" id="unitMetrics"></div>
         <div class="card cardpad" style="margin-bottom:14px">
           <div class="grid" style="align-items:flex-end">
-            <div class="field col4">
-              <label for="filterUnitDev">Filtrar por empreendimento</label>
+            <div class="field col3">
+              <label for="filterUnitDev">Empreendimento</label>
               <select id="filterUnitDev"><option value="">Todos os empreendimentos</option></select>
             </div>
-            <div class="field col3">
+            <div class="field col2">
+              <label for="filterUnitQuadra">Quadra / Bloco</label>
+              <select id="filterUnitQuadra"><option value="">Todas</option></select>
+            </div>
+            <div class="field col2">
               <label for="filterUnitStatus">Situação</label>
               <select id="filterUnitStatus">
-                <option value="">Todas as situações</option>
+                <option value="">Todas</option>
                 <option value="disponivel">Disponíveis</option>
                 <option value="reservada">Reservadas</option>
                 <option value="vendida">Vendidas</option>
                 <option value="bloqueada">Bloqueadas</option>
               </select>
             </div>
-            <div class="field col3">
+            <div class="field col2">
               <label for="filterUnitCategory">Tipo / Categoria</label>
               <select id="filterUnitCategory">
                 <option value="">Todos os tipos</option>
@@ -217,8 +223,17 @@
               </select>
             </div>
             <div class="field col2">
-              <label for="filterUnitSearch">Busca rápida</label>
-              <input id="filterUnitSearch" placeholder="Nº, lote ou bloco">
+              <label for="filterUnitSort">Ordenar por</label>
+              <select id="filterUnitSort">
+                <option value="quadra_lote_asc">Quadra e Lote (A→Z)</option>
+                <option value="quadra_lote_desc">Quadra e Lote (Z→A)</option>
+                <option value="price_asc">Menor valor</option>
+                <option value="price_desc">Maior valor</option>
+              </select>
+            </div>
+            <div class="field col1">
+              <label for="filterUnitSearch">Busca</label>
+              <input id="filterUnitSearch" placeholder="Qd/Lt">
             </div>
           </div>
         </div>
@@ -227,17 +242,165 @@
             <thead>
               <tr>
                 <th style="width:50px">Foto</th>
-                <th>Unidade / Identificador</th>
-                <th>Empreendimento / Bloco</th>
+                <th>Quadra & Lote / Unidade</th>
+                <th>Empreendimento</th>
                 <th>Tipo</th>
                 <th>Metragem</th>
                 <th>Preço calculado</th>
-                <th>Situação</th>
+                <th>Situação / Expiração</th>
                 <th style="text-align:right">Ações</th>
               </tr>
             </thead>
             <tbody id="unitTableRows"></tbody>
           </table>
+        </div>
+      </section>
+
+      <section class="view hidden" id="reservationsView">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Fluxo Comercial · Espelho de Vendas</div>
+            <h1>Reservas & Interesses</h1>
+            <p>Gerencie todas as reservas recebidas pelo Espelho de Vendas com prazo automático (24h, 36h ou 48h), confirmação, prorrogação e conversão em venda.</p>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btnCheckExpiredReservations" title="Executar verificação de reservas vencidas agora">🔄 Verificar expirações</button>
+            <button class="btn primary" id="btnNewManualReservation">＋ Registrar reserva</button>
+          </div>
+        </div>
+        <div class="result-grid" id="reservationMetrics"></div>
+        <div class="card cardpad" style="margin-bottom:14px">
+          <div class="grid" style="align-items:flex-end">
+            <div class="field col4">
+              <label for="filterResDev">Empreendimento</label>
+              <select id="filterResDev"><option value="">Todos os empreendimentos</option></select>
+            </div>
+            <div class="field col3">
+              <label for="filterResStatus">Status da reserva</label>
+              <select id="filterResStatus">
+                <option value="">Todos os status</option>
+                <option value="ativa">Ativas (aguardando prazo)</option>
+                <option value="confirmada">Confirmadas</option>
+                <option value="convertida_venda">Convertidas em venda</option>
+                <option value="expirada">Expiradas automaticamente</option>
+                <option value="cancelada">Canceladas</option>
+              </select>
+            </div>
+            <div class="field col5">
+              <label for="filterResSearch">Buscar cliente, corretor, imobiliária ou quadra/lote</label>
+              <input id="filterResSearch" placeholder="Ex.: Maria, Imobiliária Horizonte, Quadra 3...">
+            </div>
+          </div>
+        </div>
+        <div class="card tablewrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Unidade / Empreendimento</th>
+                <th>Cliente / Lead</th>
+                <th>Corretor & Imobiliária</th>
+                <th>Data & Expiração</th>
+                <th>Situação</th>
+                <th style="text-align:right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="reservationRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="view hidden" id="contractsView">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Documentação Automática · Jurídico</div>
+            <h1>Contratos</h1>
+            <p>Gere contratos automaticamente preenchidos com dados do cliente, unidade, empreendimento, corretor, imobiliária e simulação vinculada.</p>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btnNewContractTemplate">＋ Novo modelo de contrato</button>
+          </div>
+        </div>
+        <div class="message warn" style="margin-bottom:14px">
+          <strong>Aviso jurídico obrigatório:</strong> Os modelos de contrato cadastrados devem ser revisados pelo departamento jurídico da empresa. O CalcuLar realiza apenas o preenchimento automático dos dados cadastrados e não substitui orientação jurídica.
+        </div>
+        <div class="tabbar" id="contractTabs" style="margin-bottom:14px">
+          <button type="button" class="active" data-contract-tab="generate">📄 Gerar Contrato Automático</button>
+          <button type="button" data-contract-tab="history">📚 Contratos Gerados (<span id="contractHistoryCount">0</span>)</button>
+          <button type="button" data-contract-tab="templates">📝 Modelos de Contrato (<span id="contractTemplateCount">0</span>)</button>
+        </div>
+
+        <!-- SUB-ABA 1: GERAR CONTRATO AUTOMÁTICO -->
+        <div id="paneContractGenerate">
+          <div class="card cardpad" style="margin-bottom:14px">
+            <div class="grid">
+              <div class="field col6">
+                <label for="contractReservationSelect">Reserva / Unidade vendida vinculada *</label>
+                <select id="contractReservationSelect"><option value="">Selecione uma reserva ou unidade vendida...</option></select>
+              </div>
+              <div class="field col6">
+                <label for="contractTemplateSelect">Modelo de contrato *</label>
+                <select id="contractTemplateSelect"><option value="">Selecione um modelo de contrato...</option></select>
+              </div>
+            </div>
+            <div id="contractSimBanner" class="hidden" style="margin-top:10px;padding:10px 14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:12px;color:#1e40af"></div>
+            <div id="contractValidationPanel" style="margin-top:12px"></div>
+          </div>
+
+          <div class="card cardpad" id="contractPreviewCard">
+            <div class="section-head">
+              <div>
+                <h2 id="contractPreviewTitle">Pré-visualização do Contrato Preenchido</h2>
+                <p id="contractPreviewMeta">Selecione uma reserva/unidade e um modelo acima para preencher automaticamente.</p>
+              </div>
+              <div class="actions">
+                <button type="button" class="btn" id="btnPrintContractPreview" disabled>🖨️ Imprimir / Visualizar A4</button>
+                <button type="button" class="btn primary" id="btnGenerateSaveContractPdf" disabled>📄 Gerar Contrato, Salvar Versão e Baixar PDF</button>
+              </div>
+            </div>
+            <div id="contractPreviewContent" style="background:#fff;border:1px solid #cbd6e2;border-radius:8px;padding:28px;min-height:240px;font-family:Georgia,'Times New Roman',serif;font-size:13.5px;line-height:1.65;color:#111827;white-space:normal">
+              <div class="empty">Selecione uma reserva/unidade vendida e um modelo para visualizar o documento preenchido automaticamente.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 2: CONTRATOS GERADOS (VERSÕES) -->
+        <div id="paneContractHistory" class="hidden">
+          <div class="card tablewrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Versão / Data</th>
+                  <th>Unidade & Empreendimento</th>
+                  <th>Cliente</th>
+                  <th>Corretor / Imobiliária</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="contractHistoryRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 3: MODELOS DE CONTRATO -->
+        <div id="paneContractTemplates" class="hidden">
+          <div id="contractTemplateRoleNotice" class="message hidden" style="margin-bottom:12px">
+            Somente proprietários e administradores podem criar, editar ou excluir modelos de contrato.
+          </div>
+          <div class="card tablewrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Modelo</th>
+                  <th>Escopo</th>
+                  <th>Campos obrigatórios</th>
+                  <th>Versão</th>
+                  <th style="text-align:right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="contractTemplateRows"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -289,7 +452,7 @@
         </div><div class="card tablewrap"><table class="table"><thead><tr><th>Nome</th><th>Tipo</th><th>Cidade / UF</th><th>Unidades / lotes</th><th>Valor de referência</th><th></th></tr></thead><tbody id="developmentRows"></tbody></table></div></section>
       <section class="view hidden" id="branchesView"><div class="heading"><div><div class="eyebrow">Estrutura da empresa</div><h1>Filiais</h1><p>Organize unidades e compare o desempenho de cada operação.</p></div><button class="btn primary" id="addBranch">＋ Nova filial</button></div><div class="card tablewrap"><table class="table"><thead><tr><th>Unidade</th><th>Cidade / UF</th><th>Simulações</th><th>Volume financiado</th><th></th></tr></thead><tbody id="branchRows"></tbody></table></div><p class="disclaimer">Filiais são separações gerenciais dentro da empresa; o isolamento de dados continua por empresa.</p></section><section class="view hidden" id="teamView"><div class="heading"><div><div class="eyebrow">Acesso e gestão</div><h1>Usuários e equipe</h1><p>Convide usuários, altere papéis e revogue acesso nesta empresa.</p></div><button class="btn primary" id="inviteMember">＋ Cadastrar / convidar usuário</button></div><div class="message">Os membros ingressam usando o mesmo e-mail verificado com que foram convidados. A entrega automática de convites será configurada após provisionar o projeto Supabase e o serviço de e-mail.</div><div class="card tablewrap" style="margin-top:13px"><table class="table"><thead><tr><th>Usuário</th><th>Papel</th><th>Entrou em</th><th>Ações</th></tr></thead><tbody id="teamRows"></tbody></table></div></section>
       <section class="view hidden" id="profileView"><div class="heading"><div><div class="eyebrow">Sua conta</div><h1>Meu perfil</h1><p>Edite os dados de apresentação usados no CalcuLar. Esta tela não altera sua senha, e-mail de acesso nem dados financeiros.</p></div><div class="actions"><button class="btn danger" id="clearProfile">Limpar perfil</button><button class="btn primary" id="saveProfile">Salvar perfil</button></div></div><form id="profileForm" class="card cardpad"><div class="grid"><div class="field col6"><label for="profileFullName">Nome para exibição</label><input id="profileFullName" maxlength="120" autocomplete="name"></div><div class="field col6"><label for="profilePhone">Telefone de contato (opcional)</label><input id="profilePhone" maxlength="30" autocomplete="tel"></div><div class="field col6"><label for="profileJob">Cargo</label><input id="profileJob" maxlength="100" placeholder="Ex.: Corretor(a)"></div><div class="field col6"><label for="profileDepartment">Área / equipe</label><input id="profileDepartment" maxlength="100"></div><div class="field col3"><label for="profileCity">Cidade</label><input id="profileCity" maxlength="100" autocomplete="address-level2"></div><div class="field col3"><label for="profileState">UF</label><input id="profileState" maxlength="2" autocomplete="address-level1"></div><div class="field col6"><label for="profileBio">Apresentação (opcional)</label><input id="profileBio" maxlength="240" placeholder="Breve descrição profissional"></div><div class="col12 message warn">Não informe CPF, senha, dados bancários, documentos ou informações de crédito neste perfil.</div></div></form></section>
-      <section class="view hidden" id="settingsView"><div class="heading"><div><div class="eyebrow">Identidade e regras</div><h1>Configurações</h1><p>Personalize os resultados da empresa e os campos do simulador.</p></div><button class="btn primary" id="saveSettings">Salvar configuração</button></div><div class="grid"><div class="card cardpad col6"><div class="section-head"><div><h2>Marca da empresa</h2><p>Identidade exibida nos relatórios PDF.</p></div></div><div class="field"><label for="companyName">Nome exibido</label><input id="companyName"></div><div class="field"><label for="brandColor">Cor principal</label><input id="brandColor" type="color" value="#1468d4" style="max-width:120px;padding:4px"></div><div class="field"><label for="brandLogo">Logo da empresa (PNG/JPG, até 500 KB)</label><input id="brandLogo" type="file" accept="image/png,image/jpeg,image/webp"><img id="brandPreview" alt="Prévia do logo da empresa" class="hidden" style="max-width:150px;max-height:70px;object-fit:contain;margin-top:8px"></div><div class="field"><label for="disclaimerText">Aviso dos resultados</label><textarea id="disclaimerText" placeholder="Texto exibido em simulações e relatórios"></textarea></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Preferências de cálculo</h2><p>Parâmetros padrão para novos cenários.</p></div></div><div class="field"><label for="itbiRate">ITBI padrão da localidade (%)</label><input id="itbiRate" type="number" min="0" max="100" step="0.0001" value="0"><div class="hint">Informe a alíquota aplicável à cidade e à operação.</div></div><div class="field"><label for="registryFee">Estimativa de cartório (R$)</label><input id="registryFee" type="number" min="0" step="0.01" value="0"></div><div class="field"><label for="feeReference">Referência dos custos</label><input id="feeReference" maxlength="160" placeholder="Cidade/UF e ano da tabela"></div><div class="field"><label for="defaultCorrection">Periodicidade de correção (meses)</label><input id="defaultCorrection" type="number" min="1" value="12"></div><div class="field"><label for="incomeLimit">Comprometimento máximo de renda (%)</label><input id="incomeLimit" type="number" min="1" max="100" value="30"></div><div class="message warn">O CalcuLar não inclui análise de crédito, consulta de CPF nem condições oficiais de bancos sem contrato de integração. Taxas e índices são definidos pela empresa.</div><div class="card cardpad col12" id="adminControlCard" style="border: 1px solid #1468d4; background: #f0f7ff; margin-top: 14px;"><div class="section-head"><div><h2 style="color: #1468d4;">Painel do Administrador Geral (Acesso Total)</h2><p>Gerenciamento autônomo dos dados, exportação de backup e redefinição.</p></div></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="btnAdminExportData">Exportar backup (JSON)</button><button type="button" class="btn small danger" id="btnAdminResetData">Restaurar dados padrão</button><span class="mini" style="color:#475669">Modo Administrador ativo · Permissões totais de criação, edição e exclusão</span></div></div></div></div></section>
+      <section class="view hidden" id="settingsView"><div class="heading"><div><div class="eyebrow">Identidade e regras</div><h1>Configurações</h1><p>Personalize os resultados da empresa e os campos do simulador.</p></div><button class="btn primary" id="saveSettings">Salvar configuração</button></div><div class="grid"><div class="card cardpad col6"><div class="section-head"><div><h2>Marca da empresa</h2><p>Identidade exibida nos relatórios PDF.</p></div></div><div class="field"><label for="companyName">Nome exibido</label><input id="companyName"></div><div class="field"><label for="brandColor">Cor principal</label><input id="brandColor" type="color" value="#1468d4" style="max-width:120px;padding:4px"></div><div class="field"><label for="brandLogo">Logo da empresa (PNG/JPG, até 500 KB)</label><input id="brandLogo" type="file" accept="image/png,image/jpeg,image/webp"><img id="brandPreview" alt="Prévia do logo da empresa" class="hidden" style="max-width:150px;max-height:70px;object-fit:contain;margin-top:8px"></div><div class="field"><label for="disclaimerText">Aviso dos resultados</label><textarea id="disclaimerText" placeholder="Texto exibido em simulações e relatórios"></textarea></div></div><div class="card cardpad col6"><div class="section-head"><div><h2>Preferências de cálculo</h2><p>Parâmetros padrão para novos cenários.</p></div></div><div class="field"><label for="itbiRate">ITBI padrão da localidade (%)</label><input id="itbiRate" type="number" min="0" max="100" step="0.0001" value="0"><div class="hint">Informe a alíquota aplicável à cidade e à operação.</div></div><div class="field"><label for="registryFee">Estimativa de cartório (R$)</label><input id="registryFee" type="number" min="0" step="0.01" value="0"></div><div class="field"><label for="feeReference">Referência dos custos</label><input id="feeReference" maxlength="160" placeholder="Cidade/UF e ano da tabela"></div><div class="field"><label for="defaultCorrection">Periodicidade de correção (meses)</label><input id="defaultCorrection" type="number" min="1" value="12"></div><div class="field"><label for="incomeLimit">Comprometimento máximo de renda (%)</label><input id="incomeLimit" type="number" min="1" max="100" value="30"></div><div class="field"><label for="defaultReservationHours">Prazo padrão de reserva no Espelho de Vendas (owner/admin)</label><select id="defaultReservationHours"><option value="24">24 horas</option><option value="36">36 horas</option><option value="48">48 horas</option></select><div class="hint" id="reservationHoursRoleHint">Duração padrão usada para expiração automática das reservas. Editável apenas por proprietários e administradores.</div></div><div class="message warn">O CalcuLar não inclui análise de crédito, consulta de CPF nem condições oficiais de bancos sem contrato de integração. Taxas e índices são definidos pela empresa.</div><div class="card cardpad col12" id="adminControlCard" style="border: 1px solid #1468d4; background: #f0f7ff; margin-top: 14px;"><div class="section-head"><div><h2 style="color: #1468d4;">Painel do Administrador Geral (Acesso Total)</h2><p>Gerenciamento autônomo dos dados, exportação de backup e redefinição.</p></div></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="btnAdminExportData">Exportar backup (JSON)</button><button type="button" class="btn small danger" id="btnAdminResetData">Restaurar dados padrão</button><span class="mini" style="color:#475669">Modo Administrador ativo · Permissões totais de criação, edição e exclusão</span></div></div></div></div></section>
       <section class="view hidden" id="plansView"><div class="heading"><div><div class="eyebrow">Produto CalcuLar</div><h1>Planos comerciais</h1><p>Edite nome, público, preço, descrição e itens de cada oferta desta empresa.</p></div></div><div id="commercialPlanCards" class="plans"></div><div class="message warn" style="margin-top:15px">Os dados são salvos no Supabase desta empresa e ficam disponíveis para seus administradores. A cobrança automática continua dependendo da configuração de um provedor de pagamentos.</div></section>
     </div></main>
   </div>
@@ -299,7 +462,7 @@
     const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
     const KEY='calcular_session',CFGKEY='calcular_local_supabase_config';
     const cfg=()=>{try{return JSON.parse(localStorage.getItem(CFGKEY)||'null')||window.CALCULAR_SUPABASE||{}}catch{return window.CALCULAR_SUPABASE||{}}};
-    let session=JSON.parse(localStorage.getItem(KEY)||'null'),user=null,org=null,members=[],currentProfile=null,currentRates=[],currentDeals=[],currentCustomers=[],currentInbound=[],currentLeadForm=null,currentBranches=[],currentSim=null,currentUnits=[],currentPriceTables=[],currentCommercialRules=[],currentUnitHistory=[],selectedUnitForSim=null,orgLogoData=null,product='imovel',basis='value',authMode='email',otpSent=false,lastView='dashboard';
+    let session=JSON.parse(localStorage.getItem(KEY)||'null'),user=null,org=null,members=[],currentProfile=null,currentRates=[],currentDeals=[],currentCustomers=[],currentInbound=[],currentLeadForm=null,currentBranches=[],currentSim=null,currentUnits=[],currentPriceTables=[],currentCommercialRules=[],currentUnitHistory=[],currentReservations=[],currentContractTemplates=[],currentContracts=[],selectedUnitForSim=null,orgLogoData=null,product='imovel',basis='value',authMode='email',otpSent=false,lastView='dashboard';
     const currency=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(n)||0);
     const val=s=>Number(String(s??'').replace(/\./g,'').replace(',','.').replace(/[^\d.-]/g,''))||0;
     const moneyInput=s=>{const d=String(s.value||'').replace(/\D/g,'');s.value=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2}).format((Number(d)||0)/100)};
@@ -479,6 +642,7 @@
           itbi_rate_pct: 3,
           registry_fee_estimate: 2500,
           fee_reference: 'Tabela Oficial Notarial / ONR 2026',
+          default_reservation_hours: 24,
           commercial_plans: defaultCommercialPlans
         },
         user: {
@@ -504,9 +668,9 @@
           { id: 'rate-4', name: 'Loteamento SACOQ 12 meses · 1% a.m.', product_type: 'terreno', method_code: 'SACOQ12', annual_rate_pct: 12.68, rate_basis: 'effective', index_name: 'IGPM', index_rate_pct: 5.00, correction_months: 12, valid_from: '2026-01-01', version: 1, created_at: '2026-01-01T10:00:00Z', created_by: 'admin-user-01', organization_id: 'admin-org' }
         ],
         deals: [
-          { id: 'deal-1', name: 'Residencial Jardim das Flores', product_type: 'imovel', address: 'Av. das Flores, 1200', city: 'São Paulo', state: 'SP', stage: 'em_obras', description: 'Condomínio fechado com lazer completo e segurança 24h.', units_count: 48, reference_value: 450000, lot_area: 120, created_by: 'admin-user-01', organization_id: 'admin-org', archived: false },
-          { id: 'deal-2', name: 'Loteamento Bosque Real', product_type: 'loteamento', address: 'Estrada das Palmeiras, km 4', city: 'Campinas', state: 'SP', stage: 'lancamento', description: 'Loteamento planejado com infraestrutura completa e áreas verdes preservadas.', units_count: 120, reference_value: 180000, lot_area: 250, created_by: 'admin-user-01', organization_id: 'admin-org', archived: false },
-          { id: 'deal-3', name: 'Reserva Imperial Lotes', product_type: 'terreno', address: 'Rodovia SP-330, saída 310', city: 'Ribeirão Preto', state: 'SP', stage: 'pronto', description: 'Terrenos e lotes prontos para construir em bairro nobre.', units_count: 80, reference_value: 150000, lot_area: 300, created_by: 'admin-user-01', organization_id: 'admin-org', archived: false }
+          { id: 'deal-1', name: 'Residencial Jardim das Flores', product_type: 'imovel', address: 'Av. das Flores, 1200', city: 'São Paulo', state: 'SP', stage: 'em_obras', description: 'Condomínio fechado com lazer completo e segurança 24h.', units_count: 48, reference_value: 450000, lot_area: 120, reservation_duration_hours: 48, block_label: 'Torre', unit_label: 'Apartamento', whatsapp_number: '', created_by: 'admin-user-01', organization_id: 'admin-org', archived: false },
+          { id: 'deal-2', name: 'Loteamento Bosque Real', product_type: 'loteamento', address: 'Estrada das Palmeiras, km 4', city: 'Campinas', state: 'SP', stage: 'lancamento', description: 'Loteamento planejado com infraestrutura completa e áreas verdes preservadas.', units_count: 120, reference_value: 180000, lot_area: 250, reservation_duration_hours: 24, block_label: 'Quadra', unit_label: 'Lote', whatsapp_number: '', created_by: 'admin-user-01', organization_id: 'admin-org', archived: false },
+          { id: 'deal-3', name: 'Reserva Imperial Lotes', product_type: 'terreno', address: 'Rodovia SP-330, saída 310', city: 'Ribeirão Preto', state: 'SP', stage: 'pronto', description: 'Terrenos e lotes prontos para construir em bairro nobre.', units_count: 80, reference_value: 150000, lot_area: 300, reservation_duration_hours: 36, block_label: 'Quadra', unit_label: 'Lote', whatsapp_number: '', created_by: 'admin-user-01', organization_id: 'admin-org', archived: false }
         ],
         units: [
           {
@@ -514,6 +678,8 @@
             organization_id: 'admin-org',
             development_id: 'deal-1',
             block: 'Torre A',
+            quadra: 'A',
+            lote: '101',
             unit_number: 'Apto 101',
             category: 'apartamento',
             area_built: 68.5,
@@ -540,7 +706,10 @@
             organization_id: 'admin-org',
             development_id: 'deal-1',
             block: 'Torre A',
+            quadra: 'A',
+            lote: '402',
             unit_number: 'Apto 402 - Cobertura',
+            reserved_until: new Date(Date.now() + 36 * 3600 * 1000).toISOString(),
             category: 'cobertura',
             area_built: 135.0,
             area_total: 165.0,
@@ -566,6 +735,8 @@
             organization_id: 'admin-org',
             development_id: 'deal-2',
             block: 'Quadra B',
+            quadra: 'B',
+            lote: '14',
             unit_number: 'Lote 14',
             category: 'lote',
             area_built: 0,
@@ -592,6 +763,8 @@
             organization_id: 'admin-org',
             development_id: 'deal-2',
             block: 'Quadra B',
+            quadra: 'B',
+            lote: '15',
             unit_number: 'Lote 15',
             category: 'lote',
             area_built: 0,
@@ -610,6 +783,32 @@
             created_by: 'admin-user-01',
             created_at: '2026-02-12T16:00:00Z',
             updated_at: '2026-02-12T16:00:00Z'
+          },
+          {
+            id: 'unit-5',
+            organization_id: 'admin-org',
+            development_id: 'deal-2',
+            block: 'Quadra 3',
+            quadra: '3',
+            lote: '12',
+            unit_number: 'Lote 12',
+            category: 'lote',
+            area_built: 0,
+            area_total: 260.0,
+            allow_fractional: false,
+            min_fractional_area: null,
+            base_price: 187200,
+            pricing_model: 'per_meter',
+            price_per_meter: 720.0,
+            price_table_id: 'pt-1',
+            status: 'disponivel',
+            features: { topography: 'Plano', position: 'Meio de quadra' },
+            notes: 'Lote pronto para reserva no espelho de vendas.',
+            images: [],
+            active: true,
+            created_by: 'admin-user-01',
+            created_at: '2026-02-14T10:00:00Z',
+            updated_at: '2026-02-14T10:00:00Z'
           }
         ],
         price_tables: [
@@ -715,9 +914,139 @@
           }
         ],
         customers: [
-          { id: 'cust-1', name: 'Carlos Eduardo Silva', phone: '(11) 98765-4321', email: 'carlos@exemplo.com.br', source: 'Indicação', owner_label: 'admin@calcular.com.br', created_by: 'admin-user-01', organization_id: 'admin-org', created_at: '2026-02-10T14:30:00Z' },
-          { id: 'cust-2', name: 'Mariana Albuquerque', phone: '(11) 97123-4567', email: 'mariana@exemplo.com.br', source: 'Site', owner_label: 'admin@calcular.com.br', created_by: 'admin-user-01', organization_id: 'admin-org', created_at: '2026-02-15T09:15:00Z' }
+          { id: 'cust-1', name: 'Carlos Eduardo Silva', phone: '(11) 98765-4321', email: 'carlos@exemplo.com.br', cpf: '123.456.789-01', rg: '12.345.678-9', marital_status: 'casado', profession: 'Engenheiro Civil', nationality: 'Brasileiro', address: 'Rua das Acácias, 450 - Cambuí', city: 'Campinas', state: 'SP', zip_code: '13024-000', spouse_name: 'Fernanda Oliveira Silva', spouse_cpf: '987.654.321-00', source: 'Indicação', owner_label: 'admin@calcular.com.br', created_by: 'admin-user-01', organization_id: 'admin-org', created_at: '2026-02-10T14:30:00Z' },
+          { id: 'cust-2', name: 'Mariana Albuquerque', phone: '(11) 97123-4567', email: 'mariana@exemplo.com.br', cpf: '321.654.987-09', rg: '44.556.677-8', marital_status: 'solteiro', profession: 'Arquiteta', nationality: 'Brasileira', address: 'Av. Paulista, 1800, Apto 82', city: 'São Paulo', state: 'SP', zip_code: '01310-200', source: 'Site', owner_label: 'admin@calcular.com.br', created_by: 'admin-user-01', organization_id: 'admin-org', created_at: '2026-02-15T09:15:00Z' }
         ],
+        unit_reservations: [
+          {
+            id: 'res-init-1',
+            organization_id: 'admin-org',
+            development_id: 'deal-1',
+            unit_id: 'unit-2',
+            customer_id: 'cust-2',
+            simulation_id: 'sim-init-2',
+            client_name: 'Mariana Albuquerque',
+            client_phone: '(11) 97123-4567',
+            client_email: 'mariana@exemplo.com.br',
+            client_cpf: '321.654.987-09',
+            client_rg: '44.556.677-8',
+            client_marital_status: 'solteiro',
+            client_profession: 'Arquiteta',
+            client_nationality: 'Brasileira',
+            client_address: 'Av. Paulista, 1800, Apto 82',
+            client_city: 'São Paulo',
+            client_state: 'SP',
+            client_zip_code: '01310-200',
+            agency_name: 'Imobiliária Horizonte Prime',
+            broker_name: 'Lucas Ferreira',
+            broker_phone: '(11) 98811-2233',
+            broker_creci: 'CRECI-SP 198422-F',
+            broker_user_id: 'admin-user-01',
+            status: 'ativa',
+            duration_hours: 48,
+            reserved_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
+            expires_at: new Date(Date.now() + 36 * 3600 * 1000).toISOString(),
+            notes: 'Interesse confirmado com simulação Price vinculada.',
+            source: 'espelho_vendas',
+            created_by: 'admin-user-01',
+            created_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
+            updated_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString()
+          }
+        ],
+        contract_templates: [
+          {
+            id: 'tpl-loteamento-padrao',
+            organization_id: 'admin-org',
+            development_id: null,
+            name: 'Instrumento Particular de Promessa de Compra e Venda de Lote',
+            description: 'Modelo padrão para loteamentos e terrenos. Revisar com o departamento jurídico antes da assinatura.',
+            required_fields: ['nome_cliente', 'cpf', 'estado_civil', 'endereco_cliente', 'quadra', 'lote', 'area_m2', 'valor_total', 'corretor', 'imobiliaria'],
+            version: 1,
+            active: true,
+            created_by: 'admin-user-01',
+            created_at: '2026-01-15T10:00:00Z',
+            body_template: `INSTRUMENTO PARTICULAR DE PROMESSA DE COMPRA E VENDA DE LOTE URBANO
+
+Pelo presente instrumento particular, de um lado, na qualidade de PROMITENTE VENDEDORA, {{empresa}}, responsável pelo empreendimento {{empreendimento}}, situado em {{endereco_empreendimento}}, {{cidade_empreendimento}}/{{uf_empreendimento}};
+
+E de outro lado, na qualidade de PROMISSÁRIO(A) COMPRADOR(A):
+Nome: {{nome_cliente}}
+Nacionalidade: {{nacionalidade}} | Estado Civil: {{estado_civil}} | Profissão: {{profissao}}
+CPF: {{cpf}} | RG: {{rg}}
+Telefone: {{telefone_cliente}} | E-mail: {{email_cliente}}
+Endereço: {{endereco_cliente}}, {{cidade_cliente}}/{{uf_cliente}} - CEP {{cep_cliente}}
+Cônjuge (se aplicável): {{nome_conjuge}} (CPF: {{cpf_conjuge}})
+
+Têm entre si justo e contratado o que segue:
+
+CLÁUSULA 1ª - DO OBJETO
+A PROMITENTE VENDEDORA promete vender ao(à) PROMISSÁRIO(A) COMPRADOR(A) o imóvel identificado como {{unidade_completa}} ({{quadra}}, {{lote}}), com área total de {{area_m2}}, localizado no empreendimento {{empreendimento}}.
+
+CLÁUSULA 2ª - DO PREÇO E CONDIÇÕES DE PAGAMENTO
+O preço total ajustado para a aquisição do lote é de {{valor_total}}, a ser pago da seguinte forma:
+a) Sinal / Entrada: {{entrada}};
+b) Saldo financiado / parcelado: {{valor_financiado}};
+c) Plano de pagamento: {{parcelas}} (prazo: {{prazo_meses}} meses | sistema: {{metodo_amortizacao}} | taxa de juros: {{taxa_juros}} | índice de correção: {{indice_correcao}}).
+
+CLÁUSULA 3ª - DA INTERMEDIAÇÃO IMOBILIÁRIA
+A presente negociação contou com a intermediação da imobiliária {{imobiliaria}}, por intermédio do(a) corretor(a) {{corretor}} ({{creci_corretor}}), telefone {{telefone_corretor}}, conforme reserva registrada em {{data_reserva}}.
+
+CLÁUSULA 4ª - DISPOSIÇÕES FINAIS
+As partes elegem o foro da comarca de {{cidade_empreendimento}}/{{uf_empreendimento}} para dirimir quaisquer dúvidas oriundas deste instrumento.
+
+{{cidade_empreendimento}}/{{uf_empreendimento}}, {{data_atual}}.
+
+______________________________________________
+PROMITENTE VENDEDORA: {{empresa}}
+
+______________________________________________
+PROMISSÁRIO(A) COMPRADOR(A): {{nome_cliente}}
+CPF: {{cpf}}
+
+______________________________________________
+INTERMEDIAÇÃO: {{imobiliaria}} · {{corretor}}`
+          },
+          {
+            id: 'tpl-imovel-padrao',
+            organization_id: 'admin-org',
+            development_id: null,
+            name: 'Contrato Particular de Compra e Venda de Unidade Imobiliária',
+            description: 'Modelo padrão para apartamentos, casas e unidades comerciais. Sujeito à revisão jurídica.',
+            required_fields: ['nome_cliente', 'cpf', 'estado_civil', 'quadra', 'lote', 'area_m2', 'valor_total', 'corretor', 'imobiliaria'],
+            version: 1,
+            active: true,
+            created_by: 'admin-user-01',
+            created_at: '2026-01-16T10:00:00Z',
+            body_template: `CONTRATO PARTICULAR DE COMPRA E VENDA DE UNIDADE IMOBILIÁRIA
+
+VENDEDORA / INCORPORADORA: {{empresa}}
+EMPREENDIMENTO: {{empreendimento}} — {{endereco_empreendimento}}, {{cidade_empreendimento}}/{{uf_empreendimento}}
+
+COMPRADOR(A): {{nome_cliente}}, {{nacionalidade}}, {{estado_civil}}, {{profissao}}, inscrito(a) no CPF sob nº {{cpf}}, RG {{rg}}, residente em {{endereco_cliente}}, {{cidade_cliente}}/{{uf_cliente}}, telefone {{telefone_cliente}}, e-mail {{email_cliente}}.
+
+1. OBJETO DA COMPRA E VENDA
+Unidade autônoma: {{unidade_completa}} ({{quadra}} · {{lote}}), área total de {{area_m2}} (área privativa: {{area_privativa_m2}}), integrante do empreendimento {{empreendimento}}.
+
+2. VALOR E FORMA DE PAGAMENTO
+Valor total da unidade: {{valor_total}}
+Entrada / Ato: {{entrada}}
+Saldo a financiar / parcelar: {{valor_financiado}}
+Condições simuladas: {{parcelas}} ({{prazo_meses}} meses · método {{metodo_amortizacao}} · juros {{taxa_juros}} · índice {{indice_correcao}}).
+
+3. INTERMEDIAÇÃO COMERCIAL
+Imobiliária: {{imobiliaria}} | Corretor responsável: {{corretor}} ({{creci_corretor}}) · Contato: {{telefone_corretor}}.
+Reserva originada em: {{data_reserva}}.
+
+Local e Data: {{cidade_empreendimento}}/{{uf_empreendimento}}, {{data_atual}}.
+
+______________________________________________
+{{empresa}}
+
+______________________________________________
+{{nome_cliente}} · CPF {{cpf}}`
+          }
+        ],
+        unit_contracts: [],
         branches: [
           { id: 'branch-1', name: 'Matriz São Paulo', city: 'São Paulo', state: 'SP', active: true, created_by: 'admin-user-01', organization_id: 'admin-org' },
           { id: 'branch-2', name: 'Filial Campinas', city: 'Campinas', state: 'SP', active: true, created_by: 'admin-user-01', organization_id: 'admin-org' }
@@ -873,7 +1202,10 @@
             sims: Array.isArray(parsed.sims) ? parsed.sims : def.sims,
             proposals: Array.isArray(parsed.proposals) ? parsed.proposals : def.proposals,
             leads: Array.isArray(parsed.leads) ? parsed.leads : def.leads,
-            lead_capture_forms: Array.isArray(parsed.lead_capture_forms) ? parsed.lead_capture_forms : def.lead_capture_forms
+            lead_capture_forms: Array.isArray(parsed.lead_capture_forms) ? parsed.lead_capture_forms : def.lead_capture_forms,
+            unit_reservations: Array.isArray(parsed.unit_reservations) ? parsed.unit_reservations : def.unit_reservations,
+            contract_templates: Array.isArray(parsed.contract_templates) && parsed.contract_templates.length ? parsed.contract_templates : def.contract_templates,
+            unit_contracts: Array.isArray(parsed.unit_contracts) ? parsed.unit_contracts : def.unit_contracts
           };
         }
       } catch (e) {
@@ -1249,10 +1581,135 @@
           saveAdminStore(store);
           return [item];
         }
+        if (method === 'PATCH') {
+          const id = getParam('id');
+          if (id) {
+            store.customers = store.customers.map(c => String(c.id) === String(id) ? { ...c, ...body, updated_at: new Date().toISOString() } : c);
+            saveAdminStore(store);
+            const updated = store.customers.find(c => String(c.id) === String(id));
+            return updated ? [updated] : [];
+          }
+        }
         if (method === 'DELETE') {
           const id = getParam('id');
           if (id) {
             store.customers = store.customers.filter(x => String(x.id) !== String(id));
+            saveAdminStore(store);
+          }
+          return [];
+        }
+      }
+
+      // 8.1 unit_reservations
+      if (urlPath === 'unit_reservations') {
+        if (method === 'GET') {
+          return [...(store.unit_reservations || [])];
+        }
+        if (method === 'POST') {
+          const item = {
+            id: body?.id || `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            organization_id: store.org.id,
+            ...body
+          };
+          store.unit_reservations = store.unit_reservations || [];
+          store.unit_reservations.unshift(item);
+          saveAdminStore(store);
+          return [item];
+        }
+        if (method === 'PATCH') {
+          const id = getParam('id');
+          if (id) {
+            store.unit_reservations = (store.unit_reservations || []).map(r => String(r.id) === String(id) ? { ...r, ...body, updated_at: new Date().toISOString() } : r);
+            saveAdminStore(store);
+            const updated = store.unit_reservations.find(r => String(r.id) === String(id));
+            return updated ? [updated] : [];
+          }
+        }
+        if (method === 'DELETE') {
+          const id = getParam('id');
+          if (id) {
+            store.unit_reservations = (store.unit_reservations || []).filter(r => String(r.id) !== String(id));
+            saveAdminStore(store);
+          }
+          return [];
+        }
+      }
+
+      // 8.2 contract_templates
+      if (urlPath === 'contract_templates') {
+        if (method === 'GET') {
+          return [...(store.contract_templates || [])];
+        }
+        if (method === 'POST') {
+          const item = {
+            id: body?.id || `tpl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            organization_id: store.org.id,
+            created_by: store.user.id,
+            version: 1,
+            active: true,
+            ...body
+          };
+          store.contract_templates = store.contract_templates || [];
+          store.contract_templates.unshift(item);
+          saveAdminStore(store);
+          return [item];
+        }
+        if (method === 'PATCH') {
+          const id = getParam('id');
+          if (id) {
+            store.contract_templates = (store.contract_templates || []).map(t => String(t.id) === String(id) ? { ...t, ...body, version: (Number(t.version) || 1) + 1, updated_at: new Date().toISOString() } : t);
+            saveAdminStore(store);
+            const updated = store.contract_templates.find(t => String(t.id) === String(id));
+            return updated ? [updated] : [];
+          }
+        }
+        if (method === 'DELETE') {
+          const id = getParam('id');
+          if (id) {
+            store.contract_templates = (store.contract_templates || []).filter(t => String(t.id) !== String(id));
+            saveAdminStore(store);
+          }
+          return [];
+        }
+      }
+
+      // 8.3 unit_contracts
+      if (urlPath === 'unit_contracts') {
+        if (method === 'GET') {
+          return [...(store.unit_contracts || [])];
+        }
+        if (method === 'POST') {
+          const item = {
+            id: body?.id || `ctr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            generated_at: new Date().toISOString(),
+            organization_id: store.org.id,
+            generated_by: store.user.id,
+            ...body
+          };
+          store.unit_contracts = store.unit_contracts || [];
+          store.unit_contracts.unshift(item);
+          saveAdminStore(store);
+          return [item];
+        }
+        if (method === 'PATCH') {
+          const id = getParam('id');
+          if (id) {
+            store.unit_contracts = (store.unit_contracts || []).map(c => String(c.id) === String(id) ? { ...c, ...body, updated_at: new Date().toISOString() } : c);
+            saveAdminStore(store);
+            const updated = store.unit_contracts.find(c => String(c.id) === String(id));
+            return updated ? [updated] : [];
+          }
+        }
+        if (method === 'DELETE') {
+          const id = getParam('id');
+          if (id) {
+            store.unit_contracts = (store.unit_contracts || []).filter(c => String(c.id) !== String(id));
             saveAdminStore(store);
           }
           return [];
@@ -1376,6 +1833,205 @@
       }
       if (urlPath === 'rpc/accept_org_invitation') {
         return true;
+      }
+      if (urlPath === 'rpc/expire_overdue_unit_reservations') {
+        let count = 0;
+        const nowMs = Date.now();
+        const nowIso = new Date().toISOString();
+        store.unit_reservations = store.unit_reservations || [];
+        store.unit_status_history = store.unit_status_history || [];
+        store.unit_reservations.forEach(r => {
+          if (r.status === 'ativa' && r.expires_at && new Date(r.expires_at).getTime() <= nowMs) {
+            r.status = 'expirada';
+            r.expired_at = nowIso;
+            r.updated_at = nowIso;
+            const u = (store.units || []).find(x => String(x.id) === String(r.unit_id));
+            if (u && u.status === 'reservada') {
+              u.status = 'disponivel';
+              u.reserved_until = null;
+              u.updated_at = nowIso;
+              store.unit_status_history.unshift({
+                id: `ush-exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                organization_id: store.org.id,
+                unit_id: u.id,
+                previous_status: 'reservada',
+                new_status: 'disponivel',
+                event_type: 'expirada',
+                customer_id: r.customer_id || null,
+                reservation_id: r.id,
+                notes: `Reserva expirada automaticamente após ${r.duration_hours || 24}h. Cliente: ${r.client_name || '—'} | Corretor: ${r.broker_name || '—'}.`,
+                changed_by: null,
+                actor_label: 'sistema',
+                changed_at: nowIso
+              });
+            }
+            count++;
+          }
+        });
+        if (count > 0) saveAdminStore(store);
+        return count;
+      }
+      if (urlPath === 'rpc/create_public_unit_reservation') {
+        const unit = (store.units || []).find(u => String(u.id) === String(body.p_unit_id));
+        if (!unit) throw Error('Unidade não encontrada.');
+        if (unit.status !== 'disponivel') throw Error(`Esta unidade não está disponível (situação atual: ${unit.status}).`);
+        const dup = (store.unit_reservations || []).find(r => String(r.unit_id) === String(unit.id) && ['ativa', 'confirmada'].includes(r.status));
+        if (dup) throw Error('Esta unidade já possui uma reserva ativa no momento.');
+        const dev = (store.deals || []).find(d => String(d.id) === String(unit.development_id));
+        const dur = Number(dev?.reservation_duration_hours) || Number(store.org?.default_reservation_hours) || 24;
+        const nowIso = new Date().toISOString();
+        const expIso = new Date(Date.now() + dur * 3600 * 1000).toISOString();
+        const cleanEmail = String(body.p_client_email || '').trim().toLowerCase();
+        let cust = (store.customers || []).find(c => (body.p_client_cpf && c.cpf === body.p_client_cpf) || (c.email && c.email.toLowerCase() === cleanEmail));
+        if (!cust) {
+          cust = {
+            id: `cust-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            organization_id: store.org.id,
+            name: body.p_client_name,
+            phone: body.p_client_phone,
+            email: cleanEmail,
+            cpf: body.p_client_cpf || null,
+            rg: body.p_client_rg || null,
+            marital_status: body.p_client_marital_status || null,
+            profession: body.p_client_profession || null,
+            nationality: body.p_client_nationality || 'Brasileiro(a)',
+            address: body.p_client_address || null,
+            city: body.p_client_city || null,
+            state: body.p_client_state || null,
+            zip_code: body.p_client_zip_code || null,
+            spouse_name: body.p_spouse_name || null,
+            spouse_cpf: body.p_spouse_cpf || null,
+            source: 'Reserva Interna',
+            owner_label: `${body.p_broker_name} (${body.p_agency_name})`,
+            created_by: store.user.id,
+            created_at: nowIso,
+            updated_at: nowIso
+          };
+          store.customers.unshift(cust);
+        }
+        const rec = {
+          id: `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          organization_id: store.org.id,
+          development_id: unit.development_id,
+          unit_id: unit.id,
+          customer_id: cust.id,
+          simulation_id: body.p_simulation_id || null,
+          client_name: body.p_client_name,
+          client_phone: body.p_client_phone,
+          client_email: cleanEmail,
+          client_cpf: body.p_client_cpf || null,
+          client_rg: body.p_client_rg || null,
+          client_marital_status: body.p_client_marital_status || null,
+          client_profession: body.p_client_profession || null,
+          client_nationality: body.p_client_nationality || 'Brasileiro(a)',
+          client_address: body.p_client_address || null,
+          client_city: body.p_client_city || null,
+          client_state: body.p_client_state || null,
+          client_zip_code: body.p_client_zip_code || null,
+          spouse_name: body.p_spouse_name || null,
+          spouse_cpf: body.p_spouse_cpf || null,
+          agency_name: body.p_agency_name,
+          broker_name: body.p_broker_name,
+          broker_phone: body.p_broker_phone,
+          broker_creci: body.p_broker_creci || null,
+          broker_user_id: store.user.id,
+          status: 'ativa',
+          duration_hours: dur,
+          reserved_at: nowIso,
+          expires_at: expIso,
+          notes: body.p_notes || null,
+          source: 'sistema_interno',
+          created_by: store.user.id,
+          created_at: nowIso,
+          updated_at: nowIso
+        };
+        store.unit_reservations = store.unit_reservations || [];
+        store.unit_reservations.unshift(rec);
+        unit.status = 'reservada';
+        unit.reserved_until = expIso;
+        unit.updated_at = nowIso;
+        store.unit_status_history = store.unit_status_history || [];
+        store.unit_status_history.unshift({
+          id: `ush-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          organization_id: store.org.id,
+          unit_id: unit.id,
+          previous_status: 'disponivel',
+          new_status: 'reservada',
+          event_type: 'reservada',
+          customer_id: cust.id,
+          reservation_id: rec.id,
+          notes: `Reserva registrada por ${dur}h. Cliente: ${rec.client_name} | Imobiliária: ${rec.agency_name} | Corretor: ${rec.broker_name}.`,
+          changed_by: store.user.id,
+          actor_label: `${rec.broker_name} (${rec.agency_name})`,
+          changed_at: nowIso
+        });
+        saveAdminStore(store);
+        return { reservation_id: rec.id, unit_id: unit.id, customer_id: cust.id, duration_hours: dur, reserved_at: nowIso, expires_at: expIso };
+      }
+      if (urlPath === 'rpc/manage_unit_reservation') {
+        const resRec = (store.unit_reservations || []).find(r => String(r.id) === String(body.p_reservation_id));
+        if (!resRec) throw Error('Reserva não encontrada.');
+        const unit = (store.units || []).find(u => String(u.id) === String(resRec.unit_id));
+        const action = body.p_action;
+        const nowIso = new Date().toISOString();
+        const actor = store.user?.email || 'Administrador';
+        let nextExp = resRec.expires_at;
+
+        if (action === 'confirm') {
+          resRec.status = 'confirmada';
+          resRec.confirmed_at = nowIso;
+          resRec.confirmed_by = store.user.id;
+          store.unit_status_history.unshift({
+            id: `ush-${Date.now()}`, organization_id: store.org.id, unit_id: resRec.unit_id,
+            previous_status: unit?.status || 'reservada', new_status: 'reservada', event_type: 'confirmada',
+            customer_id: resRec.customer_id, reservation_id: resRec.id,
+            notes: body.p_reason || 'Reserva confirmada pela loteadora/incorporadora.',
+            changed_by: store.user.id, actor_label: actor, changed_at: nowIso
+          });
+        } else if (action === 'extend') {
+          const hrs = Number(body.p_extra_hours) || 24;
+          const baseMs = Math.max(new Date(resRec.expires_at || nowIso).getTime(), Date.now());
+          nextExp = new Date(baseMs + hrs * 3600 * 1000).toISOString();
+          resRec.expires_at = nextExp;
+          if (unit) { unit.reserved_until = nextExp; unit.updated_at = nowIso; }
+          store.unit_status_history.unshift({
+            id: `ush-${Date.now()}`, organization_id: store.org.id, unit_id: resRec.unit_id,
+            previous_status: unit?.status || 'reservada', new_status: 'reservada', event_type: 'prorrogada',
+            customer_id: resRec.customer_id, reservation_id: resRec.id,
+            notes: `Reserva prorrogada em +${hrs}h (nova expiração: ${new Date(nextExp).toLocaleString('pt-BR')}). ${body.p_reason || ''}`.trim(),
+            changed_by: store.user.id, actor_label: actor, changed_at: nowIso
+          });
+        } else if (action === 'cancel') {
+          resRec.status = 'cancelada';
+          resRec.cancelled_at = nowIso;
+          resRec.cancelled_by = store.user.id;
+          resRec.cancellation_reason = body.p_reason || null;
+          if (unit) { unit.status = 'disponivel'; unit.reserved_until = null; unit.updated_at = nowIso; }
+          store.unit_status_history.unshift({
+            id: `ush-${Date.now()}`, organization_id: store.org.id, unit_id: resRec.unit_id,
+            previous_status: 'reservada', new_status: 'disponivel', event_type: 'cancelada',
+            customer_id: resRec.customer_id, reservation_id: resRec.id,
+            notes: body.p_reason || 'Reserva cancelada pela loteadora/incorporadora.',
+            changed_by: store.user.id, actor_label: actor, changed_at: nowIso
+          });
+        } else if (action === 'convert_sale') {
+          resRec.status = 'convertida_venda';
+          resRec.converted_at = nowIso;
+          resRec.converted_by = store.user.id;
+          if (unit) { unit.status = 'vendida'; unit.reserved_until = null; unit.updated_at = nowIso; }
+          store.unit_status_history.unshift({
+            id: `ush-${Date.now()}`, organization_id: store.org.id, unit_id: resRec.unit_id,
+            previous_status: 'reservada', new_status: 'vendida', event_type: 'vendida',
+            customer_id: resRec.customer_id, reservation_id: resRec.id,
+            notes: body.p_reason || 'Reserva convertida em venda com registro explícito.',
+            changed_by: store.user.id, actor_label: actor, changed_at: nowIso
+          });
+        } else {
+          throw Error('Ação de reserva inválida.');
+        }
+        resRec.updated_at = nowIso;
+        saveAdminStore(store);
+        return { reservation_id: resRec.id, action, expires_at: nextExp };
       }
 
       return [];
@@ -1505,7 +2161,7 @@
     if($('#topSignOut')) $('#topSignOut').onclick=()=>$('#signOut').click();
     function openModal(title,desc,html,onSave,opts={}){$('#modalTitle').textContent=title;$('#modalDesc').textContent=desc;$('#modalBody').innerHTML=html;const dlg=$('#modal .dialog');if(dlg)dlg.classList.toggle('wide',Boolean(opts.wide));$('#modal').classList.add('open');$('#modalConfirm').onclick=async()=>{try{await onSave();$('#modal').classList.remove('open')}catch(e){toast(e.message)}}}
     $('#modalCancel').onclick=()=>$('#modal').classList.remove('open');$('#modal').onclick=e=>{if(e.target===$('#modal'))$('#modal').classList.remove('open')};
-    async function loadOrganizations(){const rows=await rest('organization_members?select=role,organization_id,organizations(id,name,slug,plan,brand_color,brand_logo_data_url,disclaimer,correction_months,income_limit_pct,itbi_rate_pct,registry_fee_estimate,fee_reference,commercial_plans)&user_id=eq.'+encodeURIComponent(user.id));return rows.map(x=>({...x.organizations,role:x.role}))}
+    async function loadOrganizations(){const rows=await rest('organization_members?select=role,organization_id,organizations(id,name,slug,plan,brand_color,brand_logo_data_url,disclaimer,correction_months,income_limit_pct,itbi_rate_pct,registry_fee_estimate,fee_reference,default_reservation_hours,commercial_plans)&user_id=eq.'+encodeURIComponent(user.id));return rows.map(x=>({...x.organizations,role:x.role}))}
     async function boot(){
       if(isAdminSession()){
         const store = getAdminStore();
@@ -1539,6 +2195,10 @@
         $('#itbiRate').value = org.itbi_rate_pct || 0;
         $('#registryFee').value = org.registry_fee_estimate || 0;
         $('#feeReference').value = org.fee_reference || '';
+        if ($('#defaultReservationHours')) {
+          $('#defaultReservationHours').value = String(org.default_reservation_hours || 24);
+          $('#defaultReservationHours').disabled = !['owner', 'admin'].includes(org.role);
+        }
 
         $('#inviteMember').classList.toggle('hidden', false);
         $('#addBranch').classList.toggle('hidden', false);
@@ -1609,7 +2269,9 @@
     function q(orgKey='organization_id'){return `${orgKey}=eq.${encodeURIComponent(org.id)}`}
     async function refreshApp(){
       if(!org)return;
-      const [rates,deals,sims,proposals,customers,mems,leads,forms,branches,units,priceTables,commRules]=await Promise.all([
+      try { await rest('rpc/expire_overdue_unit_reservations', { method: 'POST', body: '{}' }); } catch {}
+      const safeRest = async (p) => { try { return (await rest(p)) || []; } catch { return []; } };
+      const [rates,deals,sims,proposals,customers,mems,leads,forms,branches,units,priceTables,commRules,reservations,contractTemplates,contracts]=await Promise.all([
         rest(`rate_profiles?select=*&${q()}&order=valid_from.desc`),
         rest(`developments?select=*&${q()}&order=name`),
         rest(`simulations?select=*&${q()}&order=created_at.desc&limit=500`),
@@ -1621,7 +2283,10 @@
         rest(`organization_branches?select=*&${q()}&order=name`),
         rest(`units?select=*&${q()}&order=unit_number`),
         rest(`price_tables?select=*&${q()}&order=name`),
-        rest(`commercial_rules?select=*&${q()}&order=priority.desc`)
+        rest(`commercial_rules?select=*&${q()}&order=priority.desc`),
+        safeRest(`unit_reservations?select=*&${q()}&order=reserved_at.desc`),
+        safeRest(`contract_templates?select=*&${q()}&order=created_at.desc`),
+        safeRest(`unit_contracts?select=*&${q()}&order=generated_at.desc`)
       ]);
       currentRates=rates;
       currentDeals=deals;
@@ -1633,6 +2298,14 @@
       currentUnits=units||[];
       currentPriceTables=priceTables||[];
       currentCommercialRules=commRules||[];
+      currentReservations=reservations||[];
+      currentContractTemplates=contractTemplates||[];
+      currentContracts=contracts||[];
+
+      if ($('#defaultReservationHours')) {
+        $('#defaultReservationHours').value = String(org.default_reservation_hours || 24);
+        $('#defaultReservationHours').disabled = !['owner', 'admin'].includes(org?.role);
+      }
 
       paintRates();
       paintDevelopments();
@@ -1644,6 +2317,8 @@
       paintInboundLeads(leads);
       paintTeam(mems);
       paintBranches(branches,sims);
+      paintReservations();
+      paintContractsModule();
 
       const availableUnitsCount = currentUnits.filter(u=>u.status==='disponivel').length;
       $('#dashMetrics').innerHTML=[
@@ -1932,9 +2607,13 @@
           totalVgv += basePrice;
           totalArea += (areaBuilt || areaTotal || 0);
 
+          const cleanQ = block ? block.replace(/^(quadra|qd\.?|bloco|bl\.?|torre)\s*/i, '').trim() || block : null;
+          const cleanL = num ? num.replace(/^(lote|lt\.?|apto\.?|apartamento|casa|unidade|unid\.?|sala)\s*/i, '').trim() || num : null;
           units.push({
             unit_number: num,
             block: block || null,
+            quadra: cleanQ,
+            lote: cleanL,
             category: cat,
             area_built: areaBuilt || null,
             area_total: areaTotal || null,
@@ -2043,6 +2722,8 @@
           units.push({
             unit_number: unitNum,
             block: blk,
+            quadra: blk.replace(/^(quadra|qd\.?|bloco|bl\.?|torre)\s*/i, '').trim() || blk,
+            lote: numPadded,
             category: cat || (mode === 'lote' ? 'lote' : (mode === 'casa' ? 'casa' : 'apartamento')),
             area_built: aBuilt,
             area_total: aTotal,
@@ -2157,15 +2838,15 @@
 
         <div class="field">
           <label style="font-weight:700;font-size:13px;display:flex;justify-content:space-between">
-            <span>Link Público de Contemplação & Espelho de Vendas</span>
-            <span style="color:#15803d;font-weight:600">✓ Somente leitura</span>
+            <span>Link Público do Espelho de Vendas & Reserva Online</span>
+            <span style="color:#15803d;font-weight:600">✓ Reserva automática (${dev.reservation_duration_hours||org?.default_reservation_hours||24}h)</span>
           </label>
           <div style="display:flex;gap:8px;margin-top:6px">
             <input id="showcaseLinkInput" value="${publicUrl}" readonly style="font-family:monospace;font-size:12px;background:#f8fafc;flex:1;height:42px;border:1px solid #cbd6e2;border-radius:8px;padding:0 12px">
             <button type="button" class="btn primary" id="btnCopyShowcaseLink">📋 Copiar Link</button>
           </div>
           <p style="font-size:11px;color:#64748b;margin-top:6px">
-            Este link permite que corretores, imobiliárias e clientes visualizem a disponibilidade, metragens e valores em tempo real, <b>sem nenhuma permissão de alteração</b>.
+            Este link permite que corretores, imobiliárias e clientes consultem quadras, lotes e valores em tempo real e registrem <b>interesse/reserva automática</b> sem expor dados privados de outros compradores.
           </p>
         </div>
 
@@ -2292,9 +2973,29 @@
             <label>Endereço / Localização</label>
             <input id="newDevAddress" placeholder="Bairro ou endereço completo">
           </div>
-          <div class="field col12">
+          <div class="field col4">
+            <label>Duração da reserva (owner/admin)</label>
+            <select id="newDevResHours" ${['owner','admin'].includes(org?.role)?'':'disabled'}>
+              <option value="24" ${(org?.default_reservation_hours||24)==24?'selected':''}>24 horas</option>
+              <option value="36" ${(org?.default_reservation_hours)==36?'selected':''}>36 horas</option>
+              <option value="48" ${(org?.default_reservation_hours)==48?'selected':''}>48 horas</option>
+            </select>
+          </div>
+          <div class="field col4">
+            <label>Rótulo de agrupamento</label>
+            <input id="newDevBlockLabel" value="Quadra" placeholder="Ex.: Quadra, Torre, Bloco">
+          </div>
+          <div class="field col4">
+            <label>Rótulo da unidade</label>
+            <input id="newDevUnitLabel" value="Lote" placeholder="Ex.: Lote, Apartamento, Casa">
+          </div>
+          <div class="field col8">
             <label>Descrição ou diferenciais</label>
             <input id="newDevDesc" placeholder="Breve apresentação para compradores e corretores">
+          </div>
+          <div class="field col4">
+            <label>WhatsApp de apoio (opcional)</label>
+            <input id="newDevWhatsapp" placeholder="(11) 99999-9999">
           </div>
         </div>
 
@@ -2431,6 +3132,10 @@
           state: $('#newDevState')?.value.trim().toUpperCase() || '',
           address: $('#newDevAddress')?.value.trim() || '',
           description: $('#newDevDesc')?.value.trim() || '',
+          reservation_duration_hours: Number($('#newDevResHours')?.value) || Number(org?.default_reservation_hours) || 24,
+          block_label: $('#newDevBlockLabel')?.value.trim() || 'Quadra',
+          unit_label: $('#newDevUnitLabel')?.value.trim() || 'Lote',
+          whatsapp_number: $('#newDevWhatsapp')?.value.trim() || null,
           units_count: stagedUnits.length || 0,
           reference_value: stagedUnits.reduce((s, u) => s + (Number(u.base_price) || 0), 0) || 0,
           created_by: user.id
@@ -2451,6 +3156,8 @@
             development_id: devId,
             unit_number: u.unit_number,
             block: u.block || null,
+            quadra: u.quadra || (u.block ? u.block.replace(/^(quadra|qd\.?|bloco|bl\.?|torre)\s*/i, '').trim() : null),
+            lote: u.lote || (u.unit_number ? u.unit_number.replace(/^(lote|lt\.?|apto\.?|apartamento|casa|unidade|unid\.?|sala)\s*/i, '').trim() : null),
             category: u.category || 'apartamento',
             area_built: u.area_built || null,
             area_total: u.area_total || null,
@@ -2533,18 +3240,27 @@
             $('#genBatchCat').value = 'lote';
             $('#genBatchArea').value = '250.00';
             $('#genBatchPrice').value = '150000.00';
+            if ($('#newDevBlockLabel')) $('#newDevBlockLabel').value = 'Quadra';
+            if ($('#newDevUnitLabel')) $('#newDevUnitLabel').value = 'Lote';
           } else if (type === 'imovel') {
             $('#genBatchMode').value = 'apto';
             $('#genBatchBlocks').value = 'Torre 1, Torre 2';
             $('#genBatchCat').value = 'apartamento';
             $('#genBatchArea').value = '68.00';
             $('#genBatchPrice').value = '380000.00';
+            if ($('#newDevBlockLabel')) $('#newDevBlockLabel').value = 'Torre';
+            if ($('#newDevUnitLabel')) $('#newDevUnitLabel').value = 'Apartamento';
           } else if (type === 'casa') {
             $('#genBatchMode').value = 'casa';
-            $('#genBatchBlocks').value = 'Condomínio';
+            $('#genBatchBlocks').value = 'Quadra 1, Quadra 2';
             $('#genBatchCat').value = 'casa';
             $('#genBatchArea').value = '130.00';
             $('#genBatchPrice').value = '520000.00';
+            if ($('#newDevBlockLabel')) $('#newDevBlockLabel').value = 'Quadra';
+            if ($('#newDevUnitLabel')) $('#newDevUnitLabel').value = 'Casa';
+          } else if (type === 'comercial') {
+            if ($('#newDevBlockLabel')) $('#newDevBlockLabel').value = 'Bloco';
+            if ($('#newDevUnitLabel')) $('#newDevUnitLabel').value = 'Sala';
           }
         };
       }
@@ -2832,8 +3548,16 @@
           <div class="field col12"><label>Endereço / Localização</label><input id="editDAddress" value="${esc(dev.address||'')}" placeholder="Ex.: Av. Brasil, 1500 - Bairro Centro"></div>
           <div class="field col6"><label>Cidade</label><input id="editDCity" value="${esc(dev.city||'')}"></div>
           <div class="field col6"><label>UF</label><input id="editDState" maxlength="2" value="${esc(dev.state||'')}"></div>
-          <div class="field col6"><label>Unidades estimadas</label><input id="editDUnits" type="number" value="${dev.units_count||''}"></div>
-          <div class="field col6"><label>Valor de referência (R$)</label><input id="editDValue" type="number" step="0.01" value="${dev.reference_value||''}"></div>
+          <div class="field col4"><label>Prazo da reserva (owner/admin)</label><select id="editDResHours" ${['owner','admin'].includes(org?.role)?'':'disabled'}>
+            <option value="24" ${(dev.reservation_duration_hours||24)==24?'selected':''}>24 horas</option>
+            <option value="36" ${(dev.reservation_duration_hours)==36?'selected':''}>36 horas</option>
+            <option value="48" ${(dev.reservation_duration_hours)==48?'selected':''}>48 horas</option>
+          </select></div>
+          <div class="field col4"><label>Rótulo de agrupamento</label><input id="editDBlockLabel" value="${esc(dev.block_label || getDevLabels(dev).blockLabel)}" placeholder="Quadra, Torre, Bloco"></div>
+          <div class="field col4"><label>Rótulo da unidade</label><input id="editDUnitLabel" value="${esc(dev.unit_label || getDevLabels(dev).unitLabel)}" placeholder="Lote, Apartamento, Casa"></div>
+          <div class="field col4"><label>Unidades estimadas</label><input id="editDUnits" type="number" value="${dev.units_count||''}"></div>
+          <div class="field col4"><label>Valor de referência (R$)</label><input id="editDValue" type="number" step="0.01" value="${dev.reference_value||''}"></div>
+          <div class="field col4"><label>WhatsApp apoio (opcional)</label><input id="editDWhatsapp" value="${esc(dev.whatsapp_number||'')}" placeholder="(11) 99999-9999"></div>
           <div class="field col12"><label>Descrição / Apresentação</label><textarea id="editDDesc" rows="3">${esc(dev.description||'')}</textarea></div>
           <div class="field col12" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:12px;margin:8px 0">
             <label style="color:#0369a1;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -2861,9 +3585,15 @@
           state: $('#editDState').value.trim().toUpperCase(),
           units_count: Number($('#editDUnits').value) || null,
           reference_value: Number($('#editDValue').value) || 0,
+          block_label: $('#editDBlockLabel')?.value.trim() || getDevLabels(dev).blockLabel,
+          unit_label: $('#editDUnitLabel')?.value.trim() || getDevLabels(dev).unitLabel,
+          whatsapp_number: $('#editDWhatsapp')?.value.trim() || null,
           description: $('#editDDesc').value.trim(),
           archived: $('#editDArchived').checked
         };
+        if (['owner', 'admin'].includes(org?.role) && $('#editDResHours')) {
+          payload.reservation_duration_hours = Number($('#editDResHours').value) || 24;
+        }
         await rest(`developments?id=eq.${id}&${q()}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(payload) });
         await refreshView();
         toast('Empreendimento atualizado.');
@@ -2879,6 +3609,19 @@
       const filterStatus = $('#filterUnitStatus')?.value || '';
       const filterCat = $('#filterUnitCategory')?.value || '';
       const filterQuery = ($('#filterUnitSearch')?.value || '').trim().toLowerCase();
+      const filterSort = $('#filterUnitSort')?.value || 'quadra_lote_asc';
+
+      // Popular filtro de Quadra / Bloco dinamicamente
+      const quadraSel = $('#filterUnitQuadra');
+      if (quadraSel) {
+        const prevQ = quadraSel.value;
+        const scopedForQ = filterDev ? all.filter(u => u.development_id === filterDev) : all;
+        const quadras = Array.from(new Set(scopedForQ.map(u => extractQuadra(u)).filter(Boolean)))
+          .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+        quadraSel.innerHTML = '<option value="">Todas</option>' + quadras.map(q => `<option value="${esc(q)}">${esc(q)}</option>`).join('');
+        if (quadras.includes(prevQ)) quadraSel.value = prevQ;
+      }
+      const filterQuadra = quadraSel?.value || '';
 
       // Métricas de estoque
       const totalUnits = all.length;
@@ -2901,17 +3644,26 @@
         ].map(x => `<div class="metric"><span>${x[0]}</span><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join('');
       }
 
-      // Aplicar filtros na tabela
+      // Aplicar filtros e ordenação por Quadra e Lote na tabela
       const filtered = all.filter(u => {
         if (filterDev && u.development_id !== filterDev) return false;
+        if (filterQuadra && extractQuadra(u) !== filterQuadra) return false;
         if (filterStatus && u.status !== filterStatus) return false;
         if (filterCat && u.category !== filterCat) return false;
         if (filterQuery) {
-          const matchNum = String(u.unit_number || '').toLowerCase().includes(filterQuery);
-          const matchBlock = String(u.block || '').toLowerCase().includes(filterQuery);
-          if (!matchNum && !matchBlock) return false;
+          const devObj = currentDeals.find(d => d.id === u.development_id);
+          const disp = formatUnitDisplay(u, devObj);
+          const hay = `${disp.fullLabel} ${u.quadra||''} ${u.lote||''} ${u.block||''} ${u.unit_number||''}`.toLowerCase();
+          if (!hay.includes(filterQuery)) return false;
         }
         return true;
+      }).sort((a, b) => {
+        if (filterSort === 'price_asc') return (Number(a.base_price) || 0) - (Number(b.base_price) || 0);
+        if (filterSort === 'price_desc') return (Number(b.base_price) || 0) - (Number(a.base_price) || 0);
+        const cmpQ = extractQuadra(a).localeCompare(extractQuadra(b), 'pt-BR', { numeric: true });
+        const cmpL = extractLote(a).localeCompare(extractLote(b), 'pt-BR', { numeric: true });
+        const cmp = cmpQ !== 0 ? cmpQ : cmpL;
+        return filterSort === 'quadra_lote_desc' ? -cmp : cmp;
       });
 
       const devMap = Object.fromEntries(currentDeals.map(d => [d.id, d.name]));
@@ -2934,11 +3686,14 @@
         const dev = currentDeals.find(d => d.id === u.development_id);
         const pricing = calculateUnitPricing(u, dev, null);
 
+        const disp = formatUnitDisplay(u, dev);
+        const timerInfo = (u.status === 'reservada' && u.reserved_until) ? formatRemainingTime(u.reserved_until) : null;
+        const unitRes = (currentReservations || []).find(r => String(r.unit_id) === String(u.id) && ['ativa', 'confirmada', 'convertida_venda'].includes(r.status));
         return `<tr>
           <td>${imgCell}</td>
           <td>
-            <strong>${esc(u.unit_number)}</strong>
-            ${u.block ? `<br><small style="color:#64748b">${esc(u.block)}</small>` : ''}
+            <strong>${esc(disp.fullLabel)}</strong>
+            <br><small style="color:#64748b">${esc(disp.blockLabel)}: ${esc(disp.quadraRaw || '—')} · ${esc(disp.unitLabel)}: ${esc(disp.loteRaw || u.unit_number)}</small>
           </td>
           <td>${esc(devName)}</td>
           <td>${labelUnitCategory[u.category] || esc(u.category)}</td>
@@ -2947,11 +3702,16 @@
             <b>${currency(pricing.final_price)}</b>
             ${pricing.discount_amount ? `<br><span class="mini green">-${currency(pricing.discount_amount)} desc.</span>` : ''}
           </td>
-          <td><span class="tag ${stTag}">${stLabel}</span></td>
+          <td>
+            <span class="tag ${stTag}">${stLabel}</span>
+            ${timerInfo ? `<br><small style="color:#b45309;font-weight:700">⏳ ${esc(timerInfo.text)}</small>` : ''}
+          </td>
           <td style="text-align:right">
             <div class="actions" style="justify-content:flex-end">
               <button class="btn small primary" data-unit-simulate="${u.id}" title="Carregar no simulador">⚡ Simular</button>
-              <button class="btn small" data-unit-status="${u.id}" title="Alterar situação da unidade (reserva, venda, etc.)">Situação</button>
+              ${u.status === 'disponivel' ? `<button class="btn small" style="background:#fef3c7;border-color:#fde68a;color:#92400e;font-weight:700" data-unit-quick-reserve="${u.id}" title="Registrar interesse e reservar unidade">⏳ Reservar</button>` : ''}
+              ${unitRes ? `<button class="btn small" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700" data-unit-contract="${unitRes.id}" title="Abrir contrato preenchido automaticamente">📜 Contrato</button>` : ''}
+              <button class="btn small" data-unit-status="${u.id}" title="Alterar situação e ver histórico">Situação</button>
               <button class="btn small" data-unit-edit="${u.id}" title="Editar unidade e fotos">Editar</button>
               <button class="btn small danger" data-unit-del="${u.id}">Excluir</button>
             </div>
@@ -2961,6 +3721,8 @@
 
       // Eventos de clique nas ações de cada unidade
       $$('[data-unit-simulate]').forEach(b => b.onclick = () => simulateFromUnit(b.dataset.unitSimulate));
+      $$('[data-unit-quick-reserve]').forEach(b => b.onclick = () => openManualReservationModal(b.dataset.unitQuickReserve));
+      $$('[data-unit-contract]').forEach(b => b.onclick = () => openContractForReservation(b.dataset.unitContract));
       $$('[data-unit-status]').forEach(b => b.onclick = () => openStatusHistoryModal(b.dataset.unitStatus));
       $$('[data-unit-edit]').forEach(b => b.onclick = () => openUnitModal(b.dataset.unitEdit));
       $$('[data-unit-del]').forEach(b => b.onclick = async () => {
@@ -3008,12 +3770,12 @@
             <select id="uModalDev" required>${devOptions}</select>
           </div>
           <div class="field col3">
-            <label>Bloco / Torre / Quadra</label>
-            <input id="uModalBlock" value="${esc(unit?.block || '')}" placeholder="Ex.: Torre A, Quadra B">
+            <label id="uModalQuadraLabel">Quadra / Bloco / Torre</label>
+            <input id="uModalQuadra" value="${esc(unit ? extractQuadra(unit) : '')}" placeholder="Ex.: 3, B, Torre A">
           </div>
           <div class="field col3">
-            <label>Identificador (Nº / Lote) *</label>
-            <input id="uModalNum" value="${esc(unit?.unit_number || '')}" placeholder="Ex.: 101, Lote 14" required>
+            <label id="uModalLoteLabel">Lote / Número *</label>
+            <input id="uModalLote" value="${esc(unit ? extractLote(unit) : '')}" placeholder="Ex.: 12, 101" required>
           </div>
           <div class="field col4">
             <label>Categoria / Tipo</label>
@@ -3099,8 +3861,13 @@
         </div>
       `, async () => {
         const devId = $('#uModalDev').value;
-        const num = $('#uModalNum').value.trim();
-        if (!devId || !num) throw Error('Informe o empreendimento e o identificador da unidade.');
+        const quadraVal = ($('#uModalQuadra')?.value || '').trim();
+        const loteVal = ($('#uModalLote')?.value || '').trim();
+        if (!devId || !loteVal) throw Error('Informe o empreendimento e o número do lote / unidade.');
+        const selDev = currentDeals.find(d => d.id === devId);
+        const lbls = getDevLabels(selDev);
+        const blockStr = quadraVal ? prefixLabel(lbls.blockLabel, quadraVal) : null;
+        const num = prefixLabel(lbls.unitLabel, loteVal);
 
         let featuresObj = {};
         try {
@@ -3112,7 +3879,9 @@
         const payload = {
           organization_id: org.id,
           development_id: devId,
-          block: $('#uModalBlock').value.trim() || null,
+          block: blockStr,
+          quadra: quadraVal || null,
+          lote: loteVal,
           unit_number: num,
           category: $('#uModalCat').value,
           area_built: Number($('#uModalAreaBuilt').value) || null,
@@ -3141,6 +3910,16 @@
       });
 
       renderThumbnails();
+
+      // Atualizar rótulos dinâmicos Quadra/Bloco e Lote/Unidade ao trocar empreendimento
+      const syncUnitModalLabels = () => {
+        const dObj = currentDeals.find(d => String(d.id) === String($('#uModalDev')?.value));
+        const lbls = getDevLabels(dObj);
+        if ($('#uModalQuadraLabel')) $('#uModalQuadraLabel').textContent = lbls.blockLabel;
+        if ($('#uModalLoteLabel')) $('#uModalLoteLabel').textContent = `${lbls.unitLabel} *`;
+      };
+      syncUnitModalLabels();
+      if ($('#uModalDev')) $('#uModalDev').addEventListener('change', syncUnitModalLabels);
 
       // Handlers de imagem
       if ($('#uModalFileInput')) {
@@ -3326,8 +4105,9 @@
           <div style="max-height:160px;overflow-y:auto;margin-top:6px;font-size:12px">
             ${history.length ? history.map(h => `
               <div style="padding:6px 8px;background:#f8fafc;border-radius:6px;margin-bottom:4px;border:1px solid #e2e8f0">
-                <span class="tag ${tagClassUnitStatus[h.new_status]||'blue'}">${labelUnitStatus[h.new_status]||h.new_status}</span>
+                <span class="tag ${tagClassUnitStatus[h.new_status]||'blue'}">${esc(h.event_type ? h.event_type.toUpperCase() : (labelUnitStatus[h.new_status]||h.new_status))}</span>
                 <span class="mini" style="margin-left:6px">${new Date(h.changed_at).toLocaleString('pt-BR')}</span>
+                <span class="mini" style="margin-left:6px;font-weight:700;color:#0f172a">· por ${esc(h.actor_label || (h.changed_by ? (members.find(m=>m.user_id===h.changed_by)?.email || 'Usuário') : 'sistema'))}</span>
                 ${h.notes ? `<p style="margin:4px 0 0;color:#334155">${esc(h.notes)}</p>` : ''}
               </div>
             `).join('') : '<div class="empty">Nenhuma alteração registrada ainda.</div>'}
@@ -3347,8 +4127,10 @@
             previous_status: unit.status,
             new_status: newStatus,
             customer_id: customerId,
+            event_type: newStatus,
             notes: notes,
-            changed_by: user.id
+            changed_by: user.id,
+            actor_label: user?.email || currentProfile?.full_name || 'Usuário'
           })
         });
 
@@ -3630,7 +4412,7 @@
 
     let simCache=[];function paintSims(sims){simCache=sims;$('#proposalRows').innerHTML=sims.length?sims.map(x=>`<tr><td>${esc(x.client_label||'Simulação '+x.id.slice(0,6))}</td><td>${labelProduct[x.product_type]||esc(x.product_type)}</td><td>${labelMethod[x.method_code]||esc(x.method_code)}</td><td>${currency(x.financed_amount)}</td><td>${currency(x.first_payment)}</td><td><span class="tag ${x.status==='rejected'?'amber':'blue'}">${esc(x.status||'simulada')}</span></td><td><button class="btn small" data-proposal="${x.id}">Criar proposta</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">Nenhuma simulação salva.</td></tr>';$$('[data-proposal]').forEach(b=>b.onclick=()=>createProposalFor(b.dataset.proposal))}
     function paintProposals(proposals,sims){const map=Object.fromEntries(sims.map(x=>[x.id,x]));$('#proposalRows').innerHTML=proposals.length?proposals.map(x=>{const s=map[x.simulation_id]||{};return `<tr><td>${esc(x.title||s.client_label||'Proposta')}</td><td>${labelProduct[s.product_type]||esc(s.product_type||'—')}</td><td>${esc(s.method_code||'—')}</td><td>${currency(s.financed_amount)}</td><td>${currency(s.first_payment)}</td><td><select data-status="${x.id}" class="status-select"><option value="received" ${x.status==='received'?'selected':''}>Recebida</option><option value="pending" ${x.status==='pending'?'selected':''}>Pendente</option><option value="conditional" ${x.status==='conditional'?'selected':''}>Condicionada</option><option value="approved" ${x.status==='approved'?'selected':''}>Aprovada</option><option value="rejected" ${x.status==='rejected'?'selected':''}>Reprovada</option></select></td><td><label class="check"><input type="checkbox" data-docpending="${x.id}" ${x.document_pending?'checked':''}> Documento pendente</label></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Nenhuma proposta criada.</td></tr>';$$('[data-status]').forEach(sel=>sel.onchange=async()=>{try{await rest(`proposals?id=eq.${sel.dataset.status}&${q()}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:sel.value})});await refreshView();toast('Status atualizado.')}catch(e){toast(e.message)}});$$('[data-docpending]').forEach(box=>box.onchange=async()=>{try{await rest(`proposals?id=eq.${box.dataset.docpending}&${q()}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({document_pending:box.checked})});await refreshView();toast(box.checked?'Documento marcado como pendente.':'Pendência removida.')}catch(e){toast(e.message)}})}
-    function paintCustomers(rows){$('#customerRows').innerHTML=rows.length?rows.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.email||'—')}</td><td>${esc(x.source||'Manual')}</td><td>${esc(x.owner_label||'Equipe')}</td><td><div class="actions"><button class="btn small" data-customer-history="${x.id}">Histórico</button><button class="btn small danger" data-customer-del="${x.id}">Remover</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Nenhum cliente cadastrado.</td></tr>';$$('[data-customer-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Remover cliente?'))return;await rest(`customers?id=eq.${b.dataset.customerDel}&${q()}`,{method:'DELETE'});refreshView()});$$('[data-customer-history]').forEach(b=>b.onclick=()=>showCustomerHistory(b.dataset.customerHistory))}
+    function paintCustomers(rows){$('#customerRows').innerHTML=rows.length?rows.map(x=>`<tr><td><strong>${esc(x.name)}</strong>${x.cpf?`<br><span class="mini">CPF: ${esc(x.cpf)}</span>`:'<br><span class="mini" style="color:#b45309">Dados de contrato pendentes</span>'}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.email||'—')}</td><td>${esc(x.source||'Manual')}</td><td>${esc(x.owner_label||'Equipe')}</td><td><div class="actions"><button class="btn small" data-customer-edit="${x.id}">Editar / Contrato</button><button class="btn small" data-customer-history="${x.id}">Histórico</button><button class="btn small danger" data-customer-del="${x.id}">Remover</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Nenhum cliente cadastrado.</td></tr>';$$('[data-customer-edit]').forEach(b=>b.onclick=()=>openCustomerModal(b.dataset.customerEdit));$$('[data-customer-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Remover cliente?'))return;await rest(`customers?id=eq.${b.dataset.customerDel}&${q()}`,{method:'DELETE'});refreshView()});$$('[data-customer-history]').forEach(b=>b.onclick=()=>showCustomerHistory(b.dataset.customerHistory))}
     async function showCustomerHistory(id){try{const c=currentCustomers.find(x=>x.id===id),rows=await rest(`simulations?select=*&${q()}&customer_id=eq.${encodeURIComponent(id)}&order=created_at.desc&limit=100`);const html=rows.length?`<div class="tablewrap"><table class="table"><thead><tr><th>Data</th><th>Produto</th><th>Método</th><th>Financiado</th><th>Parcela inicial</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${new Date(x.created_at).toLocaleDateString('pt-BR')}</td><td>${labelProduct[x.product_type]||esc(x.product_type)}</td><td>${labelMethod[x.method_code]||esc(x.method_code)}</td><td>${currency(x.financed_amount)}</td><td>${currency(x.first_payment)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Este cliente ainda não tem simulações vinculadas.</div>';openModal(`Histórico · ${esc(c?.name||'Cliente')}`,`${rows.length} simulação(ões)`,html,async()=>{});$('#modalConfirm').textContent='Fechar'}catch(e){toast(e.message)}}
     function paintInboundLeads(rows){$('#inboundLeadRows').innerHTML=rows.length?rows.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.email||'—')}</td><td>${new Date(x.created_at).toLocaleString('pt-BR')}</td><td><button class="btn small primary" data-lead-convert="${x.id}">Criar cliente</button></td></tr>`).join(''):'<tr><td colspan="5" class="empty">Nenhum lead novo recebido.</td></tr>';$$('[data-lead-convert]').forEach(b=>b.onclick=()=>convertLead(b.dataset.leadConvert))}
     async function convertLead(id){try{const lead=currentInbound.find(x=>x.id===id);if(!lead)return;await rest('customers?select=*',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({organization_id:org.id,name:lead.name,email:lead.email,phone:lead.phone,source:'Formulário CalcuLar',created_by:user.id,owner_label:user.email})});await rest(`inbound_leads?id=eq.${encodeURIComponent(id)}&${q()}`,{method:'DELETE'});await refreshView();toast('Lead convertido em cliente.')}catch(e){toast('Não foi possível converter: '+e.message)}}
@@ -3733,7 +4515,7 @@
       renderIndexStatus();
     }
     $$('[data-goto]').forEach(b=>b.onclick=()=>navigate(b.dataset.goto));$$('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
-    function navigate(view){lastView=view;$$('.view').forEach(x=>x.classList.add('hidden'));$('#'+view+'View')?.classList.remove('hidden');$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#crumb').textContent=({dashboard:'Visão geral',simulator:'Simulador',units:'Unidades e Vendas',customers:'Clientes e leads',proposals:'Propostas',rates:'Taxas e métodos',developments:'Empreendimentos',pricing:'Preços e Regras Comerciais',branches:'Filiais',team:'Usuários e equipe',profile:'Meu perfil',settings:'Configurações',plans:'Planos CalcuLar'})[view]||view;if(view==='simulator'){updateSimulatorFields();populateSelects();renderIndexStatus();updateIndicesOnline();}$('#sidebar')?.classList.toggle('mobile-open',innerWidth<741)}
+    function navigate(view){lastView=view;$$('.view').forEach(x=>x.classList.add('hidden'));$('#'+view+'View')?.classList.remove('hidden');$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#crumb').textContent=({dashboard:'Visão geral',simulator:'Simulador',units:'Unidades e Vendas',reservations:'Reservas e Interesses',contracts:'Contratos',customers:'Clientes e leads',proposals:'Propostas',rates:'Taxas e métodos',developments:'Empreendimentos',pricing:'Preços e Regras Comerciais',branches:'Filiais',team:'Usuários e equipe',profile:'Meu perfil',settings:'Configurações',plans:'Planos CalcuLar'})[view]||view;if(view==='simulator'){updateSimulatorFields();populateSelects();renderIndexStatus();updateIndicesOnline();}if(view==='reservations'){paintReservations();}if(view==='contracts'){paintContractsModule();}$('#sidebar')?.classList.toggle('mobile-open',innerWidth<741)}
     $('#mobileMenu').onclick=()=>toast('Use os atalhos da área de navegação.');$('#orgSwitch').onclick=()=>{};
     $('#productTabs').onclick=e=>{const b=e.target.closest('[data-product]');if(!b)return;product=b.dataset.product;$$('#productTabs button').forEach(x=>x.classList.toggle('active',x===b));updateSimulatorFields();populateSelects()};
     if($('#propertySubtypeTabs')){
@@ -4167,7 +4949,7 @@
     if($('#btnImportUnitsExcel')) $('#btnImportUnitsExcel').onclick=()=>openExcelImportModal();
     $('#addBranch').onclick=()=>openModal('Nova filial','Crie uma unidade para separar os relatórios da empresa.',`<div class="field"><label>Nome da filial</label><input id="branchName" maxlength=120 required></div><div class="grid"><div class="field col6"><label>Cidade</label><input id="branchCity"></div><div class="field col6"><label>UF</label><input id="branchState" maxlength=2></div></div>`,async()=>{const name=$('#branchName').value.trim();if(name.length<2)throw Error('Informe o nome da filial.');await rest('organization_branches?select=*',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({organization_id:org.id,name,city:$('#branchCity').value.trim()||null,state:$('#branchState').value.trim().toUpperCase()||null,created_by:user.id})});await refreshView();toast('Filial cadastrada.')});
     $('#manageLeadForm').onclick=async()=>{try{let form=currentLeadForm;if(!form){const rows=await rest('lead_capture_forms?select=*&'+q()+'&limit=1');form=rows[0];if(!form){const created=await rest('lead_capture_forms?select=*',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({organization_id:org.id,branch_id:$('#simBranch').value||null,created_by:user.id})});form=created[0]}currentLeadForm=form}if(!form?.public_token)throw Error('Não foi possível criar o formulário.');const target=new URL('captacao.html',location.href);target.searchParams.set('token',form.public_token);openModal('Formulário público','Compartilhe este link. Os contatos chegarão à lista de leads.',`<div class="field"><label>Link de captação</label><input id="publicLeadLink" value="${esc(target.href)}" readonly></div>`,async()=>{await navigator.clipboard?.writeText(target.href);toast('Link copiado.')});$('#modalConfirm').textContent='Copiar link'}catch(e){toast(e.message)}};
-    $('#addCustomer').onclick=()=>openModal('Novo cliente','Registre apenas dados necessários ao atendimento.',`<div class="field"><label>Nome / referência</label><input id="cName" required></div><div class="field"><label>E-mail</label><input id="cEmail" type="email"></div><div class="field"><label>Telefone</label><input id="cPhone" type="tel"></div><div class="field"><label>Origem</label><select id="cSource"><option>Manual</option><option>Indicação</option><option>Site</option><option>Instagram</option><option>Facebook</option><option>Outro</option></select></div>`,async()=>{const name=$('#cName').value.trim();if(!name)throw Error('Informe o nome.');await rest('customers?select=*',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({organization_id:org.id,name,email:$('#cEmail').value.trim()||null,phone:$('#cPhone').value.trim()||null,source:$('#cSource').value,created_by:user.id,owner_label:user.email})});await refreshView();toast('Cliente cadastrado.')});
+    $('#addCustomer').onclick=()=>openCustomerModal(null);
     $('#profileForm').onsubmit=e=>e.preventDefault();$('#saveProfile').onclick=async()=>{try{const payload={user_id:user.id,full_name:$('#profileFullName').value.trim()||null,phone:$('#profilePhone').value.trim()||null,job_title:$('#profileJob').value.trim()||null,department:$('#profileDepartment').value.trim()||null,city:$('#profileCity').value.trim()||null,state:$('#profileState').value.trim().toUpperCase()||null,bio:$('#profileBio').value.trim()||null};await rest('profiles?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(payload)});currentProfile={...currentProfile,...payload};$('#profileName').textContent=currentProfile.full_name||user.email||'Usuário';$('#avatar').textContent=(currentProfile.full_name||user.email||'CL').slice(0,2).toUpperCase();toast('Perfil salvo.')}catch(e){toast('Não foi possível salvar o perfil: '+e.message)}};$('#clearProfile').onclick=async()=>{if(!confirm('Limpar os dados não sensíveis do perfil? Sua conta e seu acesso à empresa continuarão ativos.'))return;try{await rest(`profiles?user_id=eq.${encodeURIComponent(user.id)}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({full_name:null,phone:null,job_title:null,department:null,city:null,state:null,bio:null})});currentProfile={};$('#profileForm').reset();$('#profileName').textContent=user.email||user.phone||'Usuário';$('#avatar').textContent=(user.email||'CL').slice(0,2).toUpperCase();toast('Dados de perfil removidos.')}catch(e){toast(e.message)}};
     $('#inviteMember').onclick=()=>openModal('Convidar membro','Cria um convite por e-mail; a entrega automática será ligada depois de configurar e-mail no Supabase.',`<div class="field"><label>E-mail do membro</label><input id="inviteEmail" type="email" placeholder="pessoa@empresa.com.br"></div><div class="field"><label>Papel</label><select id="inviteRole"><option value="manager">Gestor</option><option value="broker">Corretor</option><option value="viewer">Consulta</option></select></div>`,async()=>{const email=$('#inviteEmail').value.trim().toLowerCase();if(!email.includes('@'))throw Error('Informe um e-mail válido.');const d=await rest('rpc/create_org_invitation',{method:'POST',body:JSON.stringify({p_organization_id:org.id,p_email:email,p_role:$('#inviteRole').value})});const link=`${location.origin}${location.pathname}?invite=${d}`;setTimeout(()=>openModal('Convite gerado','Copie e envie este link ao membro. Ele deve entrar com o mesmo e-mail convidado.',`<div class="field"><label>Link de convite</label><input id="inviteLink" value="${esc(link)}" readonly></div>`,async()=>{await navigator.clipboard?.writeText(link);toast('Link copiado.')}),30)});
     $('#homeLink').onclick=()=>navigate('dashboard');
@@ -4328,7 +5110,7 @@
     if($('#btnCommercialProposalSheet2')) {
       $('#btnCommercialProposalSheet2').onclick = () => openCommercialProposalModal();
     }
-    $('#saveSettings').onclick=async()=>{try{await rest(`organizations?id=eq.${org.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({name:$('#companyName').value.trim(),brand_color:$('#brandColor').value,brand_logo_data_url:orgLogoData,disclaimer:$('#disclaimerText').value,correction_months:Number($('#defaultCorrection').value)||12,income_limit_pct:Number($('#incomeLimit').value)||30,itbi_rate_pct:Number($('#itbiRate').value)||0,registry_fee_estimate:Number($('#registryFee').value)||0,fee_reference:$('#feeReference').value.trim()})});await boot();toast('Configuração salva.')}catch(e){toast(e.message)}};
+    $('#saveSettings').onclick=async()=>{try{const payload={name:$('#companyName').value.trim(),brand_color:$('#brandColor').value,brand_logo_data_url:orgLogoData,disclaimer:$('#disclaimerText').value,correction_months:Number($('#defaultCorrection').value)||12,income_limit_pct:Number($('#incomeLimit').value)||30,itbi_rate_pct:Number($('#itbiRate').value)||0,registry_fee_estimate:Number($('#registryFee').value)||0,fee_reference:$('#feeReference').value.trim()};if(['owner','admin'].includes(org?.role)&&$('#defaultReservationHours')){payload.default_reservation_hours=Number($('#defaultReservationHours').value)||24;}await rest(`organizations?id=eq.${org.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(payload)});await boot();toast('Configuração salva.')}catch(e){toast(e.message)}};
     $('#exportSims').onclick=()=>{const byMember=Object.fromEntries(members.map(x=>[x.user_id,x.email||x.user_id]));const byBranch=Object.fromEntries(currentBranches.map(x=>[x.id,x.name]));const rows=[['cliente','produto','tipo_imovel','metodo','valor_imovel','entrada','valor_financiado','prazo_meses','parcela_inicial','parcela_final','juros_totais','corretor','filial','data'],...simCache.map(x=>[x.client_label||'',x.product_type,x.property_subtype||'',x.method_code,x.property_value,x.entry_amount,x.financed_amount,x.term_months,x.first_payment,x.last_payment,x.total_interest,byMember[x.created_by]||'',byBranch[x.branch_id]||'Sem filial',x.created_at])];const s='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv;charset=utf-8'}));a.download='calcular-simulacoes.csv';a.click();URL.revokeObjectURL(a.href)};
     $('#orgSwitch').addEventListener('click',async()=>{try{const orgs=await loadOrganizations();if(orgs.length<2){toast('Sua conta possui uma empresa.');return}openModal('Trocar empresa','Cada empresa mantém os próprios dados.',orgs.map(x=>`<button class="btn full org-choice" data-org="${x.id}" style="margin-bottom:8px;text-align:left">${esc(x.name)}</button>`).join(''),async()=>{});$$('.org-choice').forEach(b=>b.onclick=async()=>{org=orgs.find(x=>x.id===b.dataset.org);$('#modal').classList.remove('open');await boot()})}catch(e){toast(e.message)}});
     $('#rateValid').value=new Date().toISOString().slice(0,10);$('#brandLogo').onchange=()=>{const file=$('#brandLogo').files[0];if(!file)return;if(!file.type.startsWith('image/')||file.size>500*1024){toast('Use uma imagem de até 500 KB.');$('#brandLogo').value='';return}const reader=new FileReader();reader.onload=()=>{orgLogoData=String(reader.result);$('#brandPreview').src=orgLogoData;$('#brandPreview').classList.remove('hidden')};reader.readAsDataURL(file)};$$('input[inputmode="decimal"]').forEach(x=>x.addEventListener('blur',()=>moneyInput(x)));
@@ -4395,6 +5177,1142 @@
         toast('Backup exportado com sucesso.');
       };
     }
+
+
+    // =========================================================================
+    // MÓDULO DE QUADRA/LOTE, RESERVAS COM PRAZO AUTOMÁTICO E CONTRATOS PDF
+    // =========================================================================
+
+    const CONTRACT_VARIABLE_DEFS = [
+      { key: 'nome_cliente', label: 'Nome do cliente' },
+      { key: 'cpf', label: 'CPF do cliente' },
+      { key: 'rg', label: 'RG do cliente' },
+      { key: 'estado_civil', label: 'Estado civil' },
+      { key: 'profissao', label: 'Profissão' },
+      { key: 'nacionalidade', label: 'Nacionalidade' },
+      { key: 'endereco_cliente', label: 'Endereço do cliente' },
+      { key: 'cidade_cliente', label: 'Cidade do cliente' },
+      { key: 'uf_cliente', label: 'UF do cliente' },
+      { key: 'cep_cliente', label: 'CEP do cliente' },
+      { key: 'telefone_cliente', label: 'Telefone do cliente' },
+      { key: 'email_cliente', label: 'E-mail do cliente' },
+      { key: 'nome_conjuge', label: 'Nome do cônjuge' },
+      { key: 'cpf_conjuge', label: 'CPF do cônjuge' },
+      { key: 'empresa', label: 'Empresa / Loteadora' },
+      { key: 'empreendimento', label: 'Empreendimento' },
+      { key: 'endereco_empreendimento', label: 'Endereço do empreendimento' },
+      { key: 'cidade_empreendimento', label: 'Cidade do empreendimento' },
+      { key: 'uf_empreendimento', label: 'UF do empreendimento' },
+      { key: 'quadra', label: 'Quadra / Bloco' },
+      { key: 'lote', label: 'Lote / Número' },
+      { key: 'unidade_completa', label: 'Unidade completa (Quadra · Lote)' },
+      { key: 'area_m2', label: 'Área total (m²)' },
+      { key: 'area_privativa_m2', label: 'Área privativa (m²)' },
+      { key: 'valor_total', label: 'Valor total (R$)' },
+      { key: 'entrada', label: 'Entrada / Sinal (R$)' },
+      { key: 'valor_financiado', label: 'Valor financiado (R$)' },
+      { key: 'parcelas', label: 'Resumo de parcelas' },
+      { key: 'prazo_meses', label: 'Prazo (meses)' },
+      { key: 'taxa_juros', label: 'Taxa de juros' },
+      { key: 'metodo_amortizacao', label: 'Sistema de amortização' },
+      { key: 'indice_correcao', label: 'Índice de correção' },
+      { key: 'corretor', label: 'Corretor responsável' },
+      { key: 'telefone_corretor', label: 'Telefone do corretor' },
+      { key: 'creci_corretor', label: 'CRECI do corretor' },
+      { key: 'imobiliaria', label: 'Imobiliária' },
+      { key: 'data_reserva', label: 'Data/hora da reserva' },
+      { key: 'data_atual', label: 'Data atual' }
+    ];
+
+    const labelMaritalStatus = {
+      solteiro: 'Solteiro(a)',
+      casado: 'Casado(a)',
+      uniao_estavel: 'União Estável',
+      divorciado: 'Divorciado(a)',
+      viuvo: 'Viúvo(a)',
+      outro: 'Outro'
+    };
+
+    const labelReservationStatus = {
+      ativa: 'Ativa',
+      confirmada: 'Confirmada',
+      expirada: 'Expirada',
+      cancelada: 'Cancelada',
+      convertida_venda: 'Convertida em Venda'
+    };
+
+    const tagClassReservationStatus = {
+      ativa: 'amber',
+      confirmada: 'blue',
+      expirada: 'red',
+      cancelada: 'red',
+      convertida_venda: 'green'
+    };
+
+    function getDevLabels(dev) {
+      const pt = dev?.product_type || 'loteamento';
+      const defaultBlock = (pt === 'imovel') ? 'Torre' : (pt === 'comercial' ? 'Bloco' : 'Quadra');
+      const defaultUnit = (pt === 'imovel') ? 'Apartamento' : (pt === 'casa' ? 'Casa' : (pt === 'comercial' ? 'Sala' : 'Lote'));
+      return {
+        blockLabel: (dev?.block_label || defaultBlock).trim(),
+        unitLabel: (dev?.unit_label || defaultUnit).trim()
+      };
+    }
+
+    function extractQuadra(u) {
+      if (!u) return '';
+      if (u.quadra && String(u.quadra).trim()) return String(u.quadra).trim();
+      const raw = String(u.block || '').trim();
+      if (!raw) return '';
+      return raw.replace(/^(quadra|qd\.?|bloco|bl\.?|torre)\s*/i, '').trim() || raw;
+    }
+
+    function extractLote(u) {
+      if (!u) return '';
+      if (u.lote && String(u.lote).trim()) return String(u.lote).trim();
+      const raw = String(u.unit_number || '').trim();
+      if (!raw) return '';
+      return raw.replace(/^(lote|lt\.?|apto\.?|apartamento|casa|unidade|unid\.?|sala)\s*/i, '').trim() || raw;
+    }
+
+    function prefixLabel(label, value) {
+      if (!value) return '';
+      const cleanVal = String(value).trim();
+      const rx = new RegExp('^' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+      if (rx.test(cleanVal)) return cleanVal;
+      if (/^(quadra|bloco|torre|setor|lote|apto\.?|apartamento|casa|sala|unidade)\b/i.test(cleanVal)) return cleanVal;
+      return `${label} ${cleanVal}`;
+    }
+
+    function formatUnitDisplay(u, dev) {
+      const { blockLabel, unitLabel } = getDevLabels(dev);
+      const qVal = extractQuadra(u);
+      const lVal = extractLote(u);
+      const qText = qVal ? prefixLabel(blockLabel, qVal) : '';
+      const lText = lVal ? prefixLabel(unitLabel, lVal) : (u?.unit_number || 'Unidade');
+      return {
+        quadraRaw: qVal,
+        loteRaw: lVal,
+        quadraFormatted: qText || 'Geral',
+        loteFormatted: lText,
+        fullLabel: qText ? `${qText} · ${lText}` : lText,
+        blockLabel,
+        unitLabel
+      };
+    }
+
+    function formatRemainingTime(expiresAtIso) {
+      if (!expiresAtIso) return null;
+      const exp = new Date(expiresAtIso).getTime();
+      if (isNaN(exp)) return null;
+      const diffMs = exp - Date.now();
+      if (diffMs <= 0) return { expired: true, text: 'Expirada', expStr: '' };
+      const totalMin = Math.floor(diffMs / 60000);
+      const hrs = Math.floor(totalMin / 60);
+      const mins = totalMin % 60;
+      const expStr = new Date(exp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      return {
+        expired: false,
+        text: hrs > 0 ? `${hrs}h ${String(mins).padStart(2, '0')}m` : `${mins} min`,
+        expStr
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // CADASTRO E EDIÇÃO COMPLETA DE CLIENTE (DADOS PARA CONTRATO)
+    // -------------------------------------------------------------------------
+    function openCustomerModal(customerId) {
+      const c = customerId ? currentCustomers.find(x => String(x.id) === String(customerId)) : null;
+      const isEdit = Boolean(c);
+      openModal(isEdit ? `Editar cliente · ${esc(c.name)}` : 'Novo cliente', 'Cadastre os dados de contato e informações complementares para preenchimento automático de contratos.', `
+        <div class="grid">
+          <div class="field col6"><label>Nome completo *</label><input id="cName" value="${esc(c?.name||'')}" required></div>
+          <div class="field col3"><label>Telefone</label><input id="cPhone" type="tel" value="${esc(c?.phone||'')}" placeholder="(11) 99999-9999"></div>
+          <div class="field col3"><label>E-mail</label><input id="cEmail" type="email" value="${esc(c?.email||'')}" placeholder="cliente@email.com"></div>
+          <div class="field col3"><label>CPF</label><input id="cCpf" value="${esc(c?.cpf||'')}" placeholder="000.000.000-00"></div>
+          <div class="field col3"><label>RG</label><input id="cRg" value="${esc(c?.rg||'')}" placeholder="00.000.000-0"></div>
+          <div class="field col3"><label>Estado civil</label>
+            <select id="cMarital">
+              <option value="">Não informado</option>
+              <option value="solteiro" ${c?.marital_status==='solteiro'?'selected':''}>Solteiro(a)</option>
+              <option value="casado" ${c?.marital_status==='casado'?'selected':''}>Casado(a)</option>
+              <option value="uniao_estavel" ${c?.marital_status==='uniao_estavel'?'selected':''}>União Estável</option>
+              <option value="divorciado" ${c?.marital_status==='divorciado'?'selected':''}>Divorciado(a)</option>
+              <option value="viuvo" ${c?.marital_status==='viuvo'?'selected':''}>Viúvo(a)</option>
+            </select>
+          </div>
+          <div class="field col3"><label>Origem</label>
+            <select id="cSource">
+              ${['Manual','Espelho de Vendas','Indicação','Site','Instagram','Facebook','Outro'].map(s => `<option ${c?.source===s?'selected':''}>${s}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field col4"><label>Profissão</label><input id="cProfession" value="${esc(c?.profession||'')}" placeholder="Ex.: Médico(a)"></div>
+          <div class="field col4"><label>Nacionalidade</label><input id="cNationality" value="${esc(c?.nationality||'Brasileiro(a)')}"></div>
+          <div class="field col4"><label>CEP</label><input id="cZip" value="${esc(c?.zip_code||'')}" placeholder="00000-000"></div>
+          <div class="field col6"><label>Endereço completo</label><input id="cAddress" value="${esc(c?.address||'')}" placeholder="Rua, número, complemento e bairro"></div>
+          <div class="field col4"><label>Cidade</label><input id="cCity" value="${esc(c?.city||'')}"></div>
+          <div class="field col2"><label>UF</label><input id="cState" maxlength="2" value="${esc(c?.state||'')}"></div>
+          <div class="field col6"><label>Nome do cônjuge (se aplicável)</label><input id="cSpouseName" value="${esc(c?.spouse_name||'')}"></div>
+          <div class="field col6"><label>CPF do cônjuge</label><input id="cSpouseCpf" value="${esc(c?.spouse_cpf||'')}" placeholder="000.000.000-00"></div>
+        </div>
+      `, async () => {
+        const name = $('#cName').value.trim();
+        if (!name) throw Error('Informe o nome completo do cliente.');
+        const payload = {
+          organization_id: org.id,
+          name,
+          phone: $('#cPhone').value.trim() || null,
+          email: $('#cEmail').value.trim() || null,
+          cpf: $('#cCpf').value.trim() || null,
+          rg: $('#cRg').value.trim() || null,
+          marital_status: $('#cMarital').value || null,
+          profession: $('#cProfession').value.trim() || null,
+          nationality: $('#cNationality').value.trim() || 'Brasileiro(a)',
+          address: $('#cAddress').value.trim() || null,
+          city: $('#cCity').value.trim() || null,
+          state: $('#cState').value.trim().toUpperCase() || null,
+          zip_code: $('#cZip').value.trim() || null,
+          spouse_name: $('#cSpouseName').value.trim() || null,
+          spouse_cpf: $('#cSpouseCpf').value.trim() || null,
+          source: $('#cSource').value
+        };
+        if (isEdit) {
+          await rest(`customers?id=eq.${c.id}&${q()}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(payload) });
+          toast('Dados do cliente atualizados.');
+        } else {
+          payload.created_by = user.id;
+          payload.owner_label = user.email;
+          await rest('customers?select=*', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(payload) });
+          toast('Cliente cadastrado.');
+        }
+        await refreshView();
+      }, { wide: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // GESTÃO DE RESERVAS E INTERESSES (#reservationsView)
+    // -------------------------------------------------------------------------
+    function paintReservations() {
+      const list = currentReservations || [];
+      const devSel = $('#filterResDev');
+      if (devSel) {
+        const prev = devSel.value;
+        devSel.innerHTML = '<option value="">Todos os empreendimentos</option>' +
+          currentDeals.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
+        if (prev) devSel.value = prev;
+      }
+
+      const activeCnt = list.filter(r => r.status === 'ativa').length;
+      const confCnt = list.filter(r => r.status === 'confirmada').length;
+      const soldCnt = list.filter(r => r.status === 'convertida_venda').length;
+      const expCnt = list.filter(r => r.status === 'expirada').length;
+
+      if ($('#reservationMetrics')) {
+        $('#reservationMetrics').innerHTML = [
+          ['Reservas Ativas', String(activeCnt), 'Aguardando confirmação ou prazo'],
+          ['Confirmadas', String(confCnt), 'Aprovadas pela loteadora'],
+          ['Convertidas em Venda', String(soldCnt), 'Vendas concluídas'],
+          ['Expiradas Automáticas', String(expCnt), 'Devolvidas para Disponível']
+        ].map(x => `<div class="metric"><span>${x[0]}</span><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join('');
+      }
+
+      const fDev = $('#filterResDev')?.value || '';
+      const fStatus = $('#filterResStatus')?.value || '';
+      const fQuery = ($('#filterResSearch')?.value || '').trim().toLowerCase();
+      const isAdmin = ['owner', 'admin'].includes(org?.role);
+
+      const filtered = list.filter(r => {
+        if (fDev && String(r.development_id) !== String(fDev)) return false;
+        if (fStatus && r.status !== fStatus) return false;
+        if (fQuery) {
+          const u = currentUnits.find(x => String(x.id) === String(r.unit_id));
+          const dev = currentDeals.find(x => String(x.id) === String(r.development_id));
+          const disp = u ? formatUnitDisplay(u, dev) : { fullLabel: '' };
+          const hay = `${r.client_name||''} ${r.client_email||''} ${r.broker_name||''} ${r.agency_name||''} ${disp.fullLabel} ${dev?.name||''}`.toLowerCase();
+          if (!hay.includes(fQuery)) return false;
+        }
+        return true;
+      });
+
+      const tbody = $('#reservationRows');
+      if (!tbody) return;
+      tbody.innerHTML = filtered.length ? filtered.map(r => {
+        const u = currentUnits.find(x => String(x.id) === String(r.unit_id));
+        const dev = currentDeals.find(x => String(x.id) === String(r.development_id));
+        const disp = u ? formatUnitDisplay(u, dev) : { fullLabel: 'Unidade' };
+        const timerInfo = (['ativa', 'confirmada'].includes(r.status) && r.expires_at) ? formatRemainingTime(r.expires_at) : null;
+        const stTag = tagClassReservationStatus[r.status] || 'blue';
+        const stLabel = labelReservationStatus[r.status] || r.status;
+        const isOpen = ['ativa', 'confirmada'].includes(r.status);
+
+        return `<tr>
+          <td>
+            <strong>${esc(disp.fullLabel)}</strong>
+            <br><small style="color:#64748b">${esc(dev?.name || 'Empreendimento')}</small>
+          </td>
+          <td>
+            <strong>${esc(r.client_name)}</strong>
+            <br><small style="color:#475569">${esc(r.client_phone || '—')} · ${esc(r.client_email || '—')}</small>
+            ${r.client_cpf ? `<br><span class="mini">CPF: ${esc(r.client_cpf)}</span>` : '<br><span class="mini" style="color:#b45309">CPF/dados contratuais pendentes</span>'}
+          </td>
+          <td>
+            <strong>${esc(r.broker_name || '—')}</strong>
+            <br><small style="color:#475569">${esc(r.agency_name || '—')}</small>
+            <br><span class="mini">${esc(r.broker_phone || '')} ${r.broker_creci ? '· '+esc(r.broker_creci) : ''}</span>
+          </td>
+          <td>
+            <div style="font-size:12px">Início: <b>${new Date(r.reserved_at || r.created_at).toLocaleString('pt-BR')}</b></div>
+            <div style="font-size:11px;color:#64748b">Prazo configurado: ${r.duration_hours || 24}h</div>
+            ${timerInfo ? `<div style="font-size:11px;font-weight:700;color:#b45309;margin-top:2px">⏳ Expira em ${esc(timerInfo.text)} (${esc(timerInfo.expStr)})</div>` : ''}
+          </td>
+          <td><span class="tag ${stTag}">${stLabel}</span></td>
+          <td style="text-align:right">
+            <div class="actions" style="justify-content:flex-end;flex-wrap:wrap">
+              ${isAdmin && r.status === 'ativa' ? `<button class="btn small" style="background:#dcfce7;border-color:#86efac;color:#166534;font-weight:700" data-res-action="confirm" data-res-id="${r.id}">✓ Confirmar</button>` : ''}
+              ${isAdmin && isOpen ? `<button class="btn small" data-res-action="extend" data-res-id="${r.id}">⏱ Prorrogar</button>` : ''}
+              ${isAdmin && isOpen ? `<button class="btn small primary" data-res-action="convert_sale" data-res-id="${r.id}">✔ Vender</button>` : ''}
+              ${isAdmin && isOpen ? `<button class="btn small danger" data-res-action="cancel" data-res-id="${r.id}">✕ Cancelar</button>` : ''}
+              <button class="btn small" data-res-edit-client="${r.id}" title="Complementar CPF, estado civil e endereço">✏️ Dados</button>
+              <button class="btn small" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700" data-res-contract="${r.id}">📜 Contrato</button>
+              ${u ? `<button class="btn small" data-res-history="${u.id}" title="Ver histórico da unidade">🕒</button>` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="6" class="empty">Nenhuma reserva encontrada. Registre uma reserva aqui ou pelo botão "Tenho Interesse" no Espelho de Vendas.</td></tr>';
+
+      $$('[data-res-action]').forEach(b => b.onclick = () => handleReservationAction(b.dataset.resId, b.dataset.resAction));
+      $$('[data-res-edit-client]').forEach(b => b.onclick = () => openEditReservationClientModal(b.dataset.resEditClient));
+      $$('[data-res-contract]').forEach(b => b.onclick = () => openContractForReservation(b.dataset.resContract));
+      $$('[data-res-history]').forEach(b => b.onclick = () => openStatusHistoryModal(b.dataset.resHistory));
+    }
+
+    async function handleReservationAction(resId, action) {
+      if (!['owner', 'admin'].includes(org?.role)) {
+        toast('Apenas proprietários e administradores podem executar esta ação.');
+        return;
+      }
+      const res = currentReservations.find(r => String(r.id) === String(resId));
+      if (!res) return;
+      const u = currentUnits.find(x => String(x.id) === String(res.unit_id));
+      const dev = currentDeals.find(x => String(x.id) === String(res.development_id));
+      const disp = u ? formatUnitDisplay(u, dev) : { fullLabel: 'Unidade' };
+
+      if (action === 'extend') {
+        openModal(`Prorrogar reserva · ${esc(disp.fullLabel)}`, `Cliente: ${esc(res.client_name)}. Escolha o prazo adicional.`, `
+          <div class="field"><label>Adicionar tempo ao prazo</label>
+            <select id="extHours"><option value="24">+24 horas</option><option value="36">+36 horas</option><option value="48">+48 horas</option></select>
+          </div>
+          <div class="field"><label>Motivo / observação</label><input id="extReason" placeholder="Ex.: Aguardando envio de documentação bancária"></div>
+        `, async () => {
+          await rest('rpc/manage_unit_reservation', {
+            method: 'POST',
+            body: JSON.stringify({
+              p_reservation_id: resId,
+              p_action: 'extend',
+              p_extra_hours: Number($('#extHours').value) || 24,
+              p_reason: $('#extReason').value.trim() || null
+            })
+          });
+          await refreshView();
+          toast('Reserva prorrogada e registrada no histórico.');
+        });
+        return;
+      }
+
+      const labels = {
+        confirm: { title: 'Confirmar reserva', desc: `Confirma a reserva de ${disp.fullLabel} para ${res.client_name}?`, ok: 'Reserva confirmada com sucesso.' },
+        cancel: { title: 'Cancelar reserva', desc: `Cancelar a reserva devolverá ${disp.fullLabel} imediatamente para "Disponível".`, ok: 'Reserva cancelada e unidade devolvida para Disponível.' },
+        convert_sale: { title: 'Converter reserva em venda', desc: `Marcar ${disp.fullLabel} como VENDIDA para ${res.client_name}?`, ok: 'Reserva convertida em venda com sucesso!' }
+      };
+      const meta = labels[action];
+      if (!meta) return;
+
+      openModal(meta.title, meta.desc, `
+        <div class="field"><label>Observação / motivo (registrado no histórico com sua autoria)</label>
+          <textarea id="resActReason" rows="2" placeholder="Opcional..."></textarea>
+        </div>
+      `, async () => {
+        await rest('rpc/manage_unit_reservation', {
+          method: 'POST',
+          body: JSON.stringify({
+            p_reservation_id: resId,
+            p_action: action,
+            p_reason: $('#resActReason').value.trim() || null
+          })
+        });
+        await refreshView();
+        toast(meta.ok);
+      });
+    }
+
+    function openEditReservationClientModal(resId, onSavedCallback = null) {
+      const r = currentReservations.find(x => String(x.id) === String(resId));
+      if (!r) return;
+      openModal(`Dados do Cliente & Corretor · ${esc(r.client_name)}`, 'Complemente CPF, estado civil, endereço e demais campos necessários ao contrato.', `
+        <div class="grid">
+          <div class="field col6"><label>Nome do cliente *</label><input id="erName" value="${esc(r.client_name||'')}" required></div>
+          <div class="field col3"><label>Telefone *</label><input id="erPhone" value="${esc(r.client_phone||'')}"></div>
+          <div class="field col3"><label>E-mail *</label><input id="erEmail" value="${esc(r.client_email||'')}"></div>
+          <div class="field col4"><label>CPF *</label><input id="erCpf" value="${esc(r.client_cpf||'')}" placeholder="000.000.000-00"></div>
+          <div class="field col4"><label>RG</label><input id="erRg" value="${esc(r.client_rg||'')}" placeholder="00.000.000-0"></div>
+          <div class="field col4"><label>Estado civil *</label>
+            <select id="erMarital">
+              <option value="">Selecionar...</option>
+              <option value="solteiro" ${r.client_marital_status==='solteiro'?'selected':''}>Solteiro(a)</option>
+              <option value="casado" ${r.client_marital_status==='casado'?'selected':''}>Casado(a)</option>
+              <option value="uniao_estavel" ${r.client_marital_status==='uniao_estavel'?'selected':''}>União Estável</option>
+              <option value="divorciado" ${r.client_marital_status==='divorciado'?'selected':''}>Divorciado(a)</option>
+              <option value="viuvo" ${r.client_marital_status==='viuvo'?'selected':''}>Viúvo(a)</option>
+            </select>
+          </div>
+          <div class="field col4"><label>Profissão</label><input id="erProf" value="${esc(r.client_profession||'')}"></div>
+          <div class="field col4"><label>Nacionalidade</label><input id="erNat" value="${esc(r.client_nationality||'Brasileiro(a)')}"></div>
+          <div class="field col4"><label>CEP</label><input id="erZip" value="${esc(r.client_zip_code||'')}"></div>
+          <div class="field col6"><label>Endereço completo</label><input id="erAddr" value="${esc(r.client_address||'')}"></div>
+          <div class="field col4"><label>Cidade</label><input id="erCity" value="${esc(r.client_city||'')}"></div>
+          <div class="field col2"><label>UF</label><input id="erState" maxlength="2" value="${esc(r.client_state||'')}"></div>
+          <div class="field col6"><label>Nome do cônjuge</label><input id="erSpouseName" value="${esc(r.spouse_name||'')}"></div>
+          <div class="field col6"><label>CPF do cônjuge</label><input id="erSpouseCpf" value="${esc(r.spouse_cpf||'')}"></div>
+          <div class="field col4"><label>Imobiliária *</label><input id="erAgency" value="${esc(r.agency_name||'')}"></div>
+          <div class="field col4"><label>Corretor responsável *</label><input id="erBroker" value="${esc(r.broker_name||'')}"></div>
+          <div class="field col4"><label>Telefone corretor *</label><input id="erBrokerPhone" value="${esc(r.broker_phone||'')}"></div>
+        </div>
+      `, async () => {
+        const patch = {
+          client_name: $('#erName').value.trim(),
+          client_phone: $('#erPhone').value.trim(),
+          client_email: $('#erEmail').value.trim(),
+          client_cpf: $('#erCpf').value.trim() || null,
+          client_rg: $('#erRg').value.trim() || null,
+          client_marital_status: $('#erMarital').value || null,
+          client_profession: $('#erProf').value.trim() || null,
+          client_nationality: $('#erNat').value.trim() || 'Brasileiro(a)',
+          client_address: $('#erAddr').value.trim() || null,
+          client_city: $('#erCity').value.trim() || null,
+          client_state: $('#erState').value.trim().toUpperCase() || null,
+          client_zip_code: $('#erZip').value.trim() || null,
+          spouse_name: $('#erSpouseName').value.trim() || null,
+          spouse_cpf: $('#erSpouseCpf').value.trim() || null,
+          agency_name: $('#erAgency').value.trim(),
+          broker_name: $('#erBroker').value.trim(),
+          broker_phone: $('#erBrokerPhone').value.trim()
+        };
+        await rest(`unit_reservations?id=eq.${r.id}&${q()}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+        if (r.customer_id) {
+          await rest(`customers?id=eq.${r.customer_id}&${q()}`, {
+            method: 'PATCH',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({
+              name: patch.client_name, phone: patch.client_phone, email: patch.client_email,
+              cpf: patch.client_cpf, rg: patch.client_rg, marital_status: patch.client_marital_status,
+              profession: patch.client_profession, nationality: patch.client_nationality,
+              address: patch.client_address, city: patch.client_city, state: patch.client_state,
+              zip_code: patch.client_zip_code, spouse_name: patch.spouse_name, spouse_cpf: patch.spouse_cpf
+            })
+          });
+        }
+        await refreshView();
+        if (typeof onSavedCallback === 'function') onSavedCallback();
+        toast('Dados atualizados com sucesso.');
+      }, { wide: true });
+    }
+
+    function openManualReservationModal(presetUnitId = null) {
+      const dispUnits = (currentUnits || []).filter(u => u.status === 'disponivel');
+      if (!dispUnits.length) {
+        toast('Não há unidades disponíveis no momento para reservar.');
+        return;
+      }
+      const unitOpts = dispUnits.map(u => {
+        const dev = currentDeals.find(d => d.id === u.development_id);
+        const disp = formatUnitDisplay(u, dev);
+        return `<option value="${u.id}" ${String(u.id)===String(presetUnitId)?'selected':''}>${esc(dev?.name||'Empr.')} · ${esc(disp.fullLabel)} (${currency(u.base_price)})</option>`;
+      }).join('');
+
+      openModal('Registrar Interesse & Reserva de Unidade', 'A unidade será reservada automaticamente pelo prazo configurado no empreendimento (24h, 36h ou 48h).', `
+        <div class="grid">
+          <div class="field col12"><label>Unidade disponível *</label><select id="mrUnit" required>${unitOpts}</select></div>
+          <div class="field col6"><label>Nome do cliente / lead *</label><input id="mrClientName" required placeholder="Nome completo"></div>
+          <div class="field col3"><label>Telefone do cliente *</label><input id="mrClientPhone" required placeholder="(11) 99999-9999"></div>
+          <div class="field col3"><label>E-mail do cliente *</label><input id="mrClientEmail" type="email" required placeholder="cliente@email.com"></div>
+          <div class="field col4"><label>CPF (opcional agora)</label><input id="mrClientCpf" placeholder="000.000.000-00"></div>
+          <div class="field col4"><label>Estado civil</label>
+            <select id="mrClientMarital"><option value="">Não informado</option><option value="solteiro">Solteiro(a)</option><option value="casado">Casado(a)</option><option value="uniao_estavel">União Estável</option><option value="divorciado">Divorciado(a)</option><option value="viuvo">Viúvo(a)</option></select>
+          </div>
+          <div class="field col4"><label>Endereço completo</label><input id="mrClientAddr" placeholder="Rua, nº, bairro"></div>
+          <div class="field col4"><label>Imobiliária *</label><input id="mrAgency" required placeholder="Ex.: Imobiliária Horizonte"></div>
+          <div class="field col4"><label>Corretor responsável *</label><input id="mrBroker" required value="${esc(currentProfile?.full_name || '')}"></div>
+          <div class="field col4"><label>Telefone corretor / imob. *</label><input id="mrBrokerPhone" required value="${esc(currentProfile?.phone || '')}" placeholder="(11) 98888-7777"></div>
+          <div class="field col12"><label>Observações</label><input id="mrNotes" placeholder="Condições ou observações do atendimento"></div>
+        </div>
+      `, async () => {
+        const cName = $('#mrClientName').value.trim();
+        const cPhone = $('#mrClientPhone').value.trim();
+        const cEmail = $('#mrClientEmail').value.trim();
+        const agency = $('#mrAgency').value.trim();
+        const broker = $('#mrBroker').value.trim();
+        const bPhone = $('#mrBrokerPhone').value.trim();
+        if (cName.length < 2) throw Error('Informe o nome do cliente.');
+        if (cPhone.replace(/\D/g,'').length < 10) throw Error('Informe um telefone válido para o cliente.');
+        if (!cEmail.includes('@')) throw Error('Informe um e-mail válido para o cliente.');
+        if (agency.length < 2 || broker.length < 2 || bPhone.replace(/\D/g,'').length < 10) {
+          throw Error('Preencha imobiliária, corretor e telefone do corretor.');
+        }
+        await rest('rpc/create_public_unit_reservation', {
+          method: 'POST',
+          body: JSON.stringify({
+            p_unit_id: $('#mrUnit').value,
+            p_client_name: cName,
+            p_client_phone: cPhone,
+            p_client_email: cEmail,
+            p_agency_name: agency,
+            p_broker_name: broker,
+            p_broker_phone: bPhone,
+            p_client_cpf: $('#mrClientCpf').value.trim() || null,
+            p_client_marital_status: $('#mrClientMarital').value || null,
+            p_client_address: $('#mrClientAddr').value.trim() || null,
+            p_notes: $('#mrNotes').value.trim() || null
+          })
+        });
+        await refreshView();
+        toast('Reserva registrada com sucesso!');
+      }, { wide: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // ABA DE CONTRATOS COM PREENCHIMENTO AUTOMÁTICO + GERADOR PDF NATIVO
+    // -------------------------------------------------------------------------
+    function openContractForReservation(resId) {
+      navigate('contracts');
+      switchContractTab('generate');
+      paintContractsModule(resId);
+    }
+
+    function switchContractTab(tab) {
+      $$('[data-contract-tab]').forEach(b => b.classList.toggle('active', b.dataset.contractTab === tab));
+      $('#paneContractGenerate')?.classList.toggle('hidden', tab !== 'generate');
+      $('#paneContractHistory')?.classList.toggle('hidden', tab !== 'history');
+      $('#paneContractTemplates')?.classList.toggle('hidden', tab !== 'templates');
+    }
+
+    function resolveContractData(resId) {
+      const r = (currentReservations || []).find(x => String(x.id) === String(resId));
+      if (!r) return null;
+      const u = (currentUnits || []).find(x => String(x.id) === String(r.unit_id));
+      const dev = (currentDeals || []).find(x => String(x.id) === String(r.development_id || u?.development_id));
+      const cust = (currentCustomers || []).find(x => String(x.id) === String(r.customer_id));
+
+      // Buscar simulação salva vinculada (por simulation_id, unit_id ou customer_id + dev_id)
+      const sim = (simCache || []).find(s => r.simulation_id && String(s.id) === String(r.simulation_id))
+        || (simCache || []).find(s => u && s.unit_id && String(s.unit_id) === String(u.id))
+        || (simCache || []).find(s => r.customer_id && String(s.customer_id) === String(r.customer_id) && String(s.development_id) === String(dev?.id))
+        || null;
+
+      const disp = u ? formatUnitDisplay(u, dev) : { quadraFormatted: '', loteFormatted: '', fullLabel: '' };
+      const pricing = u ? calculateUnitPricing(u, dev, null) : { final_price: 0 };
+      const totalVal = sim ? Number(sim.property_value) : (Number(pricing.final_price) || Number(u?.base_price) || 0);
+      const entryVal = sim ? Number(sim.entry_amount) : 0;
+      const finVal = sim ? Number(sim.financed_amount) : Math.max(0, totalVal - entryVal);
+      const termM = sim ? Number(sim.term_months) : 0;
+      const firstPay = sim ? Number(sim.first_payment) : 0;
+
+      const areaTotal = u?.area_total ? `${Number(u.area_total).toFixed(2)} m²` : (u?.area_built ? `${Number(u.area_built).toFixed(2)} m²` : '');
+      const areaBuilt = u?.area_built ? `${Number(u.area_built).toFixed(2)} m²` : areaTotal;
+
+      const maritalRaw = r.client_marital_status || cust?.marital_status || '';
+      const values = {
+        nome_cliente: r.client_name || cust?.name || '',
+        cpf: r.client_cpf || cust?.cpf || '',
+        rg: r.client_rg || cust?.rg || '',
+        estado_civil: labelMaritalStatus[maritalRaw] || maritalRaw || '',
+        profissao: r.client_profession || cust?.profession || '',
+        nacionalidade: r.client_nationality || cust?.nationality || 'Brasileiro(a)',
+        endereco_cliente: r.client_address || cust?.address || '',
+        cidade_cliente: r.client_city || cust?.city || '',
+        uf_cliente: r.client_state || cust?.state || '',
+        cep_cliente: r.client_zip_code || cust?.zip_code || '',
+        telefone_cliente: r.client_phone || cust?.phone || '',
+        email_cliente: r.client_email || cust?.email || '',
+        nome_conjuge: r.spouse_name || cust?.spouse_name || 'Não aplicável',
+        cpf_conjuge: r.spouse_cpf || cust?.spouse_cpf || 'Não aplicável',
+        empresa: org?.name || 'Empresa',
+        empreendimento: dev?.name || '',
+        endereco_empreendimento: dev?.address || '',
+        cidade_empreendimento: dev?.city || '',
+        uf_empreendimento: dev?.state || '',
+        quadra: disp.quadraFormatted || '',
+        lote: disp.loteFormatted || '',
+        unidade_completa: disp.fullLabel || '',
+        area_m2: areaTotal,
+        area_privativa_m2: areaBuilt,
+        valor_total: totalVal > 0 ? currency(totalVal) : '',
+        entrada: sim ? currency(entryVal) : 'A definir conforme negociação',
+        valor_financiado: sim ? currency(finVal) : (totalVal > 0 ? currency(totalVal) : ''),
+        parcelas: sim ? `${termM} parcelas mensais a partir de ${currency(firstPay)}` : 'Conforme plano comercial anexo',
+        prazo_meses: sim ? String(termM) : 'A definir',
+        taxa_juros: sim ? `${Number(sim.annual_rate_pct || 0).toFixed(2)}% a.a.` : 'Conforme tabela vigente',
+        metodo_amortizacao: sim ? (labelMethod[sim.method_code] || sim.method_code) : 'Tabela da incorporadora',
+        indice_correcao: sim ? (sim.index_name && sim.index_name !== 'none' ? `${sim.index_name} (${Number(sim.index_rate_pct||0).toFixed(2)}% a.a.)` : 'Sem correção') : 'Conforme contrato',
+        corretor: r.broker_name || '',
+        telefone_corretor: r.broker_phone || '',
+        creci_corretor: r.broker_creci || 'Não informado',
+        imobiliaria: r.agency_name || '',
+        data_reserva: new Date(r.reserved_at || r.created_at).toLocaleString('pt-BR'),
+        data_atual: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
+      };
+
+      return { reservation: r, unit: u, dev, customer: cust, simulation: sim, display: disp, values };
+    }
+
+    function paintContractsModule(presetResId = null) {
+      const canManageTemplates = ['owner', 'admin'].includes(org?.role);
+      if ($('#btnNewContractTemplate')) $('#btnNewContractTemplate').classList.toggle('hidden', !canManageTemplates);
+      if ($('#contractTemplateRoleNotice')) $('#contractTemplateRoleNotice').classList.toggle('hidden', canManageTemplates);
+
+      if ($('#contractHistoryCount')) $('#contractHistoryCount').textContent = String((currentContracts || []).length);
+      if ($('#contractTemplateCount')) $('#contractTemplateCount').textContent = String((currentContractTemplates || []).length);
+
+      // Popular seletor de reservas / vendas elegíveis
+      const resSel = $('#contractReservationSelect');
+      if (resSel) {
+        const prevVal = presetResId || resSel.value;
+        const eligible = (currentReservations || []).filter(r => ['ativa', 'confirmada', 'convertida_venda'].includes(r.status));
+        resSel.innerHTML = '<option value="">Selecione uma reserva ou venda...</option>' + eligible.map(r => {
+          const u = currentUnits.find(x => String(x.id) === String(r.unit_id));
+          const dev = currentDeals.find(x => String(x.id) === String(r.development_id));
+          const disp = u ? formatUnitDisplay(u, dev) : { fullLabel: 'Unidade' };
+          return `<option value="${r.id}">${esc(disp.fullLabel)} · ${esc(dev?.name||'')} — ${esc(r.client_name)} (${labelReservationStatus[r.status]||r.status})</option>`;
+        }).join('');
+        if (prevVal && eligible.some(r => String(r.id) === String(prevVal))) {
+          resSel.value = prevVal;
+        } else if (!resSel.value && eligible.length) {
+          resSel.value = eligible[0].id;
+        }
+      }
+
+      // Popular modelos de contrato
+      const tplSel = $('#contractTemplateSelect');
+      if (tplSel) {
+        const prevTpl = tplSel.value;
+        const selRes = (currentReservations || []).find(r => String(r.id) === String(resSel?.value));
+        const templates = (currentContractTemplates || []).filter(t => t.active !== false && (!t.development_id || String(t.development_id) === String(selRes?.development_id)));
+        tplSel.innerHTML = '<option value="">Selecione um modelo de contrato...</option>' + templates.map(t => {
+          const dev = t.development_id ? currentDeals.find(d => String(d.id) === String(t.development_id)) : null;
+          return `<option value="${t.id}">${esc(t.name)} ${dev ? `(${esc(dev.name)})` : '(Toda a empresa)'} · v${t.version||1}</option>`;
+        }).join('');
+        if (prevTpl && templates.some(t => String(t.id) === String(prevTpl))) {
+          tplSel.value = prevTpl;
+        } else if (!tplSel.value && templates.length) {
+          tplSel.value = templates[0].id;
+        }
+      }
+
+      renderContractAutoPreview();
+      paintContractHistoryTable();
+      paintContractTemplatesTable();
+    }
+
+    function renderContractAutoPreview() {
+      const resId = $('#contractReservationSelect')?.value;
+      const tplId = $('#contractTemplateSelect')?.value;
+      const valPanel = $('#contractValidationPanel');
+      const simBanner = $('#contractSimBanner');
+      const previewEl = $('#contractPreviewContent');
+      const btnGen = $('#btnGenerateSaveContractPdf');
+      const btnPrint = $('#btnPrintContractPreview');
+
+      if (!resId || !tplId) {
+        if (simBanner) simBanner.classList.add('hidden');
+        if (valPanel) valPanel.innerHTML = '';
+        if (previewEl) previewEl.innerHTML = '<div class="empty">Selecione uma reserva/unidade vendida e um modelo de contrato para visualizar o preenchimento automático.</div>';
+        if (btnGen) btnGen.disabled = true;
+        if (btnPrint) btnPrint.disabled = true;
+        return;
+      }
+
+      const ctx = resolveContractData(resId);
+      const tpl = (currentContractTemplates || []).find(t => String(t.id) === String(tplId));
+      if (!ctx || !tpl) return;
+
+      // Exibir dados da simulação vinculada se houver
+      if (simBanner) {
+        if (ctx.simulation) {
+          simBanner.classList.remove('hidden');
+          simBanner.innerHTML = `📊 <strong>Simulação vinculada aplicada automaticamente:</strong> Valor ${currency(ctx.simulation.property_value)} · Entrada ${currency(ctx.simulation.entry_amount)} · Financiado ${currency(ctx.simulation.financed_amount)} · ${ctx.simulation.term_months}x a partir de ${currency(ctx.simulation.first_payment)} (${esc(ctx.simulation.method_code)}, ${Number(ctx.simulation.annual_rate_pct||0).toFixed(2)}% a.a.).`;
+        } else {
+          simBanner.classList.remove('hidden');
+          simBanner.innerHTML = `ℹ️ Nenhuma simulação salva encontrada para esta unidade/cliente. Os valores de tabela da unidade (${esc(ctx.values.valor_total || 'R$ 0,00')}) serão utilizados no contrato.`;
+        }
+      }
+
+      // Verificar campos obrigatórios faltantes ANTES de gerar o contrato
+      const reqFields = Array.isArray(tpl.required_fields) && tpl.required_fields.length
+        ? tpl.required_fields
+        : ['nome_cliente', 'cpf', 'quadra', 'lote', 'area_m2', 'valor_total'];
+
+      const missing = reqFields.filter(key => !String(ctx.values[key] || '').trim());
+      const defMap = Object.fromEntries(CONTRACT_VARIABLE_DEFS.map(d => [d.key, d.label]));
+
+      if (missing.length > 0) {
+        if (valPanel) {
+          valPanel.innerHTML = `
+            <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:12px 14px;color:#991b1b;font-size:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <div>
+                  <strong>⚠️ Campos obrigatórios pendentes (${missing.length}):</strong>
+                  O contrato não pode ser gerado incompleto. Faltam: <b>${missing.map(k => esc(defMap[k] || k)).join(', ')}</b>.
+                </div>
+                <button type="button" class="btn small primary" id="btnCompleteMissingContractData">✏️ Completar dados faltantes</button>
+              </div>
+            </div>
+          `;
+          if ($('#btnCompleteMissingContractData')) {
+            $('#btnCompleteMissingContractData').onclick = () => openEditReservationClientModal(resId, () => paintContractsModule(resId));
+          }
+        }
+        if (btnGen) btnGen.disabled = true;
+      } else {
+        if (valPanel) {
+          valPanel.innerHTML = `
+            <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 14px;color:#166534;font-size:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <span>✅ <strong>Todos os ${reqFields.length} campos obrigatórios preenchidos automaticamente.</strong> Pronto para emissão e armazenamento em PDF.</span>
+              <button type="button" class="btn small" id="btnEditContractClientData">✏️ Revisar cadastro</button>
+            </div>
+          `;
+          if ($('#btnEditContractClientData')) {
+            $('#btnEditContractClientData').onclick = () => openEditReservationClientModal(resId, () => paintContractsModule(resId));
+          }
+        }
+        if (btnGen) btnGen.disabled = false;
+      }
+
+      // Renderizar texto preenchido substituindo {{variavel}}
+      const renderedText = String(tpl.body_template || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {
+        const v = ctx.values[key];
+        return (v && String(v).trim()) ? String(v).trim() : `[PENDENTE: ${key}]`;
+      });
+
+      const renderedHtml = `
+        <div style="border-bottom:2px solid #101e35;padding-bottom:12px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>
+            <div style="font-size:15px;font-weight:800;color:#101e35;font-family:Inter,sans-serif">${esc(org?.name || 'CalcuLar')}</div>
+            <div style="font-size:12px;color:#64748b;font-family:Inter,sans-serif">${esc(tpl.name)} · ${esc(ctx.display.fullLabel)}</div>
+          </div>
+          <div style="text-align:right;font-size:11px;color:#64748b;font-family:Inter,sans-serif">
+            Emissão automática CalcuLar<br>${new Date().toLocaleString('pt-BR')}
+          </div>
+        </div>
+        <div style="white-space:pre-wrap">${esc(renderedText)}</div>
+        <div style="margin-top:24px;padding-top:10px;border-top:1px dashed #cbd5e1;font-size:10.5px;color:#64748b;font-family:Inter,sans-serif">
+          Aviso legal: Documento preenchido automaticamente com base nos dados cadastrados no CalcuLar. Este modelo deve ser revisado pelo departamento jurídico da empresa antes da assinatura.
+        </div>
+      `;
+
+      if ($('#contractPreviewTitle')) $('#contractPreviewTitle').textContent = `${tpl.name} · ${ctx.display.fullLabel}`;
+      if ($('#contractPreviewMeta')) $('#contractPreviewMeta').textContent = `Cliente: ${ctx.values.nome_cliente} | Corretor: ${ctx.values.corretor} (${ctx.values.imobiliaria})`;
+      if (previewEl) previewEl.innerHTML = renderedHtml;
+      if (btnPrint) btnPrint.disabled = false;
+
+      previewEl.dataset.renderedText = renderedText;
+      previewEl.dataset.renderedHtml = renderedHtml;
+    }
+
+    // Gerador nativo de PDF 1.4 válido (sem CDN externa, suporte completo a acentos PT-BR WinAnsiEncoding)
+    function buildContractPdfBlob(title, subtitle, bodyText) {
+      const toWinAnsiHex = (str) => {
+        const bytes = [];
+        for (let i = 0; i < str.length; i++) {
+          let code = str.charCodeAt(i);
+          if (code === 0x2014 || code === 0x2013) code = 0x2D;
+          else if (code === 0x2022 || code === 0x00B7) code = 0xB7;
+          else if (code > 255) code = 0x3F;
+          bytes.push(code);
+        }
+        return '<' + bytes.map(b => b.toString(16).padStart(2, '0')).join('') + '>';
+      };
+
+      const wrapLine = (text, maxChars) => {
+        const words = String(text || '').split(/\s+/);
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+          if (!w) continue;
+          if ((cur + ' ' + w).trim().length <= maxChars) {
+            cur = (cur + ' ' + w).trim();
+          } else {
+            if (cur) lines.push(cur);
+            cur = w;
+          }
+        }
+        if (cur) lines.push(cur);
+        return lines.length ? lines : [''];
+      };
+
+      const allLines = [];
+      String(bodyText || '').split(/\r?\n/).forEach(para => {
+        if (!para.trim()) {
+          allLines.push('');
+        } else {
+          wrapLine(para.trim(), 86).forEach(l => allLines.push(l));
+        }
+      });
+
+      const linesPerPage = 48;
+      const pages = [];
+      for (let i = 0; i < allLines.length; i += linesPerPage) {
+        pages.push(allLines.slice(i, i + linesPerPage));
+      }
+      if (!pages.length) pages.push(['']);
+
+      const objects = [];
+      const addObj = (content) => { objects.push(content); return objects.length; };
+
+      const fontRegularId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+      const fontBoldId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+
+      const pageIds = [];
+      const pagesParentId = objects.length + 1 + (pages.length * 2); // placeholder slot calculated below
+
+      // Build page content streams first
+      const contentIds = [];
+      pages.forEach((pageLines, pageIdx) => {
+        let stream = 'BT\n';
+        // Header on every page
+        stream += `/F2 12 Tf 50 800 Td ${toWinAnsiHex(title.slice(0, 75))} Tj\n`;
+        stream += `/F1 8.5 Tf 0 -14 Td ${toWinAnsiHex(subtitle.slice(0, 95))} Tj\n`;
+        stream += 'ET\n0.75 w 50 778 m 545 778 l S\nBT\n';
+        stream += '/F1 9.5 Tf 50 760 Td 14 TL\n';
+        pageLines.forEach(line => {
+          stream += `${toWinAnsiHex(line)} Tj T*\n`;
+        });
+        stream += 'ET\n';
+        // Footer
+        const footer = `CalcuLar · Pagina ${pageIdx + 1} de ${pages.length} · Revisao juridica obrigatoria pela empresa`;
+        stream += `BT /F1 8 Tf 50 32 Td ${toWinAnsiHex(footer)} Tj ET\n`;
+        contentIds.push(addObj(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`));
+      });
+
+      const pagesObjId = objects.length + 1;
+      addObj('PAGES_PLACEHOLDER');
+
+      contentIds.forEach(cid => {
+        const pid = addObj(`<< /Type /Page /Parent ${pagesObjId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${fontRegularId} 0 R /F2 ${fontBoldId} 0 R >> >> /Contents ${cid} 0 R >>`);
+        pageIds.push(pid);
+      });
+
+      objects[pagesObjId - 1] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+      const catalogId = addObj(`<< /Type /Catalog /Pages ${pagesObjId} 0 R >>`);
+
+      let pdf = '%PDF-1.4\n';
+      const offsets = [0];
+      objects.forEach((obj, idx) => {
+        offsets.push(pdf.length);
+        pdf += `${idx + 1} 0 obj\n${obj}\nendobj\n`;
+      });
+      const xrefStart = pdf.length;
+      pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+      for (let i = 1; i <= objects.length; i++) {
+        pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+      }
+      pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+
+      return new Blob([pdf], { type: 'application/pdf' });
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    function openPrintableContractWindow(title, htmlContent) {
+      const win = window.open('', '_blank', 'width=900,height=750');
+      if (!win) {
+        toast('Permita pop-ups para visualizar/imprimir o contrato.');
+        return;
+      }
+      win.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Georgia,"Times New Roman",serif;max-width:780px;margin:32px auto;padding:0 24px;color:#111827;line-height:1.65;font-size:14px}@media print{.no-print{display:none!important}body{margin:0;padding:10mm}}</style></head><body><div class="no-print" style="margin-bottom:20px;display:flex;justify-content:flex-end;gap:8px;font-family:Inter,sans-serif"><button onclick="window.print()" style="background:#1468d4;color:#fff;border:0;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer">🖨️ Imprimir / Salvar PDF</button></div>${htmlContent}</body></html>`);
+      win.document.close();
+    }
+
+    async function generateAndSaveContractPdf() {
+      const resId = $('#contractReservationSelect')?.value;
+      const tplId = $('#contractTemplateSelect')?.value;
+      const previewEl = $('#contractPreviewContent');
+      if (!resId || !tplId || !previewEl) return;
+
+      const ctx = resolveContractData(resId);
+      const tpl = (currentContractTemplates || []).find(t => String(t.id) === String(tplId));
+      if (!ctx || !tpl) return;
+
+      const btn = $('#btnGenerateSaveContractPdf');
+      const prevTxt = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Gerando PDF e salvando...';
+
+      try {
+        const existingVersions = (currentContracts || []).filter(c => String(c.unit_id) === String(ctx.unit?.id) && String(c.reservation_id) === String(ctx.reservation.id));
+        const nextVersion = existingVersions.length ? Math.max(...existingVersions.map(c => Number(c.version) || 1)) + 1 : 1;
+
+        const title = `${tpl.name} · ${ctx.display.fullLabel} (v${nextVersion})`;
+        const renderedText = previewEl.dataset.renderedText || '';
+        const renderedHtml = previewEl.dataset.renderedHtml || previewEl.innerHTML;
+        const pdfBlob = buildContractPdfBlob(
+          `${org?.name || 'CalcuLar'} - ${tpl.name}`,
+          `${ctx.dev?.name || ''} | ${ctx.display.fullLabel} | Cliente: ${ctx.values.nome_cliente} | v${nextVersion}`,
+          renderedText
+        );
+
+        const safeSlug = `${ctx.display.quadraRaw||'unid'}_${ctx.display.loteRaw||'0'}_v${nextVersion}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const storagePath = `${org.id}/${ctx.dev?.id || 'geral'}/contrato_${safeSlug}_${Date.now()}.pdf`;
+
+        // Upload para Supabase Storage (bucket privado 'contracts') quando conectado remotamente
+        if (!isAdminSession() && cfg().url && cfg().key && session?.access_token) {
+          try {
+            const uploadUrl = `${cfg().url.replace(/\/$/, '')}/storage/v1/object/contracts/${storagePath}`;
+            await fetch(uploadUrl, {
+              method: 'POST',
+              headers: {
+                apikey: cfg().key,
+                Authorization: `Bearer ${session.access_token}`,
+                'Content-Type': 'application/pdf',
+                'x-upsert': 'true'
+              },
+              body: pdfBlob
+            });
+          } catch (upErr) {
+            console.warn('Upload ao Storage falhou (mantendo registro no banco):', upErr);
+          }
+        }
+
+        await rest('unit_contracts?select=*', {
+          method: 'POST',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({
+            organization_id: org.id,
+            development_id: ctx.dev?.id,
+            unit_id: ctx.unit?.id,
+            reservation_id: ctx.reservation.id,
+            customer_id: ctx.reservation.customer_id || null,
+            simulation_id: ctx.simulation?.id || null,
+            template_id: tpl.id,
+            version: nextVersion,
+            title,
+            status: 'gerado',
+            rendered_html: renderedHtml,
+            variables_snapshot: { ...ctx.values, _rendered_text: renderedText },
+            storage_path: storagePath,
+            generated_by: user.id
+          })
+        });
+
+        downloadBlob(pdfBlob, `contrato_${safeSlug}.pdf`);
+        await refreshView();
+        toast(`Contrato v${nextVersion} gerado, salvo e baixado em PDF!`);
+      } catch (err) {
+        toast('Erro ao gerar contrato: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prevTxt;
+      }
+    }
+
+    function paintContractHistoryTable() {
+      const tbody = $('#contractHistoryRows');
+      if (!tbody) return;
+      const rows = currentContracts || [];
+      const isAdmin = ['owner', 'admin'].includes(org?.role);
+
+      tbody.innerHTML = rows.length ? rows.map(c => {
+        const u = currentUnits.find(x => String(x.id) === String(c.unit_id));
+        const dev = currentDeals.find(x => String(x.id) === String(c.development_id));
+        const disp = u ? formatUnitDisplay(u, dev) : { fullLabel: c.variables_snapshot?.unidade_completa || 'Unidade' };
+        const stTag = c.status === 'assinado' ? 'green' : (c.status === 'cancelado' ? 'red' : 'blue');
+
+        return `<tr>
+          <td>
+            <strong>v${c.version || 1}</strong>
+            <br><span class="mini">${new Date(c.generated_at || c.created_at).toLocaleString('pt-BR')}</span>
+          </td>
+          <td>
+            <strong>${esc(disp.fullLabel)}</strong>
+            <br><small style="color:#64748b">${esc(dev?.name || c.variables_snapshot?.empreendimento || '')}</small>
+          </td>
+          <td>
+            <strong>${esc(c.variables_snapshot?.nome_cliente || 'Cliente')}</strong>
+            <br><span class="mini">CPF: ${esc(c.variables_snapshot?.cpf || '—')}</span>
+          </td>
+          <td>
+            ${esc(c.variables_snapshot?.corretor || '—')}
+            <br><span class="mini">${esc(c.variables_snapshot?.imobiliaria || '—')}</span>
+          </td>
+          <td><span class="tag ${stTag}">${esc((c.status || 'gerado').toUpperCase())}</span></td>
+          <td style="text-align:right">
+            <div class="actions" style="justify-content:flex-end">
+              <button class="btn small" data-ctr-view="${c.id}">👁 Visualizar</button>
+              <button class="btn small primary" data-ctr-pdf="${c.id}">⬇ PDF</button>
+              ${isAdmin && c.status === 'gerado' ? `<button class="btn small" style="background:#dcfce7;border-color:#86efac;color:#166534" data-ctr-sign="${c.id}">✓ Assinado</button>` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="6" class="empty">Nenhum contrato emitido ainda. Use a aba "Gerar Contrato Automático".</td></tr>';
+
+      $$('[data-ctr-view]').forEach(b => b.onclick = () => {
+        const c = currentContracts.find(x => String(x.id) === String(b.dataset.ctrView));
+        if (c) openPrintableContractWindow(c.title, c.rendered_html);
+      });
+      $$('[data-ctr-pdf]').forEach(b => b.onclick = () => {
+        const c = currentContracts.find(x => String(x.id) === String(b.dataset.ctrPdf));
+        if (!c) return;
+        const txt = c.variables_snapshot?._rendered_text || c.rendered_html.replace(/<[^>]+>/g, '');
+        const blob = buildContractPdfBlob(c.title, `Emissao: ${new Date(c.generated_at||c.created_at).toLocaleString('pt-BR')}`, txt);
+        downloadBlob(blob, `contrato_v${c.version||1}_${String(c.id).slice(0,8)}.pdf`);
+      });
+      $$('[data-ctr-sign]').forEach(b => b.onclick = async () => {
+        if (!confirm('Marcar este contrato como ASSINADO?')) return;
+        await rest(`unit_contracts?id=eq.${b.dataset.ctrSign}&${q()}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'assinado' }) });
+        await refreshView();
+        toast('Contrato marcado como assinado.');
+      });
+    }
+
+    function paintContractTemplatesTable() {
+      const tbody = $('#contractTemplateRows');
+      if (!tbody) return;
+      const rows = currentContractTemplates || [];
+      const isAdmin = ['owner', 'admin'].includes(org?.role);
+
+      tbody.innerHTML = rows.length ? rows.map(t => {
+        const dev = t.development_id ? currentDeals.find(d => String(d.id) === String(t.development_id)) : null;
+        const reqs = Array.isArray(t.required_fields) ? t.required_fields : [];
+        return `<tr>
+          <td><strong>${esc(t.name)}</strong>${t.description ? `<br><span class="mini">${esc(t.description)}</span>` : ''}</td>
+          <td>${dev ? esc(dev.name) : '<span class="tag blue">Toda a empresa</span>'}</td>
+          <td><span class="mini">${reqs.map(x => `{{${esc(x)}}}`).join(', ') || '—'}</span></td>
+          <td>v${t.version || 1}</td>
+          <td style="text-align:right">
+            ${isAdmin ? `
+              <div class="actions" style="justify-content:flex-end">
+                <button class="btn small" data-tpl-edit="${t.id}">Editar</button>
+                <button class="btn small danger" data-tpl-del="${t.id}">Excluir</button>
+              </div>
+            ` : '<span class="mini">Somente leitura</span>'}
+          </td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="5" class="empty">Nenhum modelo de contrato cadastrado.</td></tr>';
+
+      $$('[data-tpl-edit]').forEach(b => b.onclick = () => openContractTemplateModal(b.dataset.tplEdit));
+      $$('[data-tpl-del]').forEach(b => b.onclick = async () => {
+        if (!confirm('Excluir este modelo de contrato?')) return;
+        await rest(`contract_templates?id=eq.${b.dataset.tplDel}&${q()}`, { method: 'DELETE' });
+        await refreshView();
+        toast('Modelo excluído.');
+      });
+    }
+
+    function openContractTemplateModal(tplId = null) {
+      if (!['owner', 'admin'].includes(org?.role)) {
+        toast('Somente proprietários e administradores podem gerenciar modelos de contrato.');
+        return;
+      }
+      const tpl = tplId ? currentContractTemplates.find(t => String(t.id) === String(tplId)) : null;
+      const isEdit = Boolean(tpl);
+      const devOpts = '<option value="">Toda a empresa (todos os empreendimentos)</option>' +
+        currentDeals.map(d => `<option value="${d.id}" ${String(tpl?.development_id)===String(d.id)?'selected':''}>${esc(d.name)}</option>`).join('');
+      const reqStr = (tpl?.required_fields || ['nome_cliente','cpf','estado_civil','quadra','lote','area_m2','valor_total','corretor','imobiliaria']).join(', ');
+
+      openModal(isEdit ? `Editar modelo · ${esc(tpl.name)}` : 'Novo modelo de contrato', 'Use variáveis entre chaves duplas (ex.: {{nome_cliente}}) para preenchimento automático.', `
+        <div class="grid">
+          <div class="field col6"><label>Nome do modelo *</label><input id="tplName" value="${esc(tpl?.name||'')}" placeholder="Ex.: Contrato Promessa de Compra e Venda - Lotes" required></div>
+          <div class="field col6"><label>Escopo (empreendimento ou empresa)</label><select id="tplDev">${devOpts}</select></div>
+          <div class="field col6"><label>Descrição / orientação interna</label><input id="tplDesc" value="${esc(tpl?.description||'')}" placeholder="Ex.: Revisado pelo jurídico em 2026"></div>
+          <div class="field col6"><label>Campos obrigatórios (separados por vírgula)</label><input id="tplReqs" value="${esc(reqStr)}"></div>
+          <div class="field col12">
+            <label>Clique em uma variável para inserir no texto do contrato:</label>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;max-height:84px;overflow-y:auto;padding:6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px">
+              ${CONTRACT_VARIABLE_DEFS.map(v => `<button type="button" class="btn small" style="padding:2px 7px;font-size:11px;font-family:monospace" data-insert-var="{{${v.key}}}" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}
+            </div>
+          </div>
+          <div class="field col12"><label>Texto do contrato com variáveis *</label><textarea id="tplBody" rows="12" style="font-family:monospace;font-size:12px" required>${esc(tpl?.body_template||'')}</textarea></div>
+        </div>
+      `, async () => {
+        const name = $('#tplName').value.trim();
+        const body_template = $('#tplBody').value.trim();
+        if (name.length < 2 || body_template.length < 20) throw Error('Informe o nome e o texto do modelo de contrato.');
+        const required_fields = $('#tplReqs').value.split(',').map(s => s.trim().replace(/[{}]/g, '')).filter(Boolean);
+        const payload = {
+          organization_id: org.id,
+          development_id: $('#tplDev').value || null,
+          name,
+          description: $('#tplDesc').value.trim() || null,
+          required_fields,
+          body_template,
+          active: true
+        };
+        if (isEdit) {
+          await rest(`contract_templates?id=eq.${tpl.id}&${q()}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(payload) });
+          toast('Modelo de contrato atualizado.');
+        } else {
+          payload.created_by = user.id;
+          await rest('contract_templates?select=*', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(payload) });
+          toast('Modelo de contrato criado.');
+        }
+        await refreshView();
+      }, { wide: true });
+
+      $$('[data-insert-var]').forEach(btn => {
+        btn.onclick = () => {
+          const ta = $('#tplBody');
+          if (!ta) return;
+          const tag = btn.dataset.insertVar;
+          const start = ta.selectionStart || ta.value.length;
+          const end = ta.selectionEnd || start;
+          ta.value = ta.value.slice(0, start) + tag + ta.value.slice(end);
+          ta.focus();
+          ta.selectionStart = ta.selectionEnd = start + tag.length;
+        };
+      });
+    }
+
+    // Bindings de eventos dos novos filtros e módulos
+    ['filterUnitQuadra', 'filterUnitSort'].forEach(id => {
+      if ($('#' + id)) $('#' + id).addEventListener('change', () => paintUnits(currentUnits));
+    });
+    ['filterResDev', 'filterResStatus'].forEach(id => {
+      if ($('#' + id)) $('#' + id).addEventListener('change', paintReservations);
+    });
+    if ($('#filterResSearch')) $('#filterResSearch').addEventListener('input', paintReservations);
+    if ($('#btnNewManualReservation')) $('#btnNewManualReservation').onclick = () => openManualReservationModal();
+    if ($('#btnCheckExpiredReservations')) {
+      $('#btnCheckExpiredReservations').onclick = async () => {
+        const count = await rest('rpc/expire_overdue_unit_reservations', { method: 'POST', body: '{}' });
+        await refreshView();
+        toast(count > 0 ? `${count} reserva(s) expirada(s) devolvida(s) para Disponível.` : 'Nenhuma reserva vencida no momento.');
+      };
+    }
+
+    $$('[data-contract-tab]').forEach(b => b.onclick = () => switchContractTab(b.dataset.contractTab));
+    if ($('#contractReservationSelect')) $('#contractReservationSelect').onchange = () => paintContractsModule($('#contractReservationSelect').value);
+    if ($('#contractTemplateSelect')) $('#contractTemplateSelect').onchange = renderContractAutoPreview;
+    if ($('#btnNewContractTemplate')) $('#btnNewContractTemplate').onclick = () => openContractTemplateModal();
+    if ($('#btnGenerateSaveContractPdf')) $('#btnGenerateSaveContractPdf').onclick = generateAndSaveContractPdf;
+    if ($('#btnPrintContractPreview')) {
+      $('#btnPrintContractPreview').onclick = () => {
+        const el = $('#contractPreviewContent');
+        if (el?.dataset.renderedHtml) openPrintableContractWindow($('#contractPreviewTitle')?.textContent || 'Contrato', el.dataset.renderedHtml);
+      };
+    }
+
+    // Atualização automática de contadores de reserva a cada 60s
+    setInterval(() => {
+      if (lastView === 'reservations') paintReservations();
+      if (lastView === 'units') paintUnits(currentUnits);
+    }, 60000);
 
     async function init(){
       updateIndicesOnline();

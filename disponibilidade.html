@@ -58,44 +58,19 @@
       gap: 16px;
       flex-wrap: wrap;
     }
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .brand-logo {
-      height: 38px;
-      max-width: 130px;
-      object-fit: contain;
-    }
-    .brand-title {
-      font-size: 19px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
+    .brand-group { display: flex; align-items: center; gap: 12px; }
+    .brand-logo { height: 38px; max-width: 130px; object-fit: contain; }
+    .brand-title { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
     .brand-title span { color: #38bdf8; }
-    .header-badges {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .header-badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .live-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(34, 197, 94, 0.2);
-      color: #4ade80;
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(34, 197, 94, 0.2); color: #4ade80;
       border: 1px solid rgba(74, 222, 128, 0.4);
-      padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: 700;
+      padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700;
     }
     .live-dot {
-      width: 8px;
-      height: 8px;
-      background: #4ade80;
-      border-radius: 50%;
+      width: 8px; height: 8px; background: #4ade80; border-radius: 50%;
       animation: pulse 1.8s infinite;
     }
     @keyframes pulse {
@@ -103,116 +78,79 @@
       50% { opacity: 0.4; transform: scale(1.3); }
     }
     .btn-refresh {
-      background: rgba(255,255,255,0.12);
-      border: 1px solid rgba(255,255,255,0.25);
-      color: var(--white);
-      padding: 6px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+      color: var(--white); padding: 6px 14px; border-radius: 8px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;
     }
     .btn-refresh:hover { background: rgba(255,255,255,0.22); }
 
-    /* HERO SECTION */
+    /* HERO */
     .hero {
       background: linear-gradient(180deg, var(--navy2) 0%, var(--navy) 100%);
       color: var(--white);
-      padding: 34px 20px 42px;
+      padding: 34px 20px 44px;
     }
-    .hero-inner {
-      max-width: 1200px;
-      margin: 0 auto;
-    }
+    .hero-inner { max-width: 1200px; margin: 0 auto; }
     .hero-eyebrow {
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #38bdf8;
-      margin-bottom: 6px;
+      font-size: 12px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: #38bdf8; margin-bottom: 6px;
     }
     .hero-title {
-      font-size: clamp(24px, 4vw, 36px);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      margin-bottom: 8px;
+      font-size: clamp(24px, 4vw, 36px); font-weight: 800;
+      letter-spacing: -0.03em; margin-bottom: 8px;
     }
     .hero-meta {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      align-items: center;
-      font-size: 14px;
-      color: #cbd5e1;
-      margin-bottom: 12px;
+      display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+      font-size: 14px; color: #cbd5e1; margin-bottom: 12px;
     }
     .hero-meta span { display: inline-flex; align-items: center; gap: 4px; }
-    .hero-desc {
-      font-size: 14px;
-      color: #94a3b8;
-      max-width: 780px;
-      line-height: 1.6;
-    }
+    .hero-desc { font-size: 14px; color: #94a3b8; max-width: 780px; line-height: 1.6; }
     .tag {
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
+      padding: 3px 8px; border-radius: 6px; font-size: 11px;
+      font-weight: 700; text-transform: uppercase;
     }
     .tag-blue { background: #0284c7; color: #fff; }
     .tag-green { background: #16a34a; color: #fff; }
     .tag-amber { background: #d97706; color: #fff; }
+    .tag-rule {
+      background: rgba(56, 189, 248, 0.16); color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;
+    }
 
     /* MAIN CONTAINER */
     .container {
-      max-width: 1200px;
-      margin: -24px auto 60px;
-      padding: 0 20px;
-      position: relative;
-      z-index: 10;
+      max-width: 1200px; margin: -24px auto 60px; padding: 0 20px;
+      position: relative; z-index: 10;
     }
 
-    /* STATS DASHBOARD */
+    /* FEEDBACK BANNERS */
+    .state-banner {
+      background: #fff; border: 1px solid var(--line); border-radius: 12px;
+      padding: 16px 20px; margin-bottom: 18px; box-shadow: var(--shadow);
+      display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .state-banner.show { display: flex; }
+    .state-banner.loading { border-color: #93c5fd; background: #eff6ff; color: #1e40af; }
+    .state-banner.error { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+
+    /* STATS */
     .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
-      margin-bottom: 20px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px; margin-bottom: 20px;
     }
     .stat-card {
-      background: var(--white);
-      border-radius: 12px;
-      padding: 16px 18px;
-      border: 1px solid var(--line);
-      box-shadow: var(--shadow);
-      display: flex;
-      flex-direction: column;
+      background: var(--white); border-radius: 12px; padding: 16px 18px;
+      border: 1px solid var(--line); box-shadow: var(--shadow);
+      display: flex; flex-direction: column;
     }
     .stat-label {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 4px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px;
+      display: flex; align-items: center; justify-content: space-between;
     }
-    .stat-val {
-      font-size: 26px;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-    }
-    .stat-sub {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
+    .stat-val { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+    .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .stat-disp .stat-val { color: var(--green); }
     .stat-res .stat-val { color: var(--amber); }
     .stat-sold .stat-val { color: var(--sold-text); }
@@ -220,320 +158,245 @@
 
     /* PROGRESS BAR */
     .progress-bar-card {
-      background: var(--white);
-      border-radius: 12px;
-      padding: 16px 20px;
-      border: 1px solid var(--line);
-      margin-bottom: 24px;
-      box-shadow: var(--shadow);
+      background: var(--white); border-radius: 12px; padding: 16px 20px;
+      border: 1px solid var(--line); margin-bottom: 24px; box-shadow: var(--shadow);
     }
     .progress-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 13px; font-weight: 700; margin-bottom: 8px;
     }
     .progress-track {
-      height: 12px;
-      background: #e2e8f0;
-      border-radius: 6px;
-      overflow: hidden;
-      display: flex;
+      height: 12px; background: #e2e8f0; border-radius: 6px;
+      overflow: hidden; display: flex;
     }
     .progress-fill-sold { background: #3b82f6; transition: width 0.4s ease; }
     .progress-fill-res { background: #f59e0b; transition: width 0.4s ease; }
     .progress-fill-disp { background: #22c55e; transition: width 0.4s ease; }
     .progress-legend {
-      display: flex;
-      gap: 16px;
-      margin-top: 10px;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-      flex-wrap: wrap;
+      display: flex; gap: 16px; margin-top: 10px; font-size: 11px;
+      font-weight: 600; color: var(--muted); flex-wrap: wrap;
     }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; }
     .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
 
     /* FILTERS TOOLBAR */
     .toolbar-card {
-      background: var(--white);
-      border-radius: 14px;
-      padding: 16px 20px;
-      border: 1px solid var(--line);
-      margin-bottom: 20px;
-      box-shadow: var(--shadow);
+      background: var(--white); border-radius: 14px; padding: 16px 20px;
+      border: 1px solid var(--line); margin-bottom: 20px; box-shadow: var(--shadow);
     }
-    .toolbar-row {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
+    .toolbar-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .search-input {
-      flex: 1;
-      min-width: 220px;
-      height: 42px;
-      border: 1px solid #cbd6e2;
-      border-radius: 8px;
-      padding: 0 14px;
-      font-size: 14px;
-      font-family: inherit;
+      flex: 1; min-width: 210px; height: 42px; border: 1px solid #cbd6e2;
+      border-radius: 8px; padding: 0 14px; font-size: 14px; font-family: inherit;
     }
-    .search-input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(20, 104, 212, 0.15); }
+    .search-input:focus, .filter-select:focus, .form-input:focus {
+      outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(20, 104, 212, 0.15);
+    }
     .filter-select {
-      height: 42px;
-      border: 1px solid #cbd6e2;
-      border-radius: 8px;
-      padding: 0 12px;
-      font-size: 13px;
-      font-family: inherit;
-      background: #fff;
-      color: var(--ink);
+      height: 42px; border: 1px solid #cbd6e2; border-radius: 8px;
+      padding: 0 12px; font-size: 13px; font-family: inherit;
+      background: #fff; color: var(--ink);
     }
     .status-pills {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid var(--line);
+      display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px;
+      padding-top: 12px; border-top: 1px solid var(--line); align-items: center;
     }
     .pill-btn {
-      border: 1px solid #cbd6e2;
-      background: #f8fafc;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.15s;
+      border: 1px solid #cbd6e2; background: #f8fafc; padding: 6px 14px;
+      border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
     }
     .pill-btn:hover { background: #e2e8f0; }
     .pill-btn.active { background: var(--blue); color: var(--white); border-color: var(--blue); }
     .view-toggle {
-      margin-left: auto;
-      display: flex;
-      border: 1px solid #cbd6e2;
-      border-radius: 8px;
-      overflow: hidden;
+      margin-left: auto; display: flex; border: 1px solid #cbd6e2;
+      border-radius: 8px; overflow: hidden;
     }
     .view-btn {
-      background: #fff;
-      border: none;
-      padding: 7px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
+      background: #fff; border: none; padding: 7px 14px; font-size: 13px;
+      font-weight: 600; cursor: pointer;
     }
     .view-btn.active { background: var(--navy); color: #fff; }
 
-    /* UNITS GRID VIEW */
+    /* UNITS GRID */
     .units-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 16px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px;
     }
     .unit-card {
-      background: var(--white);
-      border-radius: 12px;
-      border: 1px solid var(--line);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.15s, box-shadow 0.15s;
+      background: var(--white); border-radius: 12px; border: 1px solid var(--line);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03); overflow: hidden;
+      display: flex; flex-direction: column; transition: transform 0.15s, box-shadow 0.15s;
     }
-    .unit-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 24px rgba(0,0,0,0.08);
-    }
+    .unit-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,0.08); }
     .unit-card-header {
-      padding: 14px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 1px solid var(--line);
+      padding: 14px 16px; display: flex; justify-content: space-between;
+      align-items: flex-start; gap: 8px; border-bottom: 1px solid var(--line);
     }
-    .unit-id {
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      color: var(--navy);
-    }
-    .unit-block {
-      font-size: 12px;
-      color: var(--muted);
-      font-weight: 600;
-    }
+    .unit-id { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--navy); line-height: 1.25; }
+    .unit-block { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 2px; }
     .unit-status-tag {
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
     }
     .st-disponivel { background: var(--green-light); color: var(--green-text); border: 1px solid #86efac; }
     .st-reservada { background: var(--amber-light); color: var(--amber-text); border: 1px solid #fcd34d; }
     .st-vendida { background: var(--sold-light); color: var(--sold-text); border: 1px solid #cbd5e1; }
     .st-bloqueada { background: var(--red-light); color: var(--red-text); border: 1px solid #fca5a5; }
 
+    .reservation-timer-box {
+      background: #fffbeb; border-bottom: 1px solid #fde68a;
+      padding: 8px 16px; font-size: 11px; color: #92400e;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 700;
+    }
+    .reservation-timer-box span.exp-dt { font-weight: 600; opacity: 0.85; }
+
     .unit-img-thumb {
-      width: 100%;
-      height: 140px;
-      object-fit: cover;
-      cursor: pointer;
-      display: block;
-      border-bottom: 1px solid var(--line);
+      width: 100%; height: 140px; object-fit: cover; cursor: pointer;
+      display: block; border-bottom: 1px solid var(--line);
     }
-    .unit-card-body {
-      padding: 14px 16px;
-      flex: 1;
-    }
+    .unit-card-body { padding: 14px 16px; flex: 1; }
     .unit-specs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 12px;
-      font-size: 12px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      margin-bottom: 12px; font-size: 12px;
     }
     .unit-spec-item {
-      background: #f8fafc;
-      padding: 6px 8px;
-      border-radius: 6px;
-      border: 1px solid #edf2f7;
+      background: #f8fafc; padding: 6px 8px; border-radius: 6px; border: 1px solid #edf2f7;
     }
     .unit-spec-label { color: var(--muted); font-size: 10px; font-weight: 600; text-transform: uppercase; }
     .unit-spec-val { font-weight: 700; color: var(--ink); margin-top: 1px; }
 
     .unit-price-box {
-      margin-top: 8px;
-      padding-top: 10px;
-      border-top: 1px dashed var(--line);
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
+      margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--line);
+      display: flex; justify-content: space-between; align-items: flex-end;
     }
     .unit-price-label { font-size: 11px; color: var(--muted); font-weight: 600; }
     .unit-price-val { font-size: 19px; font-weight: 800; color: var(--blue); }
     .unit-meter-price { font-size: 11px; color: #64748b; }
 
     .unit-card-footer {
-      padding: 12px 16px;
-      background: #f8fafc;
-      border-top: 1px solid var(--line);
-      display: flex;
-      gap: 8px;
+      padding: 12px 16px; background: #f8fafc; border-top: 1px solid var(--line);
+      display: flex; gap: 8px;
     }
     .btn-action {
-      flex: 1;
-      height: 38px;
-      border: none;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      text-decoration: none;
+      flex: 1; height: 38px; border: none; border-radius: 8px; font-size: 13px;
+      font-weight: 700; cursor: pointer; display: inline-flex; align-items: center;
+      justify-content: center; gap: 6px; text-decoration: none; transition: all 0.15s;
     }
     .btn-interest { background: var(--blue); color: #fff; }
     .btn-interest:hover { background: #0f52aa; }
     .btn-disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+    .btn-secondary {
+      background: #fff; color: var(--ink); border: 1px solid #cbd6e2;
+    }
+    .btn-secondary:hover { background: #f1f5f9; }
 
-    /* UNITS TABLE VIEW */
+    /* TABLE VIEW */
     .table-card {
-      background: var(--white);
-      border-radius: 14px;
-      border: 1px solid var(--line);
-      overflow: hidden;
-      box-shadow: var(--shadow);
+      background: var(--white); border-radius: 14px; border: 1px solid var(--line);
+      overflow: hidden; box-shadow: var(--shadow);
     }
     .table-wrap { overflow-x: auto; width: 100%; }
-    .table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: left;
-      font-size: 13px;
-    }
+    .table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
     .table th {
-      background: #f1f5f9;
-      padding: 12px 16px;
-      font-weight: 700;
-      color: var(--muted);
-      border-bottom: 1px solid var(--line);
-      text-transform: uppercase;
-      font-size: 11px;
-      letter-spacing: 0.04em;
+      background: #f1f5f9; padding: 12px 14px; font-weight: 700; color: var(--muted);
+      border-bottom: 1px solid var(--line); text-transform: uppercase;
+      font-size: 11px; letter-spacing: 0.04em; white-space: nowrap;
     }
-    .table td {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--line);
-      vertical-align: middle;
-    }
+    .table td { padding: 13px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
     .table tbody tr:hover { background: #f8fafc; }
 
-    /* LIGHTBOX & MODAL */
+    /* MODAL & FORM */
     .modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(16, 30, 53, 0.75);
-      display: none;
-      place-items: center;
-      padding: 20px;
-      z-index: 100;
+      position: fixed; inset: 0; background: rgba(16, 30, 53, 0.75);
+      display: none; place-items: center; padding: 16px; z-index: 100;
       backdrop-filter: blur(4px);
     }
     .modal-overlay.open { display: grid; }
     .modal-card {
-      background: #fff;
-      border-radius: 16px;
-      max-width: 520px;
-      width: 100%;
-      padding: 24px;
-      box-shadow: 0 25px 60px rgba(0,0,0,0.3);
-      position: relative;
-      max-height: 90vh;
-      overflow-y: auto;
+      background: #fff; border-radius: 16px; max-width: 660px; width: 100%;
+      padding: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+      position: relative; max-height: 92vh; overflow-y: auto;
     }
     .modal-close {
-      position: absolute;
-      top: 16px;
-      right: 16px;
-      background: #f1f5f9;
-      border: none;
-      border-radius: 50%;
-      width: 30px;
-      height: 30px;
-      cursor: pointer;
-      font-size: 18px;
-      line-height: 1;
-      color: #64748b;
+      position: absolute; top: 16px; right: 16px; background: #f1f5f9;
+      border: none; border-radius: 50%; width: 32px; height: 32px;
+      cursor: pointer; font-size: 18px; line-height: 1; color: #64748b;
     }
-    .empty-state {
-      text-align: center;
-      padding: 60px 20px;
-      color: var(--muted);
+    .modal-close:hover { background: #e2e8f0; color: var(--navy); }
+
+    .form-section-title {
+      font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--navy); margin: 16px 0 10px; padding-bottom: 6px;
+      border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between;
     }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px;
+    }
+    .f-col-12 { grid-column: span 12; }
+    .f-col-8 { grid-column: span 8; }
+    .f-col-6 { grid-column: span 6; }
+    .f-col-4 { grid-column: span 4; }
+    .f-col-3 { grid-column: span 3; }
+    .form-field label {
+      display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 4px;
+    }
+    .form-input {
+      width: 100%; height: 39px; border: 1px solid #cbd6e2; border-radius: 8px;
+      padding: 0 11px; font-size: 13px; font-family: inherit; color: var(--ink); background: #fff;
+    }
+    .form-textarea {
+      width: 100%; border: 1px solid #cbd6e2; border-radius: 8px;
+      padding: 8px 11px; font-size: 13px; font-family: inherit; color: var(--ink);
+    }
+    .form-error {
+      background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
+      border-radius: 8px; padding: 10px 12px; font-size: 12px; font-weight: 600;
+      margin-top: 12px; display: none;
+    }
+    .form-error.show { display: block; }
+    .contract-extra-toggle {
+      background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 8px;
+      padding: 10px 12px; margin-top: 12px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 700; color: #334155;
+    }
+    .contract-extra-toggle:hover { background: #f1f5f9; }
+    .contract-extra-box {
+      display: none; padding: 12px; background: #f8fafc;
+      border: 1px solid #e2e8f0; border-top: 0; border-radius: 0 0 8px 8px;
+    }
+    .contract-extra-box.open { display: block; }
+    .hidden { display: none !important; }
+
+    .success-box {
+      background: #f0fdf4; border: 1px solid #86efac; border-radius: 12px;
+      padding: 18px; text-align: center;
+    }
+    .success-box h3 { color: #166534; font-size: 18px; margin-bottom: 6px; }
+    .summary-dl {
+      text-align: left; background: #fff; border: 1px solid #dcfce7;
+      border-radius: 8px; padding: 12px; margin: 14px 0; font-size: 12px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .summary-dl div b { color: var(--navy); display: block; font-size: 11px; }
+
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
     .empty-icon { font-size: 48px; margin-bottom: 12px; }
 
     footer {
-      text-align: center;
-      padding: 30px 20px;
-      color: var(--muted);
-      font-size: 13px;
-      border-top: 1px solid var(--line);
-      background: #fff;
+      text-align: center; padding: 30px 20px; color: var(--muted);
+      font-size: 13px; border-top: 1px solid var(--line); background: #fff;
     }
     footer a { color: var(--blue); text-decoration: none; font-weight: 600; }
+
+    @media (max-width: 680px) {
+      .f-col-8, .f-col-6, .f-col-4, .f-col-3 { grid-column: span 12; }
+      .summary-dl { grid-template-columns: 1fr; }
+      .modal-card { padding: 18px 16px; }
+      .view-toggle { margin-left: 0; width: 100%; }
+      .view-btn { flex: 1; }
+      .filter-select { width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -568,6 +431,7 @@
         <span class="tag tag-blue" id="devStage">Em Obras</span>
         <span id="devLocation">📍 Localização</span>
         <span id="devTotalUnits">🏢 Unidades</span>
+        <span class="tag-rule" id="devReservationRule">⏱️ Reserva automática: 24h</span>
       </div>
       <p class="hero-desc" id="devDesc"></p>
     </div>
@@ -575,7 +439,16 @@
 
   <!-- MAIN -->
   <main class="container">
-    
+
+    <!-- LOADING / ERROR STATES -->
+    <div id="loadingBanner" class="state-banner loading show">
+      <span>⏳ Carregando espelho de vendas e verificando validade das reservas...</span>
+    </div>
+    <div id="errorBanner" class="state-banner error">
+      <span id="errorBannerText">Não foi possível atualizar a disponibilidade.</span>
+      <button type="button" class="btn-action btn-secondary" style="flex:0 0 auto;padding:0 14px;height:32px;font-size:12px" id="btnRetryLoad">Tentar novamente</button>
+    </div>
+
     <!-- STATS -->
     <div class="stats-grid">
       <div class="stat-card stat-tot">
@@ -613,7 +486,7 @@
       </div>
       <div class="progress-legend">
         <div class="legend-item"><span class="legend-dot" style="background:#22c55e"></span> Disponíveis</div>
-        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span> Reservadas</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span> Reservadas (com prazo automático)</div>
         <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span> Vendidas</div>
       </div>
     </div>
@@ -621,20 +494,26 @@
     <!-- FILTERS TOOLBAR -->
     <div class="toolbar-card">
       <div class="toolbar-row">
-        <input type="text" id="searchInput" class="search-input" placeholder="🔍 Buscar por número, lote, quadra ou bloco...">
-        <select id="filterBlock" class="filter-select">
-          <option value="">Todos os blocos/quadras</option>
+        <input type="text" id="searchInput" class="search-input" placeholder="🔍 Buscar por quadra, lote, bloco ou número...">
+        <select id="filterBlock" class="filter-select" aria-label="Filtrar por quadra ou bloco">
+          <option value="">Todas as quadras/blocos</option>
         </select>
-        <select id="filterCategory" class="filter-select">
+        <select id="filterLote" class="filter-select" aria-label="Filtrar por lote ou unidade">
+          <option value="">Todos os lotes/unidades</option>
+        </select>
+        <select id="filterCategory" class="filter-select" aria-label="Filtrar por tipologia">
           <option value="">Todas as tipologias</option>
           <option value="lote">Lote / Terreno</option>
           <option value="apartamento">Apartamento</option>
           <option value="casa">Casa</option>
           <option value="casa_condominio">Casa em Condomínio</option>
+          <option value="sobrado">Sobrado</option>
+          <option value="cobertura">Cobertura</option>
           <option value="sala_comercial">Sala Comercial</option>
         </select>
-        <select id="filterSort" class="filter-select">
-          <option value="default">Ordem padrão</option>
+        <select id="filterSort" class="filter-select" aria-label="Ordenar unidades">
+          <option value="quadra_lote_asc">Quadra e Lote (A → Z)</option>
+          <option value="quadra_lote_desc">Quadra e Lote (Z → A)</option>
           <option value="price_asc">Menor valor</option>
           <option value="price_desc">Maior valor</option>
           <option value="area_asc">Menor área</option>
@@ -662,13 +541,13 @@
         <table class="table">
           <thead>
             <tr>
-              <th>Identificador</th>
-              <th>Bloco / Quadra</th>
+              <th id="thBlockLabel">Quadra</th>
+              <th id="thUnitLabel">Lote / Unidade</th>
               <th>Tipologia</th>
               <th>Área Privativa</th>
               <th>Área Total</th>
               <th>Valor (R$)</th>
-              <th>Situação</th>
+              <th>Situação / Prazo</th>
               <th style="text-align: right">Ação</th>
             </tr>
           </thead>
@@ -680,28 +559,166 @@
     <div id="emptyState" class="empty-state" style="display: none">
       <div class="empty-icon">🏢</div>
       <h3>Nenhuma unidade encontrada</h3>
-      <p>Tente ajustar os filtros ou a busca acima para encontrar outras unidades.</p>
+      <p>Tente ajustar os filtros de quadra, lote, situação ou busca acima.</p>
     </div>
 
   </main>
 
-  <!-- MODAL DE CONTATO / INTERESSE -->
-  <div class="modal-overlay" id="interestModal">
+  <!-- MODAL "TENHO INTERESSE" -> FORMULÁRIO DE RESERVA INTEGRADO -->
+  <div class="modal-overlay" id="interestModal" role="dialog" aria-modal="true" aria-labelledby="interestModalTitle">
     <div class="modal-card">
-      <button class="modal-close" id="btnCloseInterest">×</button>
-      <h2 style="font-size:20px;margin-bottom:6px" id="interestModalTitle">Tenho interesse nesta unidade</h2>
-      <p style="font-size:13px;color:#64748b;margin-bottom:16px" id="interestModalSubtitle"></p>
-      
-      <div style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px" id="interestUnitSummary"></div>
+      <button class="modal-close" id="btnCloseInterest" aria-label="Fechar">×</button>
+      <h2 style="font-size:20px;margin-bottom:4px;color:var(--navy)" id="interestModalTitle">Registrar Interesse & Reserva</h2>
+      <p style="font-size:13px;color:#64748b;margin-bottom:14px" id="interestModalSubtitle"></p>
 
-      <div style="display:flex;flex-direction:column;gap:12px">
-        <a id="btnWhatsappDirect" href="#" target="_blank" style="background:#22c55e;color:#fff;text-decoration:none;padding:12px;border-radius:10px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px">
-          💬 Conversar pelo WhatsApp
-        </a>
-        <div style="text-align:center;font-size:11px;color:#64748b">
-          Atendimento direto com a equipe de vendas autorizada.
+      <div style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:14px" id="interestUnitSummary"></div>
+
+      <!-- FORMULÁRIO -->
+      <form id="reservationForm" novalidate>
+        <div class="form-section-title">
+          <span>1. Dados do Cliente / Comprador</span>
+          <span style="font-size:10px;font-weight:600;color:#64748b">* obrigatórios</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-field f-col-12">
+            <label for="resClientName">Nome completo do cliente / lead *</label>
+            <input id="resClientName" class="form-input" required placeholder="Ex.: Maria Aparecida dos Santos" autocomplete="name">
+          </div>
+          <div class="form-field f-col-6">
+            <label for="resClientPhone">Telefone / WhatsApp do cliente *</label>
+            <input id="resClientPhone" class="form-input" type="tel" required placeholder="(11) 99999-9999" autocomplete="tel">
+          </div>
+          <div class="form-field f-col-6">
+            <label for="resClientEmail">E-mail do cliente *</label>
+            <input id="resClientEmail" class="form-input" type="email" required placeholder="cliente@email.com.br" autocomplete="email">
+          </div>
+        </div>
+
+        <!-- DADOS CONTRATUAIS COMPLEMENTARES -->
+        <div class="contract-extra-toggle" id="toggleContractFields">
+          <span>📄 Dados para contrato (CPF, estado civil, endereço) — opcional agora</span>
+          <span id="toggleContractChevron">＋ Expandir</span>
+        </div>
+        <div class="contract-extra-box" id="contractExtraBox">
+          <p style="font-size:11px;color:#64748b;margin-bottom:10px">
+            Estes dados preenchem automaticamente o contrato de compra e venda. Se preferir, podem ser complementados depois pela loteadora/corretor.
+          </p>
+          <div class="form-grid">
+            <div class="form-field f-col-6">
+              <label for="resClientCpf">CPF do cliente</label>
+              <input id="resClientCpf" class="form-input" placeholder="000.000.000-00" maxlength="14">
+            </div>
+            <div class="form-field f-col-6">
+              <label for="resClientRg">RG / Documento</label>
+              <input id="resClientRg" class="form-input" placeholder="00.000.000-0">
+            </div>
+            <div class="form-field f-col-4">
+              <label for="resClientMarital">Estado civil</label>
+              <select id="resClientMarital" class="form-input">
+                <option value="">Selecionar...</option>
+                <option value="solteiro">Solteiro(a)</option>
+                <option value="casado">Casado(a)</option>
+                <option value="uniao_estavel">União Estável</option>
+                <option value="divorciado">Divorciado(a)</option>
+                <option value="viuvo">Viúvo(a)</option>
+              </select>
+            </div>
+            <div class="form-field f-col-4">
+              <label for="resClientProfession">Profissão</label>
+              <input id="resClientProfession" class="form-input" placeholder="Ex.: Engenheiro(a)">
+            </div>
+            <div class="form-field f-col-4">
+              <label for="resClientNationality">Nacionalidade</label>
+              <input id="resClientNationality" class="form-input" value="Brasileiro(a)">
+            </div>
+            <div class="form-field f-col-8">
+              <label for="resClientAddress">Endereço completo (Rua, Nº, Bairro)</label>
+              <input id="resClientAddress" class="form-input" placeholder="Ex.: Rua das Flores, 240 - Centro">
+            </div>
+            <div class="form-field f-col-4">
+              <label for="resClientZip">CEP</label>
+              <input id="resClientZip" class="form-input" placeholder="00000-000" maxlength="9">
+            </div>
+            <div class="form-field f-col-8">
+              <label for="resClientCity">Cidade</label>
+              <input id="resClientCity" class="form-input" placeholder="Ex.: Campinas">
+            </div>
+            <div class="form-field f-col-4">
+              <label for="resClientState">UF</label>
+              <input id="resClientState" class="form-input" maxlength="2" placeholder="SP">
+            </div>
+            <div class="form-field f-col-6 spouse-field hidden">
+              <label for="resSpouseName">Nome do cônjuge</label>
+              <input id="resSpouseName" class="form-input" placeholder="Nome completo do cônjuge">
+            </div>
+            <div class="form-field f-col-6 spouse-field hidden">
+              <label for="resSpouseCpf">CPF do cônjuge</label>
+              <input id="resSpouseCpf" class="form-input" placeholder="000.000.000-00" maxlength="14">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section-title">
+          <span>2. Imobiliária & Corretor Responsável</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-field f-col-6">
+            <label for="resAgencyName">Imobiliária *</label>
+            <input id="resAgencyName" class="form-input" required placeholder="Ex.: Imobiliária Horizonte">
+          </div>
+          <div class="form-field f-col-6">
+            <label for="resBrokerName">Corretor responsável *</label>
+            <input id="resBrokerName" class="form-input" required placeholder="Ex.: João Carlos Pereira">
+          </div>
+          <div class="form-field f-col-6">
+            <label for="resBrokerPhone">Telefone do corretor ou imobiliária *</label>
+            <input id="resBrokerPhone" class="form-input" type="tel" required placeholder="(11) 98888-7777">
+          </div>
+          <div class="form-field f-col-6">
+            <label for="resBrokerCreci">CRECI (opcional)</label>
+            <input id="resBrokerCreci" class="form-input" placeholder="Ex.: CRECI-SP 123456-F">
+          </div>
+          <div class="form-field f-col-12">
+            <label for="resNotes">Observações / condições da proposta (opcional)</label>
+            <textarea id="resNotes" class="form-textarea" rows="2" placeholder="Ex.: Cliente pretende dar 20% de entrada e financiar em 180 meses."></textarea>
+          </div>
+        </div>
+
+        <div id="resFormError" class="form-error" role="alert"></div>
+
+        <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px">
+          <button type="submit" id="btnSubmitReservation" class="btn-action btn-interest" style="height:44px;font-size:14px">
+            ✅ Confirmar Interesse e Reservar Unidade
+          </button>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:6px;border-top:1px solid #f1f5f9">
+            <span style="font-size:11px;color:#64748b">
+              A unidade será reservada automaticamente pelo prazo configurado.
+            </span>
+            <a id="btnWhatsappSecondary" href="#" target="_blank" style="font-size:12px;color:#15803d;font-weight:700;text-decoration:none">
+              💬 Dúvidas? Falar no WhatsApp (secundário)
+            </a>
+          </div>
+        </div>
+      </form>
+
+      <!-- CONFIRMAÇÃO APÓS RESERVA -->
+      <div id="reservationSuccessPanel" class="hidden">
+        <div class="success-box">
+          <div style="font-size:36px;margin-bottom:6px">✅</div>
+          <h3>Reserva Registrada com Sucesso!</h3>
+          <p style="font-size:13px;color:#166534" id="resSuccessHeadline"></p>
+          <div class="summary-dl" id="resSuccessSummary"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px">
+            <button type="button" id="btnCloseAfterSuccess" class="btn-action btn-interest" style="flex:1;min-width:160px">
+              Voltar ao Espelho
+            </button>
+            <a id="btnWhatsappReceipt" href="#" target="_blank" class="btn-action btn-secondary" style="flex:1;min-width:160px;color:#15803d;border-color:#86efac">
+              💬 Enviar resumo no WhatsApp
+            </a>
+          </div>
         </div>
       </div>
+
     </div>
   </div>
 
@@ -716,14 +733,16 @@
 
   <!-- FOOTER -->
   <footer>
-    <p>Espelho oficial de consulta pública de unidades e disponibilidade · Atualizado em tempo real.</p>
+    <p>Espelho oficial de consulta de unidades e reservas · Atualizado em tempo real com proteção de privacidade.</p>
     <p style="font-size: 11px; margin-top: 4px; opacity: 0.8">Tecnologia fornecida por <a href="./index.html">CalcuLar</a></p>
   </footer>
 
   <script src="./supabase-config.js"></script>
   <script>
     const cfg = window.CALCULAR_SUPABASE || {};
+    const ADMIN_STORE_KEY = 'calcular_admin_store_v1';
     const currency = n => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(n) || 0);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     const labelCategory = {
       apartamento: 'Apartamento',
@@ -735,6 +754,7 @@
       studio: 'Studio / Kitnet',
       sala_comercial: 'Sala Comercial',
       galpao: 'Galpão',
+      padrao: 'Padrão',
       outro: 'Outro'
     };
 
@@ -748,58 +768,264 @@
 
     let allUnits = [];
     let currentDev = null;
+    let currentDataSource = 'local'; // 'remote' | 'local'
     let selectedStatusFilter = '';
-    let currentViewMode = 'grid'; // 'grid' | 'table'
+    let currentViewMode = 'grid';
+    let activeModalUnit = null;
 
     function getParam(key) {
       return new URLSearchParams(window.location.search).get(key);
     }
 
     // -------------------------------------------------------------------------
-    // CARREGAMENTO DE DADOS (SUPABASE REMOTO COM FALLBACK OFFLINE LOCAL)
+    // HELPERS DE QUADRA / LOTE E RÓTULOS CONFIGURÁVEIS POR EMPREENDIMENTO
+    // -------------------------------------------------------------------------
+    function getDevLabels(dev) {
+      const pt = dev?.product_type || 'loteamento';
+      const defaultBlock = (pt === 'imovel') ? 'Torre' : (pt === 'comercial' ? 'Bloco' : 'Quadra');
+      const defaultUnit = (pt === 'imovel') ? 'Apartamento' : (pt === 'casa' ? 'Casa' : (pt === 'comercial' ? 'Sala' : 'Lote'));
+      return {
+        blockLabel: (dev?.block_label || defaultBlock).trim(),
+        unitLabel: (dev?.unit_label || defaultUnit).trim()
+      };
+    }
+
+    function extractQuadra(u) {
+      if (u.quadra && String(u.quadra).trim()) return String(u.quadra).trim();
+      const raw = String(u.block || '').trim();
+      if (!raw) return '';
+      return raw.replace(/^(quadra|qd\.?|bloco|bl\.?|torre)\s*/i, '').trim() || raw;
+    }
+
+    function extractLote(u) {
+      if (u.lote && String(u.lote).trim()) return String(u.lote).trim();
+      const raw = String(u.unit_number || '').trim();
+      if (!raw) return '';
+      return raw.replace(/^(lote|lt\.?|apto\.?|apartamento|casa|unidade|unid\.?|sala)\s*/i, '').trim() || raw;
+    }
+
+    function prefixLabel(label, value) {
+      if (!value) return '';
+      const cleanVal = String(value).trim();
+      const rx = new RegExp('^' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+      if (rx.test(cleanVal)) return cleanVal;
+      // Também não duplicar se já começar com Quadra/Torre/Bloco/Lote/Apto/Casa
+      if (/^(quadra|bloco|torre|setor|lote|apto\.?|apartamento|casa|sala|unidade)\b/i.test(cleanVal)) return cleanVal;
+      return `${label} ${cleanVal}`;
+    }
+
+    function formatUnitDisplay(u, dev) {
+      const { blockLabel, unitLabel } = getDevLabels(dev);
+      const qVal = extractQuadra(u);
+      const lVal = extractLote(u);
+      const qText = qVal ? prefixLabel(blockLabel, qVal) : '';
+      const lText = lVal ? prefixLabel(unitLabel, lVal) : (u.unit_number || 'Unidade');
+      return {
+        quadraRaw: qVal,
+        loteRaw: lVal,
+        quadraFormatted: qText || 'Geral',
+        loteFormatted: lText,
+        fullLabel: qText ? `${qText} · ${lText}` : lText,
+        blockLabel,
+        unitLabel
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // CONTADOR DE EXPIRAÇÃO E EXPIRAÇÃO AUTOMÁTICA LOCAL
+    // -------------------------------------------------------------------------
+    function formatRemainingTime(expiresAtIso) {
+      if (!expiresAtIso) return null;
+      const exp = new Date(expiresAtIso).getTime();
+      if (isNaN(exp)) return null;
+      const diffMs = exp - Date.now();
+      if (diffMs <= 0) return { expired: true, text: 'Expirando...', expStr: '' };
+      const totalMin = Math.floor(diffMs / 60000);
+      const hrs = Math.floor(totalMin / 60);
+      const mins = totalMin % 60;
+      const expDate = new Date(exp);
+      const expStr = expDate.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      return {
+        expired: false,
+        text: hrs > 0 ? `${hrs}h ${String(mins).padStart(2, '0')}m` : `${mins} min`,
+        expStr
+      };
+    }
+
+    function expireLocalOverdueReservations() {
+      try {
+        const raw = localStorage.getItem(ADMIN_STORE_KEY);
+        if (!raw) return false;
+        const store = JSON.parse(raw);
+        let changed = false;
+        const nowIso = new Date().toISOString();
+        const nowMs = Date.now();
+
+        store.unit_reservations = store.unit_reservations || [];
+        store.unit_status_history = store.unit_status_history || [];
+
+        store.unit_reservations.forEach(r => {
+          if (r.status === 'ativa' && r.expires_at && new Date(r.expires_at).getTime() <= nowMs) {
+            r.status = 'expirada';
+            r.expired_at = nowIso;
+            r.updated_at = nowIso;
+            const u = (store.units || []).find(x => String(x.id) === String(r.unit_id));
+            if (u && u.status === 'reservada') {
+              u.status = 'disponivel';
+              u.reserved_until = null;
+              u.updated_at = nowIso;
+              store.unit_status_history.unshift({
+                id: `ush-exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                organization_id: store.org?.id || 'admin-org',
+                unit_id: u.id,
+                previous_status: 'reservada',
+                new_status: 'disponivel',
+                event_type: 'expirada',
+                customer_id: r.customer_id || null,
+                reservation_id: r.id,
+                notes: `Reserva expirada automaticamente após ${r.duration_hours || 24}h. Cliente: ${r.client_name || '—'} | Corretor: ${r.broker_name || '—'}.`,
+                changed_by: null,
+                actor_label: 'sistema',
+                changed_at: nowIso
+              });
+            }
+            changed = true;
+          }
+        });
+
+        // Também verificar unidades reservadas com reserved_until expirado sem registro explícito
+        (store.units || []).forEach(u => {
+          if (u.status === 'reservada' && u.reserved_until && new Date(u.reserved_until).getTime() <= nowMs) {
+            const hasConfirmed = store.unit_reservations.some(r => String(r.unit_id) === String(u.id) && r.status === 'confirmada');
+            if (!hasConfirmed) {
+              u.status = 'disponivel';
+              u.reserved_until = null;
+              u.updated_at = nowIso;
+              changed = true;
+            }
+          }
+        });
+
+        if (changed) {
+          localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify(store));
+        }
+        return changed;
+      } catch (err) {
+        console.warn('Erro ao checar expirações locais:', err);
+        return false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // VALIDAÇÕES (TELEFONE, E-MAIL, CPF) E MÁSCARAS
+    // -------------------------------------------------------------------------
+    function onlyDigits(s) { return String(s || '').replace(/\D/g, ''); }
+
+    function isValidEmail(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
+    }
+
+    function isValidPhone(phone) {
+      const d = onlyDigits(phone);
+      return d.length >= 10 && d.length <= 15;
+    }
+
+    function isValidCpf(cpf) {
+      const c = onlyDigits(cpf);
+      if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+      let sum = 0;
+      for (let i = 0; i < 9; i++) sum += parseInt(c.charAt(i)) * (10 - i);
+      let rev = 11 - (sum % 11);
+      if (rev >= 10) rev = 0;
+      if (rev !== parseInt(c.charAt(9))) return false;
+      sum = 0;
+      for (let i = 0; i < 10; i++) sum += parseInt(c.charAt(i)) * (11 - i);
+      rev = 11 - (sum % 11);
+      if (rev >= 10) rev = 0;
+      return rev === parseInt(c.charAt(10));
+    }
+
+    function maskPhone(el) {
+      let d = onlyDigits(el.value).slice(0, 11);
+      if (d.length > 10) el.value = `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+      else if (d.length > 6) el.value = `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
+      else if (d.length > 2) el.value = `(${d.slice(0,2)}) ${d.slice(2)}`;
+      else el.value = d;
+    }
+
+    function maskCpf(el) {
+      let d = onlyDigits(el.value).slice(0, 11);
+      if (d.length > 9) el.value = `${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6,9)}-${d.slice(9)}`;
+      else if (d.length > 6) el.value = `${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6)}`;
+      else if (d.length > 3) el.value = `${d.slice(0,3)}.${d.slice(3)}`;
+      else el.value = d;
+    }
+
+    function maskCep(el) {
+      let d = onlyDigits(el.value).slice(0, 8);
+      el.value = d.length > 5 ? `${d.slice(0,5)}-${d.slice(5)}` : d;
+    }
+
+    // -------------------------------------------------------------------------
+    // CARREGAMENTO DE DADOS (SUPABASE REMOTO + FALLBACK OFFLINE LOCAL)
     // -------------------------------------------------------------------------
     const DEFAULT_SEED_DATA = {
       dev: {
-        id: 'deal-1',
-        name: 'Residencial Jardim das Flores',
-        product_type: 'imovel',
-        stage: 'em_obras',
-        address: 'Av. das Flores, 1200',
-        city: 'São Paulo',
+        id: 'deal-2',
+        name: 'Loteamento Bosque Real',
+        product_type: 'loteamento',
+        stage: 'lancamento',
+        address: 'Estrada das Palmeiras, km 4',
+        city: 'Campinas',
         state: 'SP',
-        description: 'Condomínio fechado com lazer completo, segurança 24h e infraestrutura moderna.',
+        description: 'Loteamento planejado com infraestrutura completa, áreas verdes preservadas e reserva online.',
         units_count: 4,
-        reference_value: 450000,
-        company_name: 'CalcuLar Incorporações',
+        reference_value: 180000,
+        reservation_duration_hours: 24,
+        block_label: 'Quadra',
+        unit_label: 'Lote',
+        company_name: 'CalcuLar Gestão Imobiliária',
         brand_color: '#1468d4'
       },
       units: [
-        { id: 'unit-1', development_id: 'deal-1', block: 'Torre A', unit_number: 'Apto 101', category: 'apartamento', area_built: 68.5, area_total: 82.0, base_price: 380000, price_per_meter: 5547.45, status: 'disponivel', allow_fractional: false, features: { bedrooms: 2, suites: 1, parking: 1 }, notes: 'Sol da manhã com varanda gourmet.' },
-        { id: 'unit-2', development_id: 'deal-1', block: 'Torre A', unit_number: 'Apto 102', category: 'apartamento', area_built: 85.0, area_total: 104.0, base_price: 495000, price_per_meter: 5823.53, status: 'reservada', allow_fractional: false, features: { bedrooms: 3, suites: 1, parking: 2 }, notes: 'Unidade de canto em processo de proposta.' },
-        { id: 'unit-3', development_id: 'deal-1', block: 'Torre B', unit_number: 'Apto 201', category: 'apartamento', area_built: 68.5, area_total: 82.0, base_price: 390000, price_per_meter: 5693.43, status: 'vendida', allow_fractional: false, features: { bedrooms: 2, suites: 1, parking: 1 }, notes: 'Vendida no lançamento.' },
-        { id: 'unit-4', development_id: 'deal-1', block: 'Quadra L', unit_number: 'Lote 14', category: 'lote', area_built: null, area_total: 250.0, base_price: 150000, price_per_meter: 600.00, status: 'disponivel', allow_fractional: true, min_fractional_area: 125.0, notes: 'Lote plano pronto para construir, permite compra fracionada.' }
+        { id: 'unit-3', development_id: 'deal-2', quadra: 'B', lote: '14', block: 'Quadra B', unit_number: 'Lote 14', category: 'lote', area_built: null, area_total: 250.0, base_price: 180000, price_per_meter: 720.0, status: 'disponivel', allow_fractional: true, min_fractional_area: 125.0 },
+        { id: 'unit-4', development_id: 'deal-2', quadra: 'B', lote: '15', block: 'Quadra B', unit_number: 'Lote 15', category: 'lote', area_built: null, area_total: 300.0, base_price: 216000, price_per_meter: 720.0, status: 'vendida', allow_fractional: false },
+        { id: 'unit-seed-5', development_id: 'deal-2', quadra: '3', lote: '12', block: 'Quadra 3', unit_number: 'Lote 12', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-seed-6', development_id: 'deal-2', quadra: '3', lote: '13', block: 'Quadra 3', unit_number: 'Lote 13', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'reservada', reserved_until: new Date(Date.now() + 20 * 3600 * 1000).toISOString(), allow_fractional: false }
       ]
     };
 
+    const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ''));
+
     async function fetchAvailabilityData() {
       const devId = getParam('id') || getParam('dev');
+      expireLocalOverdueReservations();
 
       function getLocalStoreData() {
-        const rawStore = localStorage.getItem('calcular_admin_store_v1');
+        const rawStore = localStorage.getItem(ADMIN_STORE_KEY);
         if (rawStore) {
           try {
             const store = JSON.parse(rawStore);
-            const dev = devId 
+            const dev = devId
               ? (store.deals || []).find(d => String(d.id) === String(devId))
               : (store.deals || [])[0];
 
             if (dev) {
-              const units = (store.units || []).filter(u => String(u.development_id) === String(dev.id));
+              const units = (store.units || [])
+                .filter(u => String(u.development_id) === String(dev.id) && u.active !== false)
+                .map(u => {
+                  // Remover campos privados/PII ao expor no espelho público
+                  const { notes, ...safeUnit } = u;
+                  return safeUnit;
+                });
               return {
+                source: 'local',
                 dev: {
                   ...dev,
+                  reservation_duration_hours: dev.reservation_duration_hours || store.org?.default_reservation_hours || 24,
                   company_name: store.org?.name || 'CalcuLar',
-                  brand_color: store.org?.brand_color || '#1468d4'
+                  brand_color: store.org?.brand_color || '#1468d4',
+                  logo_url: store.org?.brand_logo_data_url || null
                 },
                 units
               };
@@ -811,87 +1037,101 @@
         return null;
       }
 
-      // 1. Se o ID for de formato local ou se existir no localStorage, usar imediatamente
-      const local = getLocalStoreData();
-      if (local && (!devId || devId.startsWith('deal-') || local.units.length > 0)) {
-        return local;
-      }
-
-      // 2. Tentar carregar do Supabase remoto se configurado e com ID remoto
-      if (cfg.url && cfg.key && devId && !devId.startsWith('deal-')) {
+      // 1. Tentar Supabase remoto se o ID for UUID válido e Supabase estiver configurado
+      if (cfg.url && cfg.key && devId && isUuid(devId)) {
         try {
           const endpoint = cfg.url.replace(/\/$/, '');
-          const headers = {
-            apikey: cfg.key,
-            Authorization: 'Bearer ' + cfg.key
-          };
-
+          const headers = { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key };
           const rpcRes = await fetch(`${endpoint}/rest/v1/rpc/get_public_development_units`, {
             method: 'POST',
             headers: { ...headers, 'Content-Type': 'application/json' },
             body: JSON.stringify({ p_dev_id: devId })
           });
-
           if (rpcRes.ok) {
             const data = await rpcRes.json();
             if (data && data.development && !data.error) {
               return {
+                source: 'remote',
                 dev: data.development,
                 units: data.units || []
               };
             }
           }
-
-          const dRes = await fetch(`${endpoint}/rest/v1/developments?id=eq.${devId}&select=*`, { headers });
-          if (dRes.ok) {
-            const dRows = await dRes.json();
-            if (dRows.length) {
-              const uRes = await fetch(`${endpoint}/rest/v1/units?development_id=eq.${devId}&select=*&order=block.asc,unit_number.asc`, { headers });
-              const uRows = uRes.ok ? await uRes.json() : [];
-              return { dev: dRows[0], units: uRows };
-            }
-          }
         } catch (e) {
-          console.warn('Erro ao consultar Supabase remoto, usando dados de fallback:', e);
+          console.warn('Erro ao consultar Supabase remoto, usando fallback local:', e);
         }
       }
 
-      // 3. Fallback no local store ou nos dados semente
-      return local || DEFAULT_SEED_DATA;
+      // 2. Store local ou dados semente
+      const local = getLocalStoreData();
+      if (local) return local;
+      return { source: 'local', ...DEFAULT_SEED_DATA };
     }
 
     // -------------------------------------------------------------------------
     // RENDERIZAÇÃO DA PÁGINA
     // -------------------------------------------------------------------------
-    function renderPage(dev, units) {
+    function renderPage(dev, units, source) {
       currentDev = dev;
       allUnits = units || [];
+      currentDataSource = source || 'local';
 
-      // Informações do Empreendimento
+      const labels = getDevLabels(dev);
+      const durationHours = Number(dev.reservation_duration_hours) || 24;
+
       document.title = `${dev.name} · Disponibilidade e Espelho de Vendas`;
       document.getElementById('devName').textContent = dev.name;
       document.getElementById('devStage').textContent = labelStage[dev.stage] || dev.stage || 'Em Obras';
       document.getElementById('devLocation').textContent = `📍 ${dev.address ? dev.address + ' · ' : ''}${dev.city || '—'} / ${dev.state || '—'}`;
       document.getElementById('devTotalUnits').textContent = `🏢 ${allUnits.length} unidades`;
-      document.getElementById('devDesc').textContent = dev.description || 'Confira abaixo todas as unidades disponíveis, metragens e valores atualizados em tempo real.';
-      document.getElementById('companyBrandTitle').innerHTML = dev.company_name ? `${dev.company_name}` : 'Calcu<span>Lar</span>';
+      document.getElementById('devReservationRule').textContent = `⏱️ Reserva online: ${durationHours}h automáticas`;
+      document.getElementById('devDesc').textContent = dev.description || 'Confira abaixo todas as unidades disponíveis, quadras, lotes, metragens e valores atualizados em tempo real.';
+      document.getElementById('companyBrandTitle').innerHTML = dev.company_name ? esc(dev.company_name) : 'Calcu<span>Lar</span>';
 
+      if (dev.logo_url) {
+        document.getElementById('brandLogo').src = dev.logo_url;
+      }
       if (dev.brand_color) {
         document.documentElement.style.setProperty('--blue', dev.brand_color);
       }
 
-      // Popular Blocos / Quadras no filtro
-      const blocks = Array.from(new Set(allUnits.map(u => u.block).filter(Boolean))).sort();
+      // Atualizar rótulos dinâmicos de cabeçalho e filtros
+      document.getElementById('thBlockLabel').textContent = labels.blockLabel;
+      document.getElementById('thUnitLabel').textContent = labels.unitLabel;
+      document.getElementById('searchInput').placeholder = `🔍 Buscar por ${labels.blockLabel.toLowerCase()}, ${labels.unitLabel.toLowerCase()} ou tipologia...`;
+
+      // Popular filtro de Quadra/Bloco
+      const quadras = Array.from(new Set(allUnits.map(u => extractQuadra(u)).filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
       const blockSelect = document.getElementById('filterBlock');
       const curBlockVal = blockSelect.value;
-      blockSelect.innerHTML = '<option value="">Todos os blocos/quadras</option>' + blocks.map(b => `<option value="${b}">${b}</option>`).join('');
-      blockSelect.value = curBlockVal;
+      blockSelect.innerHTML = `<option value="">Todas as ${esc(labels.blockLabel)}s</option>` +
+        quadras.map(q => `<option value="${esc(q)}">${esc(prefixLabel(labels.blockLabel, q))}</option>`).join('');
+      if (quadras.includes(curBlockVal)) blockSelect.value = curBlockVal;
 
-      // Atualizar Métricas e Progresso
+      // Popular filtro de Lote/Unidade conforme quadra selecionada
+      populateLoteFilter();
+
       updateMetrics();
-
-      // Renderizar Unidades
       renderFilteredUnits();
+    }
+
+    function populateLoteFilter() {
+      const labels = getDevLabels(currentDev);
+      const selectedQuadra = document.getElementById('filterBlock').value;
+      const loteSelect = document.getElementById('filterLote');
+      const curLoteVal = loteSelect.value;
+
+      const candidateUnits = selectedQuadra
+        ? allUnits.filter(u => extractQuadra(u) === selectedQuadra)
+        : allUnits;
+
+      const lotes = Array.from(new Set(candidateUnits.map(u => extractLote(u)).filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+
+      loteSelect.innerHTML = `<option value="">Todos os ${esc(labels.unitLabel)}s</option>` +
+        lotes.map(l => `<option value="${esc(l)}">${esc(prefixLabel(labels.unitLabel, l))}</option>`).join('');
+      if (lotes.includes(curLoteVal)) loteSelect.value = curLoteVal;
     }
 
     function updateMetrics() {
@@ -926,19 +1166,20 @@
 
     function getFilteredUnits() {
       const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
-      const block = document.getElementById('filterBlock').value;
+      const selQuadra = document.getElementById('filterBlock').value;
+      const selLote = document.getElementById('filterLote').value;
       const cat = document.getElementById('filterCategory').value;
       const sort = document.getElementById('filterSort').value;
 
       return allUnits.filter(u => {
         if (selectedStatusFilter && u.status !== selectedStatusFilter) return false;
-        if (block && u.block !== block) return false;
+        const disp = formatUnitDisplay(u, currentDev);
+        if (selQuadra && disp.quadraRaw !== selQuadra) return false;
+        if (selLote && disp.loteRaw !== selLote) return false;
         if (cat && u.category !== cat) return false;
         if (query) {
-          const matchNum = String(u.unit_number || '').toLowerCase().includes(query);
-          const matchBlk = String(u.block || '').toLowerCase().includes(query);
-          const matchCat = (labelCategory[u.category] || '').toLowerCase().includes(query);
-          if (!matchNum && !matchBlk && !matchCat) return false;
+          const hay = `${disp.fullLabel} ${disp.quadraRaw} ${disp.loteRaw} ${u.block || ''} ${u.unit_number || ''} ${labelCategory[u.category] || ''}`.toLowerCase();
+          if (!hay.includes(query)) return false;
         }
         return true;
       }).sort((a, b) => {
@@ -948,9 +1189,13 @@
         const areaB = Number(b.area_built) || Number(b.area_total) || 0;
         if (sort === 'area_asc') return areaA - areaB;
         if (sort === 'area_desc') return areaB - areaA;
-        // Default: sort by block then unit number
-        if ((a.block || '') !== (b.block || '')) return (a.block || '').localeCompare(b.block || '');
-        return String(a.unit_number || '').localeCompare(String(b.unit_number || ''), undefined, { numeric: true });
+
+        const qA = extractQuadra(a), qB = extractQuadra(b);
+        const lA = extractLote(a), lB = extractLote(b);
+        const cmpQ = qA.localeCompare(qB, 'pt-BR', { numeric: true });
+        const cmpL = lA.localeCompare(lB, 'pt-BR', { numeric: true });
+        const cmp = cmpQ !== 0 ? cmpQ : cmpL;
+        return sort === 'quadra_lote_desc' ? -cmp : cmp;
       });
     }
 
@@ -974,28 +1219,40 @@
         document.getElementById('unitsTableContainer').style.display = 'none';
 
         gridContainer.innerHTML = filtered.map(u => {
+          const disp = formatUnitDisplay(u, currentDev);
           const stClass = `st-${u.status || 'disponivel'}`;
           const stLabel = u.status === 'disponivel' ? 'Disponível' : (u.status === 'reservada' ? 'Reservada' : (u.status === 'vendida' ? 'Vendida' : 'Bloqueada'));
           const areaBuilt = u.area_built ? `${Number(u.area_built).toFixed(2)} m²` : '—';
           const areaTotal = u.area_total ? `${Number(u.area_total).toFixed(2)} m²` : '—';
           const coverImg = (u.images && u.images[0]?.url) ? u.images[0].url : '';
           const isDisp = u.status === 'disponivel';
+          const timerInfo = (u.status === 'reservada' && u.reserved_until) ? formatRemainingTime(u.reserved_until) : null;
 
           return `
-            <div class="unit-card">
-              ${coverImg ? `<img src="${coverImg}" class="unit-img-thumb" onclick="openLightbox('${coverImg}', '${esc(u.unit_number)}')">` : ''}
+            <div class="unit-card" data-unit-id="${esc(u.id)}">
+              ${coverImg ? `<img src="${esc(coverImg)}" class="unit-img-thumb" onclick="openLightbox('${esc(coverImg)}', '${esc(disp.fullLabel)}')">` : ''}
               <div class="unit-card-header">
                 <div>
-                  <div class="unit-id">${esc(u.unit_number)}</div>
-                  <div class="unit-block">${esc(u.block || 'Geral')}</div>
+                  <div class="unit-id">${esc(disp.fullLabel)}</div>
+                  <div class="unit-block">${esc(disp.quadraFormatted)} · ${labelCategory[u.category] || esc(u.category)}</div>
                 </div>
                 <span class="unit-status-tag ${stClass}">${stLabel}</span>
               </div>
+              ${timerInfo ? `
+                <div class="reservation-timer-box">
+                  <span>⏳ Expira em ${esc(timerInfo.text)}</span>
+                  ${timerInfo.expStr ? `<span class="exp-dt">até ${esc(timerInfo.expStr)}</span>` : ''}
+                </div>
+              ` : ''}
               <div class="unit-card-body">
                 <div class="unit-specs">
                   <div class="unit-spec-item">
-                    <div class="unit-spec-label">Tipologia</div>
-                    <div class="unit-spec-val">${labelCategory[u.category] || esc(u.category)}</div>
+                    <div class="unit-spec-label">${esc(disp.blockLabel)}</div>
+                    <div class="unit-spec-val">${esc(disp.quadraFormatted)}</div>
+                  </div>
+                  <div class="unit-spec-item">
+                    <div class="unit-spec-label">${esc(disp.unitLabel)}</div>
+                    <div class="unit-spec-val">${esc(disp.loteFormatted)}</div>
                   </div>
                   <div class="unit-spec-item">
                     <div class="unit-spec-label">Área Privativa</div>
@@ -1005,27 +1262,23 @@
                     <div class="unit-spec-label">Área Total</div>
                     <div class="unit-spec-val">${areaTotal}</div>
                   </div>
-                  <div class="unit-spec-item">
-                    <div class="unit-spec-label">Fracionável</div>
-                    <div class="unit-spec-val">${u.allow_fractional ? 'Sim' : 'Não'}</div>
-                  </div>
                 </div>
                 <div class="unit-price-box">
                   <div>
                     <div class="unit-price-label">Valor de Tabela</div>
-                    <div class="unit-meter-price">${u.price_per_meter ? currency(u.price_per_meter)+'/m²' : ''}</div>
+                    <div class="unit-meter-price">${u.price_per_meter ? currency(u.price_per_meter) + '/m²' : ''}</div>
                   </div>
                   <div class="unit-price-val">${currency(u.base_price)}</div>
                 </div>
               </div>
               <div class="unit-card-footer">
                 ${isDisp ? `
-                  <button class="btn-action btn-interest" onclick="openInterestModal('${u.id}')">
-                    💬 Tenho Interesse
+                  <button class="btn-action btn-interest" onclick="openInterestModal('${esc(u.id)}')">
+                    📝 Tenho Interesse
                   </button>
                 ` : `
                   <button class="btn-action btn-disabled" disabled>
-                    ${stLabel}
+                    ${u.status === 'reservada' ? '⏳ Unidade Reservada' : stLabel}
                   </button>
                 `}
               </div>
@@ -1037,26 +1290,31 @@
         document.getElementById('unitsTableContainer').style.display = 'block';
 
         tableBody.innerHTML = filtered.map(u => {
+          const disp = formatUnitDisplay(u, currentDev);
           const stClass = `st-${u.status || 'disponivel'}`;
           const stLabel = u.status === 'disponivel' ? 'Disponível' : (u.status === 'reservada' ? 'Reservada' : (u.status === 'vendida' ? 'Vendida' : 'Bloqueada'));
           const isDisp = u.status === 'disponivel';
+          const timerInfo = (u.status === 'reservada' && u.reserved_until) ? formatRemainingTime(u.reserved_until) : null;
 
           return `
             <tr>
-              <td><strong>${esc(u.unit_number)}</strong></td>
-              <td>${esc(u.block || '—')}</td>
+              <td><strong>${esc(disp.quadraFormatted)}</strong></td>
+              <td><strong>${esc(disp.loteFormatted)}</strong></td>
               <td>${labelCategory[u.category] || esc(u.category)}</td>
-              <td>${u.area_built ? Number(u.area_built).toFixed(2)+' m²' : '—'}</td>
-              <td>${u.area_total ? Number(u.area_total).toFixed(2)+' m²' : '—'}</td>
+              <td>${u.area_built ? Number(u.area_built).toFixed(2) + ' m²' : '—'}</td>
+              <td>${u.area_total ? Number(u.area_total).toFixed(2) + ' m²' : '—'}</td>
               <td><b>${currency(u.base_price)}</b></td>
-              <td><span class="unit-status-tag ${stClass}">${stLabel}</span></td>
+              <td>
+                <span class="unit-status-tag ${stClass}">${stLabel}</span>
+                ${timerInfo ? `<div style="font-size:11px;color:#92400e;font-weight:700;margin-top:3px">⏳ ${esc(timerInfo.text)} (${esc(timerInfo.expStr)})</div>` : ''}
+              </td>
               <td style="text-align: right">
                 ${isDisp ? `
-                  <button class="btn-action btn-interest" style="height:32px;padding:0 12px;font-size:12px" onclick="openInterestModal('${u.id}')">
-                    💬 Falar
+                  <button class="btn-action btn-interest" style="height:32px;padding:0 12px;font-size:12px" onclick="openInterestModal('${esc(u.id)}')">
+                    📝 Tenho Interesse
                   </button>
                 ` : `
-                  <span style="color:#94a3b8;font-size:12px">—</span>
+                  <span style="color:#94a3b8;font-size:12px">${stLabel}</span>
                 `}
               </td>
             </tr>
@@ -1065,37 +1323,327 @@
       }
     }
 
-    function esc(s) {
-      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    }
-
     // -------------------------------------------------------------------------
-    // MODAIS DE CONTATO E LIGHTBOX
+    // MODAL "TENHO INTERESSE" -> RESERVA INTEGRADA
     // -------------------------------------------------------------------------
     function openInterestModal(unitId) {
-      const unit = allUnits.find(u => u.id === unitId);
+      const unit = allUnits.find(u => String(u.id) === String(unitId));
       if (!unit || !currentDev) return;
 
-      document.getElementById('interestModalTitle').textContent = `${unit.unit_number} (${labelCategory[unit.category] || unit.category})`;
-      document.getElementById('interestModalSubtitle').textContent = `Empreendimento ${currentDev.name} · ${unit.block || 'Quadra/Torre Geral'}`;
-      
-      const summaryHtml = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <span>Área: <b>${unit.area_built ? Number(unit.area_built).toFixed(2)+' m²' : (unit.area_total ? Number(unit.area_total).toFixed(2)+' m²' : '—')}</b></span>
-          <span style="font-size:16px;font-weight:800;color:#1468d4">${currency(unit.base_price)}</span>
+      if (unit.status !== 'disponivel') {
+        alert('Esta unidade não está mais disponível para reserva.');
+        return;
+      }
+
+      activeModalUnit = unit;
+      const disp = formatUnitDisplay(unit, currentDev);
+      const durationHours = Number(currentDev.reservation_duration_hours) || 24;
+
+      document.getElementById('interestModalTitle').textContent = `Reservar ${disp.fullLabel}`;
+      document.getElementById('interestModalSubtitle').textContent = `${currentDev.name} · ${labelCategory[unit.category] || unit.category}`;
+
+      const areaDisplay = unit.area_total ? `${Number(unit.area_total).toFixed(2)} m²` : (unit.area_built ? `${Number(unit.area_built).toFixed(2)} m²` : '—');
+      document.getElementById('interestUnitSummary').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+          <div>
+            <span style="font-size:12px;color:#64748b">${esc(disp.fullLabel)} · Área: <b>${areaDisplay}</b></span>
+          </div>
+          <span style="font-size:17px;font-weight:800;color:var(--blue)">${currency(unit.base_price)}</span>
         </div>
-        <div style="font-size:11px;color:#64748b">
-          Situação: <b style="color:#15803d">DISPONÍVEL</b> para proposta ou reserva imediata.
+        <div style="font-size:11px;color:#166534;background:#dcfce7;padding:6px 10px;border-radius:6px;font-weight:700">
+          ⏱️ Ao enviar, esta unidade será reservada automaticamente por <b>${durationHours} horas</b>.
         </div>
       `;
-      document.getElementById('interestUnitSummary').innerHTML = summaryHtml;
 
-      const whatsappMsg = encodeURIComponent(
-        `Olá! Vi o espelho de vendas do empreendimento *${currentDev.name}* e tenho interesse na unidade *${unit.unit_number}* (${unit.block || ''}) no valor de ${currency(unit.base_price)}. Gostaria de mais informações e condições de pagamento.`
+      // WhatsApp secundário (não é fluxo principal)
+      const waMsg = encodeURIComponent(
+        `Olá! Tenho uma dúvida sobre ${disp.fullLabel} do empreendimento ${currentDev.name} (${currency(unit.base_price)}).`
       );
-      document.getElementById('btnWhatsappDirect').href = `https://api.whatsapp.com/send?text=${whatsappMsg}`;
+      const waBase = currentDev.whatsapp_number
+        ? `https://api.whatsapp.com/send?phone=${onlyDigits(currentDev.whatsapp_number)}&text=${waMsg}`
+        : `https://api.whatsapp.com/send?text=${waMsg}`;
+      document.getElementById('btnWhatsappSecondary').href = waBase;
+
+      // Resetar estado do formulário
+      document.getElementById('reservationForm').reset();
+      document.getElementById('resClientNationality').value = 'Brasileiro(a)';
+      document.getElementById('reservationForm').classList.remove('hidden');
+      document.getElementById('reservationSuccessPanel').classList.add('hidden');
+      document.getElementById('resFormError').classList.remove('show');
+      document.getElementById('contractExtraBox').classList.remove('open');
+      document.getElementById('toggleContractChevron').textContent = '＋ Expandir';
+      document.querySelectorAll('.spouse-field').forEach(el => el.classList.add('hidden'));
 
       document.getElementById('interestModal').classList.add('open');
+      setTimeout(() => document.getElementById('resClientName').focus(), 100);
+    }
+
+    async function submitUnitReservation(e) {
+      e.preventDefault();
+      if (!activeModalUnit || !currentDev) return;
+
+      const errBox = document.getElementById('resFormError');
+      errBox.classList.remove('show');
+      errBox.textContent = '';
+
+      const payload = {
+        unit_id: activeModalUnit.id,
+        client_name: document.getElementById('resClientName').value.trim(),
+        client_phone: document.getElementById('resClientPhone').value.trim(),
+        client_email: document.getElementById('resClientEmail').value.trim().toLowerCase(),
+        client_cpf: document.getElementById('resClientCpf').value.trim() || null,
+        client_rg: document.getElementById('resClientRg').value.trim() || null,
+        client_marital_status: document.getElementById('resClientMarital').value || null,
+        client_profession: document.getElementById('resClientProfession').value.trim() || null,
+        client_nationality: document.getElementById('resClientNationality').value.trim() || 'Brasileiro(a)',
+        client_address: document.getElementById('resClientAddress').value.trim() || null,
+        client_city: document.getElementById('resClientCity').value.trim() || null,
+        client_state: document.getElementById('resClientState').value.trim().toUpperCase() || null,
+        client_zip_code: document.getElementById('resClientZip').value.trim() || null,
+        spouse_name: document.getElementById('resSpouseName').value.trim() || null,
+        spouse_cpf: document.getElementById('resSpouseCpf').value.trim() || null,
+        agency_name: document.getElementById('resAgencyName').value.trim(),
+        broker_name: document.getElementById('resBrokerName').value.trim(),
+        broker_phone: document.getElementById('resBrokerPhone').value.trim(),
+        broker_creci: document.getElementById('resBrokerCreci').value.trim() || null,
+        notes: document.getElementById('resNotes').value.trim() || null
+      };
+
+      // Validação completa no front-end
+      const errs = [];
+      if (payload.client_name.length < 2) errs.push('Informe o nome completo do cliente.');
+      if (!isValidPhone(payload.client_phone)) errs.push('Informe um telefone válido para o cliente (DDD + número).');
+      if (!isValidEmail(payload.client_email)) errs.push('Informe um e-mail válido para o cliente.');
+      if (payload.client_cpf && !isValidCpf(payload.client_cpf)) errs.push('O CPF informado para o cliente é inválido.');
+      if (payload.spouse_cpf && !isValidCpf(payload.spouse_cpf)) errs.push('O CPF informado para o cônjuge é inválido.');
+      if (payload.agency_name.length < 2) errs.push('Informe o nome da imobiliária.');
+      if (payload.broker_name.length < 2) errs.push('Informe o nome do corretor responsável.');
+      if (!isValidPhone(payload.broker_phone)) errs.push('Informe um telefone válido do corretor ou da imobiliária.');
+
+      if (errs.length) {
+        errBox.innerHTML = errs.map(x => `• ${esc(x)}`).join('<br>');
+        errBox.classList.add('show');
+        return;
+      }
+
+      const submitBtn = document.getElementById('btnSubmitReservation');
+      const prevBtnText = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '⏳ Registrando reserva...';
+
+      try {
+        let result = null;
+
+        if (currentDataSource === 'remote' && cfg.url && cfg.key && isUuid(payload.unit_id)) {
+          // Fluxo transacional no Supabase via RPC (com lock FOR UPDATE + unique index)
+          const endpoint = cfg.url.replace(/\/$/, '');
+          const res = await fetch(`${endpoint}/rest/v1/rpc/create_public_unit_reservation`, {
+            method: 'POST',
+            headers: {
+              apikey: cfg.key,
+              Authorization: 'Bearer ' + cfg.key,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              p_unit_id: payload.unit_id,
+              p_client_name: payload.client_name,
+              p_client_phone: payload.client_phone,
+              p_client_email: payload.client_email,
+              p_agency_name: payload.agency_name,
+              p_broker_name: payload.broker_name,
+              p_broker_phone: payload.broker_phone,
+              p_client_cpf: payload.client_cpf,
+              p_client_rg: payload.client_rg,
+              p_client_marital_status: payload.client_marital_status,
+              p_client_profession: payload.client_profession,
+              p_client_nationality: payload.client_nationality,
+              p_client_address: payload.client_address,
+              p_client_city: payload.client_city,
+              p_client_state: payload.client_state,
+              p_client_zip_code: payload.client_zip_code,
+              p_spouse_name: payload.spouse_name,
+              p_spouse_cpf: payload.spouse_cpf,
+              p_broker_creci: payload.broker_creci,
+              p_notes: payload.notes
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data?.message || data?.error || 'Não foi possível concluir a reserva. Verifique se a unidade ainda está disponível.');
+          }
+          result = data;
+        } else {
+          // Fluxo atômico no localStorage (ambiente local / offline)
+          expireLocalOverdueReservations();
+          const raw = localStorage.getItem(ADMIN_STORE_KEY);
+          const store = raw ? JSON.parse(raw) : {
+            org: { id: 'admin-org', name: currentDev.company_name || 'CalcuLar', default_reservation_hours: 24 },
+            deals: [currentDev],
+            units: allUnits,
+            customers: [],
+            unit_reservations: [],
+            unit_status_history: []
+          };
+
+          store.units = store.units || [];
+          store.customers = store.customers || [];
+          store.unit_reservations = store.unit_reservations || [];
+          store.unit_status_history = store.unit_status_history || [];
+
+          const unitObj = store.units.find(u => String(u.id) === String(payload.unit_id));
+          if (!unitObj) throw new Error('Unidade não encontrada no estoque local.');
+          if (unitObj.status !== 'disponivel') {
+            throw new Error(`Esta unidade já foi reservada ou não está disponível (situação atual: ${unitObj.status}).`);
+          }
+          const dupActive = store.unit_reservations.find(r => String(r.unit_id) === String(payload.unit_id) && ['ativa', 'confirmada'].includes(r.status));
+          if (dupActive) {
+            throw new Error('Esta unidade já possui uma reserva ativa no momento.');
+          }
+
+          const durationHours = Number(currentDev.reservation_duration_hours) || Number(store.org?.default_reservation_hours) || 24;
+          const nowIso = new Date().toISOString();
+          const expiresIso = new Date(Date.now() + durationHours * 3600 * 1000).toISOString();
+
+          // Criar ou atualizar cliente no CRM
+          let customer = store.customers.find(c =>
+            (payload.client_cpf && c.cpf === payload.client_cpf) ||
+            (c.email && c.email.toLowerCase() === payload.client_email)
+          );
+          if (!customer) {
+            customer = {
+              id: `cust-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              organization_id: store.org?.id || 'admin-org',
+              name: payload.client_name,
+              phone: payload.client_phone,
+              email: payload.client_email,
+              cpf: payload.client_cpf,
+              rg: payload.client_rg,
+              marital_status: payload.client_marital_status,
+              profession: payload.client_profession,
+              nationality: payload.client_nationality,
+              address: payload.client_address,
+              city: payload.client_city,
+              state: payload.client_state,
+              zip_code: payload.client_zip_code,
+              spouse_name: payload.spouse_name,
+              spouse_cpf: payload.spouse_cpf,
+              source: 'Espelho de Vendas',
+              owner_label: `${payload.broker_name} (${payload.agency_name})`,
+              created_by: store.user?.id || 'admin-user-01',
+              created_at: nowIso,
+              updated_at: nowIso
+            };
+            store.customers.unshift(customer);
+          } else {
+            Object.assign(customer, {
+              phone: payload.client_phone || customer.phone,
+              cpf: payload.client_cpf || customer.cpf,
+              rg: payload.client_rg || customer.rg,
+              marital_status: payload.client_marital_status || customer.marital_status,
+              profession: payload.client_profession || customer.profession,
+              address: payload.client_address || customer.address,
+              city: payload.client_city || customer.city,
+              state: payload.client_state || customer.state,
+              zip_code: payload.client_zip_code || customer.zip_code,
+              spouse_name: payload.spouse_name || customer.spouse_name,
+              spouse_cpf: payload.spouse_cpf || customer.spouse_cpf,
+              updated_at: nowIso
+            });
+          }
+
+          const resRecord = {
+            id: `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            organization_id: store.org?.id || 'admin-org',
+            development_id: currentDev.id,
+            unit_id: unitObj.id,
+            customer_id: customer.id,
+            simulation_id: null,
+            ...payload,
+            status: 'ativa',
+            duration_hours: durationHours,
+            reserved_at: nowIso,
+            expires_at: expiresIso,
+            source: 'espelho_vendas',
+            created_at: nowIso,
+            updated_at: nowIso
+          };
+
+          store.unit_reservations.unshift(resRecord);
+
+          unitObj.status = 'reservada';
+          unitObj.reserved_until = expiresIso;
+          unitObj.updated_at = nowIso;
+
+          store.unit_status_history.unshift({
+            id: `ush-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            organization_id: store.org?.id || 'admin-org',
+            unit_id: unitObj.id,
+            previous_status: 'disponivel',
+            new_status: 'reservada',
+            event_type: 'reservada',
+            customer_id: customer.id,
+            reservation_id: resRecord.id,
+            notes: `Reserva registrada pelo Espelho de Vendas (${durationHours}h). Cliente: ${payload.client_name} | Imobiliária: ${payload.agency_name} | Corretor: ${payload.broker_name}.`,
+            changed_by: null,
+            actor_label: `${payload.broker_name} (${payload.agency_name})`,
+            changed_at: nowIso
+          });
+
+          localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify(store));
+          result = {
+            reservation_id: resRecord.id,
+            unit_id: unitObj.id,
+            duration_hours: durationHours,
+            reserved_at: nowIso,
+            expires_at: expiresIso
+          };
+        }
+
+        // Exibir confirmação organizada
+        const disp = formatUnitDisplay(activeModalUnit, currentDev);
+        const reservedAtStr = new Date(result.reserved_at || Date.now()).toLocaleString('pt-BR');
+        const expiresAtStr = new Date(result.expires_at).toLocaleString('pt-BR');
+
+        document.getElementById('reservationForm').classList.add('hidden');
+        document.getElementById('reservationSuccessPanel').classList.remove('hidden');
+        document.getElementById('resSuccessHeadline').textContent =
+          `${disp.fullLabel} (${currentDev.name}) reservada por ${result.duration_hours} horas.`;
+
+        document.getElementById('resSuccessSummary').innerHTML = `
+          <div><b>Protocolo</b>${esc(String(result.reservation_id).slice(0, 12).toUpperCase())}</div>
+          <div><b>Unidade</b>${esc(disp.fullLabel)}</div>
+          <div><b>Cliente</b>${esc(payload.client_name)} (${esc(payload.client_phone)})</div>
+          <div><b>E-mail</b>${esc(payload.client_email)}</div>
+          <div><b>Imobiliária</b>${esc(payload.agency_name)}</div>
+          <div><b>Corretor</b>${esc(payload.broker_name)} (${esc(payload.broker_phone)})</div>
+          <div><b>Reservado em</b>${esc(reservedAtStr)}</div>
+          <div><b>Expira automaticamente em</b><span style="color:#b45309;font-weight:700">${esc(expiresAtStr)}</span></div>
+        `;
+
+        const receiptWa = encodeURIComponent(
+          `Reserva registrada no CalcuLar!\n` +
+          `Empreendimento: ${currentDev.name}\n` +
+          `Unidade: ${disp.fullLabel}\n` +
+          `Cliente: ${payload.client_name} (${payload.client_phone})\n` +
+          `Imobiliária: ${payload.agency_name} | Corretor: ${payload.broker_name}\n` +
+          `Validade da reserva: até ${expiresAtStr}`
+        );
+        document.getElementById('btnWhatsappReceipt').href = currentDev.whatsapp_number
+          ? `https://api.whatsapp.com/send?phone=${onlyDigits(currentDev.whatsapp_number)}&text=${receiptWa}`
+          : `https://api.whatsapp.com/send?text=${receiptWa}`;
+
+        // Atualizar imediatamente o espelho de vendas em segundo plano
+        const refreshed = await fetchAvailabilityData();
+        if (refreshed && refreshed.dev) {
+          renderPage(refreshed.dev, refreshed.units, refreshed.source);
+        }
+      } catch (err) {
+        errBox.textContent = err.message || 'Erro inesperado ao registrar a reserva.';
+        errBox.classList.add('show');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = prevBtnText;
+      }
     }
 
     function openLightbox(url, title) {
@@ -1108,7 +1656,11 @@
     // EVENTOS E INICIALIZAÇÃO
     // -------------------------------------------------------------------------
     document.getElementById('searchInput').oninput = renderFilteredUnits;
-    document.getElementById('filterBlock').onchange = renderFilteredUnits;
+    document.getElementById('filterBlock').onchange = () => {
+      populateLoteFilter();
+      renderFilteredUnits();
+    };
+    document.getElementById('filterLote').onchange = renderFilteredUnits;
     document.getElementById('filterCategory').onchange = renderFilteredUnits;
     document.getElementById('filterSort').onchange = renderFilteredUnits;
 
@@ -1134,40 +1686,71 @@
       renderFilteredUnits();
     };
 
+    // Máscaras e acordeão do formulário
+    document.getElementById('resClientPhone').addEventListener('input', e => maskPhone(e.target));
+    document.getElementById('resBrokerPhone').addEventListener('input', e => maskPhone(e.target));
+    document.getElementById('resClientCpf').addEventListener('input', e => maskCpf(e.target));
+    document.getElementById('resSpouseCpf').addEventListener('input', e => maskCpf(e.target));
+    document.getElementById('resClientZip').addEventListener('input', e => maskCep(e.target));
+
+    document.getElementById('resClientMarital').addEventListener('change', e => {
+      const showSpouse = ['casado', 'uniao_estavel'].includes(e.target.value);
+      document.querySelectorAll('.spouse-field').forEach(el => el.classList.toggle('hidden', !showSpouse));
+    });
+
+    document.getElementById('toggleContractFields').onclick = () => {
+      const box = document.getElementById('contractExtraBox');
+      const isOpen = box.classList.toggle('open');
+      document.getElementById('toggleContractChevron').textContent = isOpen ? '▲ Recolher' : '＋ Expandir';
+    };
+
+    document.getElementById('reservationForm').onsubmit = submitUnitReservation;
+
     document.getElementById('btnCloseInterest').onclick = () => document.getElementById('interestModal').classList.remove('open');
+    document.getElementById('btnCloseAfterSuccess').onclick = () => document.getElementById('interestModal').classList.remove('open');
     document.getElementById('interestModal').onclick = e => { if (e.target.id === 'interestModal') e.target.classList.remove('open'); };
 
     document.getElementById('btnCloseLightbox').onclick = () => document.getElementById('lightboxModal').classList.remove('open');
     document.getElementById('lightboxModal').onclick = e => { if (e.target.id === 'lightboxModal') e.target.classList.remove('open'); };
 
+    async function loadAll(showLoading = false) {
+      const loadingEl = document.getElementById('loadingBanner');
+      const errorEl = document.getElementById('errorBanner');
+      if (showLoading) loadingEl.classList.add('show');
+      errorEl.classList.remove('show');
+      try {
+        const data = await fetchAvailabilityData();
+        if (data && data.dev) {
+          renderPage(data.dev, data.units, data.source);
+        } else {
+          document.getElementById('devName').textContent = 'Nenhum empreendimento selecionado';
+          document.getElementById('devDesc').textContent = 'Passe o parâmetro ?id=ID_DO_EMPREENDIMENTO na URL para carregar o espelho de vendas.';
+        }
+      } catch (err) {
+        document.getElementById('errorBannerText').textContent = 'Erro ao carregar o espelho de vendas: ' + (err.message || 'falha de rede');
+        errorEl.classList.add('show');
+      } finally {
+        loadingEl.classList.remove('show');
+      }
+    }
+
     document.getElementById('btnRefresh').onclick = async () => {
       const btn = document.getElementById('btnRefresh');
       btn.innerHTML = '🔄 Atualizando...';
-      const data = await fetchAvailabilityData();
-      if (data && data.dev) {
-        renderPage(data.dev, data.units);
-      }
-      setTimeout(() => { btn.innerHTML = '🔄 Atualizar'; }, 600);
+      await loadAll(false);
+      setTimeout(() => { btn.innerHTML = '🔄 Atualizar'; }, 500);
     };
+    document.getElementById('btnRetryLoad').onclick = () => loadAll(true);
 
-    // Polling automático leve a cada 15 segundos para manter em tempo real
-    setInterval(async () => {
-      const data = await fetchAvailabilityData();
-      if (data && data.dev) {
-        renderPage(data.dev, data.units);
+    // Atualização periódica (15s) para manter status e contadores sincronizados
+    setInterval(() => {
+      if (!document.getElementById('interestModal').classList.contains('open')) {
+        loadAll(false);
       }
     }, 15000);
 
     // Boot inicial
-    (async function init() {
-      const data = await fetchAvailabilityData();
-      if (data && data.dev) {
-        renderPage(data.dev, data.units);
-      } else {
-        document.getElementById('devName').textContent = 'Nenhum empreendimento selecionado';
-        document.getElementById('devDesc').textContent = 'Passe o parâmetro ?id=ID_DO_EMPREENDIMENTO na URL para carregar o espelho de vendas.';
-      }
-    })();
+    loadAll(true);
   </script>
 </body>
 </html>
