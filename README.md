@@ -120,3 +120,240 @@ Use variáveis no formato `{{campo}}` nos modelos cadastrados em **Contratos →
      - `supabase/migrations/202612010001_reservations_quadra_lote_contracts.sql`
      - `supabase/migrations/202612010002_reservation_request_approval_flow.sql`
   3. Confirme que a extensão **`pg_cron`** está habilitada em *Database → Extensions* para que a expiração automática de solicitações pendentes e reservas confirmadas rode no servidor a cada 5 minutos mesmo sem navegadores abertos.
+
+
+---
+
+## Documentos Obrigatórios do Cliente na Solicitação de Reserva (Storage Privado & LGPD)
+
+A partir da migração `supabase/migrations/202612040001_reservation_client_documents.sql` e da Edge Function `supabase/functions/client-documents-gateway/index.ts`, o modal **"Tenho Interesse"** do Espelho de Vendas exige o envio dos documentos pessoais do cliente antes de liberar a solicitação de reserva.
+
+### 1. Documentos Obrigatórios Padrão e Configuração por Empreendimento
+- Configurados em `public.developments.required_documents_config` (`jsonb`), editável **somente por `owner` e `admin`** (protegido por trigger SQL `developments_guard_docs_config`):
+  1. **Documento de identificação (`identidade`):** RG, CPF ou CNH — frente e verso em 1 ou 2 arquivos.
+  2. **Comprovante de residência (`comprovante_residencia`):** conta recente emitida há no máximo **90 dias**.
+  3. **Comprovante de renda (`comprovante_renda`):** holerite, extrato bancário, IRPF, pró-labore ou equivalente — múltiplos arquivos permitidos (padrão: até 5).
+- **Opções configuráveis por empreendimento:** documentos extras (`estado_civil`, `fgts_extrato` ou personalizado `outro`), suporte a **Cônjuge / 2º Comprador / Renda composta** (`allow_co_buyer_docs`, desligado por padrão), limite por arquivo (padrão `10 MB`), limite total por solicitação (padrão `35 MB`) e prazo de retenção LGPD (`retention_days_closed`, padrão `30 dias`).
+
+### 2. Tabelas no Banco de Dados e RLS
+- **`public.reservation_documents`:** vincula cada documento à `organization_id`, `development_id`, `unit_id`, `reservation_id` e `customer_id`, com suporte a múltiplos compradores (`buyer_slot` 1..4), tipo/lado, `storage_path`, MIME real, tamanho, verificação de assinatura binária (`magic_bytes_verified`), status de conferência (`pendente`, `conferido`, `ilegivel`, `incorreto`, `substituido`, `excluido`), observação, responsável pela conferência e prazo de retenção (`retention_expires_at`).
+- **`public.reservation_document_audit_logs`:** trilha de auditoria LGPD (quem enviou, visualizou, baixou, conferiu, devolveu, reenviou ou excluiu cada documento, com data/hora e responsável — **sem gravar conteúdo ou dados pessoais sensíveis nos logs**).
+- **Isolamento multiempresa (RLS):** `anon` tem todos os privilégios revogados nas duas tabelas. Usuários autenticados acessam apenas registros da própria empresa conforme papel (`owner`/`admin`/`manager`/`viewer`; `broker` visualiza apenas documentos das próprias reservas).
+
+### 3. Bucket Privado `client-documents` e Gateway Seguro (`client-documents-gateway`)
+- **Bucket privado exclusivo:** `client-documents` (`public = false`, limite `10 MB`, MIME restrito a `application/pdf`, `image/jpeg`, `image/png`), separado do bucket `unit-images` e do bucket `contracts`.
+- **Estrutura de caminho sem PII:** `<organization_id>/<development_id>/<session_ou_reservation_id>/<uuid>.<ext>` (nunca usa nome ou CPF do cliente no caminho).
+- **Zero acesso público/anônimo no Storage:** visitantes não autenticados não têm permissão de `SELECT`, `INSERT`, `UPDATE` ou `DELETE` no bucket.
+- **Upload controlado via Edge Function (`client-documents-gateway`):**
+  1. `create_upload_url`: valida link público (`showcase_token`), situação da unidade (`disponivel`) ou protocolo (`devolvida_correcao`), rate limit por IP/dispositivo, honeypot, tipo/tamanho e gera **Signed Upload URL** de curta duração no servidor.
+  2. `verify_uploaded_file`: valida os **magic bytes reais** do arquivo no servidor (`%PDF-`, JPEG `FF D8 FF`, PNG `89 50 4E 47`) e rejeita/remove imediatamente executáveis (`MZ`, `ELF`, scripts/HTML disfarçados).
+  3. `delete_staged_file`: permite remover/substituir apenas arquivos ainda não enviados (`is_committed = false`) mediante segredo de sessão (`session_secret`). Após envio definitivo, anônimos não podem listar, ler, baixar, substituir nem apagar nenhum documento.
+  4. `create_signed_view_url`: exige JWT autenticado autorizado da mesma empresa, grava o acesso (`viewed`/`downloaded`) em `reservation_document_audit_logs` e emite **Signed URL temporária de 120 segundos**.
+
+### 4. Fluxo de Conferência, Devolução Seletiva, Confirmação e Contratos
+- No painel do gestor (**Solicitações e Reservas → 📎 Docs**), `owner`/`admin` visualizam imagens e PDFs dentro do sistema, baixam com auditoria e marcam cada arquivo como **Conferido**, **Ilegível** ou **Incorreto** com observação.
+- Ao **devolver para correção**, o gestor seleciona quais documentos devem ser reenviados; pelo acompanhamento de protocolo (`solicitar-reserva.html`), o solicitante reenvia **apenas os documentos sinalizados**, sem refazer o formulário inteiro.
+- A **confirmação da reserva** exige todos os documentos obrigatórios marcados como **Conferido** (salvo decisão explícita do gestor com justificativa registrada no histórico).
+- Os documentos permanecem vinculados ao cliente e à reserva na aba **Contratos** (sem OCR automático).
+
+### 5. Política de Retenção LGPD e Pendências Externas
+- **Arquivos órfãos:** uploads não concluídos (`is_committed = false`) são removidos automaticamente após `orphan_cleanup_hours` (padrão `24h`) pela rotina `public.cleanup_orphan_and_expired_documents()` agendada via `pg_cron`.
+- **Solicitações encerradas:** documentos de solicitações `recusada`, `expirada` ou `cancelada` recebem `retention_expires_at` conforme `retention_days_closed` (padrão `30 dias`) e são expurgados automaticamente. O gestor também pode excluir documentos manualmente com registro do motivo.
+- **Verificação de malware dedicada (pendência registrada):** o sistema já valida extensão, MIME e **magic bytes reais** no navegador e no servidor, rejeitando executáveis/scripts. Caso a operação exija escaneamento antivírus/antimalware por assinatura (ex.: ClamAV / serviço externo de AV), recomenda-se integrar um webhook de varredura assíncrona na Edge Function `client-documents-gateway`.
+
+### 6. Como Aplicar no Supabase Remoto
+1. Aplique a migração `supabase/migrations/202612020001_qa_security_hardening_and_locks.sql` (caso ainda não aplicada) e em seguida `supabase/migrations/202612040001_reservation_client_documents.sql` no SQL Editor do projeto Supabase (ou via `npx supabase db push`).
+2. Faça deploy da Edge Function controlada:
+   ```bash
+   npx supabase functions deploy client-documents-gateway --no-verify-jwt
+   ```
+   *(A função valida internamente o JWT do usuário nas rotas autenticadas `create_signed_view_url` / `delete_document_object` e o `showcase_token` + rate limit nas rotas públicas controladas.)*
+3. Configure o segredo opcional `CRON_SECRET` (`npx supabase secrets set CRON_SECRET=<valor-aleatorio>`) caso deseje acionar `run_retention_purge` via cron HTTP externo além do `pg_cron`.
+
+
+---
+
+## Módulo de Marketing e Mídias dos Empreendimentos
+
+A partir da migração `supabase/migrations/202612040002_development_media_marketing.sql` e da Edge Function `supabase/functions/development-media-gateway/index.ts`, o CalcuLar oferece uma central completa de marketing e materiais de divulgação por empreendimento.
+
+### 1. Estrutura de Navegação e Permissões
+- **Configuração → Empreendimentos (`owner` e `admin`):** tanto na criação quanto na edição do empreendimento há a seção **"📣 Marketing e Mídias"** para preencher descrição comercial, lista editável de diferenciais/infraestrutura, localização e pontos de referência, observações para corretores, link de vídeo externo (YouTube/Vimeo/Google Drive), link do tour virtual, e realizar upload/edição/substituição/reordenação (drag-and-drop e setas)/definição de capa/exclusão de arquivos.
+- **Operação → Mídias (`owner`, `admin`, `manager`, `broker`, `viewer`):** tela focada em consulta, visualização (galeria com lightbox e navegação, player de vídeo / embed externo, visualizador de PDF no sistema), download individual ou em **arquivo ZIP** (todas as fotos ou todos os materiais) e compartilhamento via link assinado ou WhatsApp/Web Share no celular. Corretores e demais papéis não veem nem possuem permissão de edição/upload/exclusão.
+
+### 2. Tabelas, Colunas e Restrições
+- **`public.developments` (reaproveitando `description` e `address`):** adiciona `marketing_highlights` (`jsonb`), `location_references`, `broker_notes`, `external_video_url`, `virtual_tour_url`, `expose_public_media` (`boolean`, padrão `false` — desligada por padrão) e `media_share_ttl_hours` (`integer`, 1..720h, padrão `72h`).
+- **`public.development_media`:** vinculada a `organization_id` e `development_id`, com `category` (`fotos`, `videos`, `apresentacoes`, `folders_books`, `tabelas_plantas`, `outros_documentos`), `title`, `description`, `storage_bucket` (`development-media`), `storage_path`, `thumbnail_path`, `original_filename`, `mime_type`, `file_size_bytes`, `external_url`, `display_order`, `is_cover` (índice único parcial garantindo no máximo 1 capa ativa por empreendimento), `is_public` (padrão `false`), `status` (`ativa`/`arquivada`), autoria e timestamps.
+- **RLS multiempresa:** `anon` sem privilégios. `SELECT` liberado para membros autenticados da mesma empresa (`is_org_member`); `INSERT`, `UPDATE` e `DELETE` restritos a `owner` e `admin` da mesma empresa.
+
+### 3. Bucket Privado Exclusivo `development-media`, Limites e Sem Órfãos
+- **Bucket separado:** `development-media` (`public = false`), completamente isolado de `unit-images`, `contracts` e `client-documents` (documentos pessoais de clientes nunca entram neste bucket).
+- **Caminho padronizado:** `<organization_id>/<development_id>/<uuid>.<ext>` (e miniaturas em `<organization_id>/<development_id>/thumbs/<uuid>.jpg`).
+- **Limites e formatos aceitos (validados por MIME e magic bytes no navegador e na Edge Function):**
+  - **Imagens (`JPG`, `JPEG`, `PNG`, `WEBP`):** até **10 MB**, com redimensionamento/compactação automática acima de 1920px e geração de miniatura leve (480px) no navegador antes do envio.
+  - **Apresentações e documentos (`PDF`, `PPT`, `PPTX`):** até **50 MB**.
+  - **Vídeos (`MP4`, `MOV`):** até **50 MB** (conforme limite padrão do bucket Supabase; vídeos maiores exibem orientação para uso do campo de **link de vídeo externo** YouTube/Vimeo/Drive).
+- **Compartilhamento seguro:** links compartilhados por corretores são gerados como **Signed URLs** pela Edge Function `development-media-gateway` com validade configurável (`media_share_ttl_hours`), sem expor o bucket publicamente.
+- **Exposição opcional no Espelho Público:** desligada por padrão (`expose_public_media = false`). Quando ativada por `owner`/`admin` em um empreendimento, apenas itens marcados explicitamente como **Pública (`is_public = true`)** são exibidos no link público do espelho via URLs temporárias controladas.
+- **Zero arquivos órfãos e preservação no arquivamento:** ao excluir uma mídia, o trigger SQL `development_media_cleanup_storage` e a ação `delete_media_with_storage` apagam o arquivo principal e sua miniatura no Storage. Ao arquivar um empreendimento (`archived = true`), todas as mídias são preservadas.
+
+### 4. Como Aplicar no Supabase Remoto
+1. Aplique a migração `supabase/migrations/202612040002_development_media_marketing.sql` no SQL Editor do projeto Supabase (ou via `npx supabase db push`).
+2. Publique a Edge Function de mídias:
+   ```bash
+   npx supabase functions deploy development-media-gateway --no-verify-jwt
+   ```
+
+
+---
+
+## Módulo Financeiro e Contábil — Fase 1 (Fundação Financeira, Centros de Custo e Contas a Pagar)
+
+### 1. Estrutura de Banco de Dados (`supabase/migrations/202612040003_financial_phase1_foundation_and_payables.sql`)
+- **Precisão monetária e arredondamento:** todos os campos financeiros utilizam `numeric(14,2)` (nunca ponto flutuante) com arredondamento **HALF_UP** em 2 casas decimais (`ROUND(x, 2)` no Postgres e `roundMoneyHalfUp` no front-end). Em parcelamentos e rateios, eventuais centavos residuais são absorvidos na última parcela/linha garantindo soma exata ao centavo.
+- **Tabelas criadas (todas multiempresa com `organization_id`, FKs compostas `(organization_id, id)` e RLS):**
+  - `financial_chart_of_accounts` — Plano de contas hierárquico editável (com seed padrão para construtoras/incorporadoras/loteadoras, grupo DRE e código de exportação contábil).
+  - `cost_centers` — Centros de custo hierárquicos (`empresa`, `empreendimento`, `obra`, `etapa`, `administrativo`, `comercial_marketing`, `financeiro`), com vínculo opcional a `developments` sem duplicar dados. Trigger `BEFORE DELETE` bloqueia exclusão se houver lançamentos ou subcentros (exigindo arquivamento).
+  - `suppliers` — Fornecedores PF/PJ com CPF/CNPJ, contatos, dados bancários e chave Pix.
+  - `bank_accounts` — Contas bancárias multiempresa com titularidade configurável (`matriz`, `spe`, `empreendimento`) e finalidade (`recebimento`, `pagamento`, `ambos`). **Nenhuma credencial, token ou certificado bancário é armazenado nestas tabelas.**
+  - `accounts_payable` — Contas a pagar com fornecedor, categoria, centro de custo, empreendimento opcional, vencimento, competência, parcelamento, recorrência, aprovação opcional (`nao_requerida`, `pendente`, `aprovada`, `rejeitada`) e situações (`aberta`, `vencida`, `parcialmente_paga`, `paga`, `cancelada`). Trigger bloqueia exclusão física de lançamentos pagos, parcialmente pagos ou conciliados.
+  - `payable_allocations` — Rateios de despesa entre múltiplos centros de custo/empreendimentos com validação transacional (`save_payable_allocations`) exigindo soma exata de `100%`.
+  - `payable_payments` — Baixas integrais ou parciais com juros, multa, desconto, total líquido e conta bancária. Trigger impede `DELETE` físico (somente estorno com justificativa via `reverse_payable_payment`) e sincroniza `amount_paid` e `status` automaticamente.
+  - `payable_attachments` — Metadados de anexos privados (nota fiscal, boleto, comprovante).
+  - `financial_audit_logs` — **Trilha de auditoria imutável** (`BEFORE UPDATE OR DELETE` bloqueado por trigger).
+
+### 2. Permissões e Segurança (RLS + LGPD)
+- Adicionado o papel **`financial` (Financeiro)** em `organization_members.role`, além da flag opcional `financial_access_override` (controlada apenas por `owner`/`admin`).
+- **Matriz de acesso:**
+  - `owner` / `admin`: configuram plano de contas, centros de custo, contas bancárias, regras de aprovação/fiscais, aprovam despesas e operam o financeiro.
+  - `financial`: opera contas a pagar, fornecedores, pagamentos, anexos e relatórios; não altera cadastros estruturais administrativos.
+  - `broker` / `viewer` / `manager`: sem acesso aos dados financeiros por padrão (RLS bloqueia leitura e escrita), salvo concessão explícita de `financial_access_override`.
+
+### 3. Anexos Privados (`finance-attachments` + `finance-attachments-gateway`)
+- Bucket privado `finance-attachments`, organizado por `<organization_id>/payables/<payable_id>/...`, com limite de **15 MB** e MIME restrito a PDF, JPG, PNG, WEBP e XML.
+- A Edge Function `supabase/functions/finance-attachments-gateway/index.ts` valida JWT, permissão financeira na organização, assinatura binária (**magic bytes** contra spoofing/executáveis/HTML/SVG) e gera **URLs assinadas de 120 segundos** para visualização/download.
+
+### 4. Rotinas Agendadas (`pg_cron`)
+- `refresh_overdue_accounts_payable()` — executada diariamente às 06:00 UTC (03:00 Brasília) para marcar títulos vencidos em aberto como `vencida`.
+- `generate_due_recurring_payables()` — executada diariamente às 06:15 UTC para gerar próximas ocorrências recorrentes dentro da janela de 30 dias (clonando rateios automaticamente).
+
+### 5. Como Aplicar a Fase 1 no Supabase Remoto
+1. Aplique a migração `supabase/migrations/202612040003_financial_phase1_foundation_and_payables.sql` no SQL Editor do projeto Supabase (ou via `npx supabase db push`).
+2. Publique a Edge Function de anexos financeiros:
+   ```bash
+   npx supabase functions deploy finance-attachments-gateway
+   ```
+3. (Opcional) No primeiro acesso da empresa em **Financeiro → Cadastros financeiros**, clique em **Carregar plano padrão** e **Criar estrutura padrão** para inicializar o plano de contas e centros de custo de incorporadora/loteadora.
+
+
+---
+
+## Módulo Financeiro e Contábil — Fase 2 (Contas a Vencer, Fluxo de Caixa e Alertas)
+
+### 1. Estrutura de Banco de Dados (`supabase/migrations/202612040004_financial_phase2_cashflow_and_alerts.sql`)
+- `accounts_receivable` — Base consolidada de contas a receber (reaproveitada diretamente pelos Contratos e Boletos na Fase 3, sem duplicação), com `numeric(14,2)`, vínculo opcional a `customers`, `developments`, `units`, `unit_contracts`, `cost_centers`, `financial_chart_of_accounts` e `bank_accounts`, além de trigger impedindo exclusão física de recebimentos baixados ou conciliados.
+- `financial_alert_settings` — Configuração por empresa de antecedência de alertas em dias (`days_before_due`, ex.: `[15, 7, 3, 1, 0]`), alertas de atraso, alertas de saldo projetado negativo, canais (`in_app`, `email`, `whatsapp`) e destinatários.
+- `financial_alerts` — Alertas financeiros **idempotentes** (restrição `unique (organization_id, alert_key)` evita duplicação), com severidade (`info`, `warning`, `critical`), situação (`nao_lido`, `lido`, `resolvido`) e carimbos de despacho externo.
+- **Rotinas agendadas (`pg_cron`):** `refresh_overdue_accounts_receivable()` e `generate_financial_due_alerts(null)` agendadas diariamente às 07:00 UTC (04:00 Brasília).
+
+### 2. Edge Function de Despacho de Alertas (`supabase/functions/finance-alerts-dispatcher/index.ts`)
+- Gera os alertas pendentes via RPC e, **quando os Secrets opcionais estiverem configurados no Supabase** (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `WHATSAPP_WEBHOOK_URL`, `WHATSAPP_WEBHOOK_TOKEN`, `FINANCE_CRON_SECRET`), despacha notificações externas por e-mail/WhatsApp sem expor credenciais no cliente.
+
+### 3. Funcionalidades Entregues na Interface (`Financeiro → Contas a vencer e Fluxo`)
+- **Painel de Vencimentos:** 5 cartões clicáveis (**Vencidas**, **Vence Hoje**, **Próximos 7 dias**, **Próximos 15 dias**, **Próximos 30 dias**) com saldo líquido, saídas e entradas + gráfico horizontal SVG responsivo + lista consolidada de Contas a Pagar e a Receber com baixa rápida e lembrete via WhatsApp.
+- **Fluxo de Caixa Projetado:** agrupamento por **Dia, Semana ou Mês**, horizonte configurável (`30` a `365` dias), filtros por conta bancária, empreendimento e centro de custo, **gráfico SVG responsivo** (Entradas vs Saídas + linha de Saldo Acumulado), alerta automático de descoberto (saldo negativo projetado) e exportação CSV, Excel e PDF.
+- **Central de Alertas:** listagem filtrável (`Não lidos`, `Todos`, `Resolvidos`), ações de marcar como lido/resolver/enviar WhatsApp ou e-mail e painel de configuração de antecedência por empresa.
+- **Integração com Centros de Custo (Fase 1):** o relatório por centro de custo agora consolida também as **receitas** de `accounts_receivable` no cálculo do Resultado (Receitas − Despesas).
+
+### 4. Como Aplicar a Fase 2 no Supabase Remoto
+1. Aplique `supabase/migrations/202612040004_financial_phase2_cashflow_and_alerts.sql` após a migração da Fase 1.
+2. Publique a Edge Function de alertas:
+   ```bash
+   npx supabase functions deploy finance-alerts-dispatcher
+   ```
+3. (Opcional, para disparo automático por e-mail/WhatsApp) Configure os Secrets no projeto Supabase: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `WHATSAPP_WEBHOOK_URL`, `WHATSAPP_WEBHOOK_TOKEN` e `FINANCE_CRON_SECRET`.
+
+
+---
+
+## Módulo Financeiro e Contábil — Fase 3 (Contas a Receber, Boletos Integrados, CNAB 240/400 e Conciliação OFX)
+
+### 1. Arquitetura de Adaptadores Bancários (`BankBoletoAdapter`)
+- Interface única definida em `supabase/functions/_shared/bank-adapters/types.ts` e registrada em `supabase/functions/_shared/bank-adapters/registry.ts`.
+- **Conectores implementados (endpoints confirmados nas documentações oficiais):**
+  - **Banco do Brasil (`bb` — API Cobranças v2):** OAuth2 `client_credentials` (`oauth.sandbox.bb.com.br` / `oauth.bb.com.br`) + `?gw-dev-app-key=...` + Pix híbrido (`indicadorPix: "S"`).
+  - **Banco Inter (`inter` — API Cobrança v3):** mTLS obrigatório (`Deno.createHttpClient({ cert, key })`) + OAuth2 (`/oauth/v2/token`) + `POST /cobranca/v3/cobrancas` (assíncrono com Pix híbrido).
+  - **Asaas (`asaas` — API v3):** Header `access_token` (`api-sandbox.asaas.com/v3` / `api.asaas.com/v3`), criação de pagador/cobrança, linha digitável, Pix QR Code e verificação de webhook via `asaas-access-token`.
+  - **Itaú (`itau` — Bolecode / Cobrança v2):** Estrutura mTLS preparada; **pendência registrada:** as URLs de gateway e o contrato final do JSON são provisionados individualmente após aprovação do app no Portal Itaú for Developers (informados nos Secrets `BANK_ITAU_<REF>_TOKEN_URL`, `_API_BASE_URL`, `_MTLS_CERT_PEM`, `_MTLS_KEY_PEM`).
+  - **CNAB 240 / 400 (`cnab240`, `cnab400`):** Gerador FEBRABAN de remessa `.rem` (linhas fixas de 240 colunas) e leitor de retorno `.ret` para bancos tradicionais sem API ativa.
+  - **Sandbox Simulado (`sandbox_sim`):** Emissão 100% segura para testes locais/homologação sem gerar boletos reais.
+
+### 2. Como Adicionar um Novo Banco (ex.: Sicoob, Sicredi, Bradesco, Santander)
+1. Adicione o código do provedor ao `BankProviderCode` em `supabase/functions/_shared/bank-adapters/types.ts` e na constraint `check (provider in (...))` de `bank_integrations` / `boletos`.
+2. Crie um objeto implementando `BankBoletoAdapter` (`issueBoleto`, `queryBoleto`, `cancelBoleto` e opcionalmente `parseAndVerifyWebhook`) lendo segredos exclusivamente via `Deno.env.get(normalizeSecretPrefix(provider, cfg.secret_ref) + '_...')`.
+3. Registre o conector no mapa de `getBankAdapter(...)` em `supabase/functions/_shared/bank-adapters/registry.ts` e adicione o rótulo em `PROVIDER_LABELS` de `finance-boletos.js`.
+
+### 3. Segurança Bancária e Idempotência
+- **Zero credenciais no navegador ou no banco público:** `bank_integrations` armazena apenas `secret_ref` (ex.: `MATRIZ_BB_SBX`). Os segredos reais ficam exclusivamente nos **Secrets do Supabase** (padrão `BANK_<PROVEDOR>_<SECRET_REF>_CLIENT_ID`, `_CLIENT_SECRET`, `_APP_KEY`, `_API_KEY`, `_MTLS_CERT_PEM`, `_MTLS_KEY_PEM`, `_WEBHOOK_TOKEN` / `_WEBHOOK_SECRET`).
+- **Webhooks idempotentes:** `bank-boleto-webhook` valida assinatura HMAC-SHA256 ou token do provedor e chama `rpc/process_boleto_webhook_event`, que usa `unique (organization_id, idempotency_key)` em `boleto_events` — receber duas vezes a mesma notificação nunca baixa duas vezes a parcela.
+- **Falhas e alertas:** erros de comunicação bancária são registrados (sanitizados) em `boleto_events` e disparam alerta crítico ao gestor em `financial_alerts`.
+
+### 4. Como Aplicar a Fase 3 no Supabase Remoto
+1. Aplique `supabase/migrations/202612040005_financial_phase3_receivables_boletos_conciliation.sql`.
+2. Publique as duas Edge Functions:
+   ```bash
+   npx supabase functions deploy bank-boleto-gateway
+   npx supabase functions deploy bank-boleto-webhook --no-verify-jwt
+   ```
+3. Configure os Secrets correspondentes aos bancos homologados em Sandbox antes de ativar produção.
+
+
+---
+
+## Módulo Financeiro e Contábil — Fase 4 (DIMOB)
+
+### 1. Legislação e Leiaute Utilizados
+- **Base legal:** Instrução Normativa RFB nº 1.115/2010 e especificações do PGD DIMOB (`IN RFB nº 1.115/2010 · PGD DIMOB Posicional v2.x`).
+- **Registros gerados e validados:**
+  - `DIMOB` (Header — 374 bytes), `R01` (Dados Iniciais da Matriz — 270 bytes), `R02` (Locação com valores mensais Jan–Dez — 799 bytes), `R03` (Construção, Incorporação e Loteamento / Venda Própria — 247 bytes), `R04` (Intermediação de Venda de Terceiros — 321 bytes) e `T9` (Encerramento — 102 bytes).
+- **Aviso obrigatório:** O CalcuLar auxilia na organização, conferência, validação de pendências e geração do arquivo, **mas não substitui o contador**. O arquivo deve ser importado, validado no PGD DIMOB oficial da Receita Federal e transmitido pelo contador ou responsável legal.
+
+### 2. Banco de Dados (`supabase/migrations/202612040006_financial_phase4_dimob.sql`)
+- Complementos em `organizations` (`responsible_cpf`, `fiscal_address`, `fiscal_city_code`, `fiscal_uf`, `fiscal_zip_code`) e `units` (`property_registration`, `property_address`, `property_zip_code`, `property_type_dimob`).
+- `dimob_operations` — operações revisadas por ano-calendário (`R02`, `R03`, `R04`), com justificativa obrigatória para ajustes manuais.
+- `dimob_declarations` — **histórico imutável** de declarações geradas (trigger `BEFORE UPDATE OR DELETE` impede sobrescrever ou excluir versões anteriores), gravando ano, versão, leiaute, totais, usuário, data/hora e hash SHA-256.
+
+
+
+---
+
+## Módulo Financeiro e Contábil — Fase 5 (EFD-Contribuições / SPED PIS/COFINS)
+
+### 1. Legislação e Leiaute Utilizados
+- **Base oficial:** Guia Prático da EFD-Contribuições (Receita Federal) — **Leiaute `COD_VER 006`** (v1.35+, válido a partir de 01/01/2020 e vigente).
+- **Blocos e registros gerados e conferidos:**
+  - **Bloco `0` (Abertura e Cadastros):** `0000` (abertura com `COD_VER 006`, tipo original/retificadora, CNPJ, UF e código IBGE 7 dígitos), `0001`, `0100` (contador — opcional), `0110` (regimes de apuração `COD_INC_TRIB` e `IND_REG_CUM`), `0140` (estabelecimento), `0500` (plano de contas referenciado), `0990`.
+  - **Bloco `F` (Demais Documentos e Operações — Atividade Imobiliária):** `F001`, `F010`, **`F200`** (Operações da Atividade Imobiliária — unidade vendida, empreendimento, CPF/CNPJ comprador, contrato, receita acumulada, receita recebida no período, CST, BC, alíquotas e valores de PIS/COFINS), **`F100`** (Demais Documentos e Operações Geradoras de Contribuição e Créditos — inclusive via **importação de XML de NF-e e NFS-e**), `F990`.
+  - **Bloco `M` (Apuração de PIS/PASEP e COFINS):** `M001`, `M100`/`M105` (créditos de PIS — Lucro Real), `M200`/`M205`/`M210` (consolidação, DARF e detalhamento PIS), `M500`/`M505` (créditos de COFINS — Lucro Real), `M600`/`M605`/`M610` (consolidação, DARF e detalhamento COFINS), `M990`.
+  - **Blocos `A`, `C`, `D`, `I`, `P`, `1`:** abertos e encerrados sem movimento (`|X001|1|` e `|X990|2|`).
+  - **Bloco `9` (Controle e Encerramento):** `9001`, `9900` (contagem exata por tipo de registro), `9990` e `9999` (contagem total de linhas conferida automaticamente antes da exportação).
+
+### 2. Escopo Coberto e Limites Declarados
+- **Coberto:**
+  - **Lucro Presumido (Regime Cumulativo — `COD_INC_TRIB = 2`):** alíquotas padrão PIS `0,65%` (DARF `8109`) e COFINS `3,00%` (DARF `2172`), regimes de caixa (`IND_REG_CUM = 1`) ou competência (`IND_REG_CUM = 2`), parametrizáveis por empresa e operação.
+  - **Lucro Real (Regime Não Cumulativo básico — `COD_INC_TRIB = 1`):** alíquotas padrão PIS `1,65%` (DARF `6912`) e COFINS `7,60%` (DARF `5856`), com escrituração de receitas (`F200`/`F100`) e créditos básicos de insumos/NF-e/NFS-e (`F100` → `M100`/`M105` e `M500`/`M505`).
+- **Fora de escopo nesta versão (exigem revisão/complemento no sistema contábil do contador):**
+  - Registros `F205` (Custo Incorrido de Unidade Imobiliária) e `F210` (Custo Orçado de Unidade Imobiliária) no Lucro Real;
+  - Rateio proporcional de créditos em incidência mista (`0111`);
+  - Escrituração detalhada item a item de NF-e/CT-e/NFS-e nos blocos `A`, `C` e `D`;
+  - Apuração unificada específica do **RET — Patrimônio de Afetação** (DARF `4095` / `1068` sobre 4% ou 1%) e **Simples Nacional** (dispensado de entrega da EFD-Contribuições pela IN RFB nº 1.252/2012 — o sistema exibe alerta informativo).
+- **Aviso obrigatório:** O arquivo `.txt` gerado pelo CalcuLar é um **auxiliar de escrituração e conferência**. **Não substitui o contador** e deve obrigatoriamente ser importado, validado e assinado no **PVA oficial da EFD-Contribuições (SPED / Receita Federal)** antes da transmissão.
+
+### 3. Banco de Dados (`supabase/migrations/202612040007_financial_phase5_efd_contribuicoes.sql`)
+- `efd_fiscal_configs` — parâmetros fiscais SPED por empresa (`cod_inc_trib`, `ind_reg_cum`, código IBGE 7 dígitos, CST/alíquotas padrão, códigos DARF e dados opcionais do contador para registro `0100`).
+- `efd_operations` — operações mensais (`F200` / `F100`), com importação direta dos recebimentos/contratos do CalcuLar, importação de XML NF-e/NFS-e e edição manual auditável.
+- `efd_declarations` — **histórico imutável por competência (`YYYY-MM`)** com versão sequencial, hash SHA-256, totais de PIS/COFINS, usuário e data/hora (`BEFORE UPDATE OR DELETE` bloqueado por trigger).
+
+### 4. Como Aplicar a Fase 5 no Supabase Remoto
+1. Aplique `supabase/migrations/202612040007_financial_phase5_efd_contribuicoes.sql` após as migrações das Fases 1 a 4 (ou via `npx supabase db push`).
+2. Na tela **Financeiro → Fiscal e contábil → aba EFD-Contribuições**, configure o código IBGE (7 dígitos), o regime (`COD_INC_TRIB`) e os parâmetros padrão antes da primeira geração.

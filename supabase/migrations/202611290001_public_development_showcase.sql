@@ -1,25 +1,11 @@
 -- Migration: 202611290001_public_development_showcase.sql
 -- Adiciona suporte a consulta pública (somente leitura / contemplação) de empreendimentos e unidades
+-- Nota de segurança: O acesso público ocorre EXCLUSIVAMENTE via RPC SECURITY DEFINER
+-- (public.get_public_development_units), sem políticas de leitura direta em tabela que
+-- possam expor dados entre empresas (multi-tenant) ou notas internas das unidades.
 
--- 1. Política de leitura pública (anon e authenticated) para empreendimentos não arquivados
-create policy if not exists developments_read_public
-  on public.developments
-  for select
-  to anon, authenticated
-  using (archived = false or archived is null);
-
--- 2. Política de leitura pública (anon e authenticated) para unidades
-create policy if not exists units_read_public
-  on public.units
-  for select
-  to anon, authenticated
-  using (
-    exists (
-      select 1 from public.developments d
-      where d.id = units.development_id
-        and (d.archived = false or d.archived is null)
-    )
-  );
+drop policy if exists developments_read_public on public.developments;
+drop policy if exists units_read_public on public.units;
 
 -- 3. Função RPC para retornar os dados públicos do empreendimento e seu espelho de unidades
 create or replace function public.get_public_development_units(p_dev_id uuid)

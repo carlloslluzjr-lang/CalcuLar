@@ -389,6 +389,99 @@
       display: flex; align-items: center; justify-content: space-between;
       font-size: 12px; font-weight: 700; color: #334155;
     }
+
+    /* DOCUMENTOS DO CLIENTE (UPLOAD OBRIGATÓRIO + MOBILE) */
+    .docs-panel {
+      margin-top: 14px; background: #f8fafc; border: 1px solid #cbd5e1;
+      border-radius: 10px; padding: 12px;
+    }
+    .docs-panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 6px; margin-bottom: 10px;
+    }
+    .docs-progress-pill {
+      font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 99px;
+      background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
+    }
+    .docs-progress-pill.complete {
+      background: #dcfce7; color: #166534; border-color: #86efac;
+    }
+    .doc-slot-card {
+      background: #fff; border: 1px solid #dbe4ee; border-radius: 9px;
+      padding: 10px 11px; margin-bottom: 9px; transition: border-color 0.15s;
+    }
+    .doc-slot-card.is-ok { border-color: #86efac; background: #f0fdf42e; }
+    .doc-slot-card.is-missing { border-color: #fcd34d; }
+    .doc-slot-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    }
+    .doc-slot-title { font-size: 12.5px; font-weight: 700; color: var(--navy); }
+    .doc-slot-hint { font-size: 11px; color: #475569; margin-top: 2px; line-height: 1.4; }
+    .doc-badge {
+      font-size: 10px; font-weight: 800; text-transform: uppercase; padding: 2px 7px;
+      border-radius: 99px; white-space: nowrap; flex-shrink: 0;
+    }
+    .doc-badge.pending { background: #fef3c7; color: #92400e; }
+    .doc-badge.ok { background: #dcfce7; color: #166534; }
+    .doc-badge.optional { background: #e2e8f0; color: #475569; }
+    .doc-upload-actions {
+      display: flex; gap: 7px; flex-wrap: wrap; margin-top: 8px;
+    }
+    .doc-btn {
+      height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #cbd5e1;
+      background: #fff; color: #1e293b; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .doc-btn:hover { background: #eff6ff; border-color: var(--blue); color: var(--blue); }
+    .doc-btn.cam { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+    .doc-btn.danger { color: #b91c1c; border-color: #fecaca; }
+    .doc-btn.danger:hover { background: #fef2f2; }
+    .doc-file-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .doc-file-item {
+      display: flex; align-items: center; gap: 9px; padding: 7px 8px;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px;
+    }
+    .doc-thumb {
+      width: 40px; height: 40px; border-radius: 6px; object-fit: cover;
+      border: 1px solid #cbd5e1; background: #fff; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 18px;
+    }
+    .doc-file-meta { flex: 1; min-width: 0; }
+    .doc-file-name {
+      font-size: 12px; font-weight: 700; color: var(--ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .doc-file-sub { font-size: 10.5px; color: #64748b; }
+    .doc-file-btns { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; }
+    .doc-file-btns button {
+      border: 1px solid #cbd5e1; background: #fff; border-radius: 6px;
+      padding: 4px 7px; font-size: 11px; font-weight: 700; cursor: pointer; color: #334155;
+    }
+    .doc-file-btns button:hover { border-color: var(--blue); color: var(--blue); }
+    .doc-file-btns button.rm:hover { border-color: #ef4444; color: #b91c1c; background: #fef2f2; }
+    .doc-slot-err {
+      font-size: 11px; color: #b91c1c; font-weight: 600; margin-top: 5px;
+      background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 5px 8px;
+    }
+    .upload-progress-box {
+      margin-top: 10px; background: #eff6ff; border: 1px solid #bfdbfe;
+      border-radius: 8px; padding: 10px 12px; display: none;
+    }
+    .upload-progress-box.show { display: block; }
+    .upload-bar-track {
+      height: 8px; background: #dbeafe; border-radius: 99px; overflow: hidden; margin-top: 6px;
+    }
+    .upload-bar-fill {
+      height: 100%; width: 0%; background: var(--blue); transition: width 0.2s ease;
+    }
+    .footer-missing-hint {
+      font-size: 11px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a;
+      border-radius: 6px; padding: 6px 9px; margin-bottom: 8px; line-height: 1.4;
+    }
+    .btn-action:disabled {
+      background: #cbd5e1 !important; color: #64748b !important; cursor: not-allowed !important;
+      opacity: 0.9;
+    }
     .contract-extra-toggle:hover { background: #f1f5f9; }
     .contract-extra-box {
       display: none; padding: 12px; background: #f8fafc;
@@ -470,6 +563,7 @@
         <span class="tag-rule" id="devReservationRule">⏱️ Reserva automática: 24h</span>
       </div>
       <p class="hero-desc" id="devDesc"></p>
+      <div id="publicMediaStrip" class="hidden" style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"></div>
     </div>
   </section>
 
@@ -662,6 +756,25 @@
             </div>
           </div>
 
+          <!-- DOCUMENTOS OBRIGATÓRIOS DO CLIENTE -->
+          <div class="docs-panel" id="clientDocsSection">
+            <div class="docs-panel-head">
+              <div>
+                <div style="font-size:12.5px;font-weight:800;color:var(--navy)">📎 Documentos do cliente *</div>
+                <div id="docsLimitsSubtitle" style="font-size:11px;color:#64748b">PDF, JPG, JPEG ou PNG · até 10 MB por arquivo</div>
+              </div>
+              <span class="docs-progress-pill" id="docsProgressPill">0/3 obrigatórios</span>
+            </div>
+            <div id="docsSlotsContainer"></div>
+            <div id="coBuyerToggleWrap" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1">
+              <label class="check-row" style="font-size:12px">
+                <input type="checkbox" id="chkEnableCoBuyerDocs">
+                <span><strong>Anexar documentos de Cônjuge / 2º Comprador</strong> (renda composta ou comprador adicional)</span>
+              </label>
+              <div id="coBuyerSlotsContainer" class="hidden" style="margin-top:8px"></div>
+            </div>
+          </div>
+
           <!-- DADOS CONTRATUAIS COMPLEMENTARES -->
           <div class="contract-extra-toggle" id="toggleContractFields">
             <span>📄 Mais dados para contrato (RG, profissão, endereço, cônjuge) — opcional</span>
@@ -754,17 +867,32 @@
           </div>
 
           <div class="lgpd-box">
-            <strong>Aviso de Privacidade (LGPD):</strong> Os dados pessoais informados serão utilizados exclusivamente pela loteadora/incorporadora para análise desta solicitação de reserva, contato comercial e eventual formalização do contrato, com acesso restrito aos gestores e responsáveis autorizados.
+            <strong>Aviso de Privacidade e Documentos (LGPD):</strong> Os dados pessoais e os documentos anexados (identificação, residência e renda) serão armazenados em ambiente privado e utilizados exclusivamente pela loteadora/incorporadora para conferência cadastral, análise desta solicitação de reserva e formalização contratual, com acesso restrito e auditado aos gestores autorizados. Documentos de solicitações recusadas ou expiradas seguem a política de retenção automática do empreendimento (<span id="lgpdRetentionDaysLbl">30</span> dias).
           </div>
 
-          <div style="margin-top:12px">
+          <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
             <label class="check-row">
               <input type="checkbox" id="resDeclarationAccepted" required>
               <span><strong>Declaro que os dados informados são verdadeiros</strong> e estou ciente de que a reserva depende da conferência e confirmação do gestor responsável. *</span>
             </label>
+            <label class="check-row">
+              <input type="checkbox" id="resDocsLgpdConsent" required>
+              <span><strong>Autorizo o envio e tratamento dos documentos pessoais anexados</strong> (ou declaro, como corretor responsável, possuir autorização do cliente titular) para análise desta reserva conforme a LGPD. *</span>
+            </label>
+          </div>
+
+          <div id="uploadProgressBox" class="upload-progress-box" aria-live="polite">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#1e40af">
+              <span id="uploadProgressLabel">Preparando envio seguro dos documentos...</span>
+              <span id="uploadProgressPct">0%</span>
+            </div>
+            <div class="upload-bar-track"><div class="upload-bar-fill" id="uploadBarFill"></div></div>
           </div>
 
           <div id="resFormError" class="form-error" role="alert"></div>
+          <div id="resRetryWrap" class="hidden" style="margin-top:8px">
+            <button type="button" id="btnRetrySubmit" class="btn-action btn-secondary" style="width:100%;height:38px;color:#1d4ed8;border-color:#93c5fd">🔄 Tentar enviar novamente (seus dados e arquivos foram preservados)</button>
+          </div>
         </form>
 
         <!-- CONFIRMAÇÃO APÓS ENVIO DA SOLICITAÇÃO -->
@@ -795,10 +923,23 @@
 
       <!-- RODAPÉ FIXO NO MODAL PARA BOTÃO SEMPRE ACESSÍVEL NO CELULAR -->
       <div class="modal-sticky-footer" id="interestModalFooter">
+        <div id="footerMissingDocsHint" class="footer-missing-hint hidden"></div>
         <button type="submit" form="reservationForm" id="btnSubmitReservation" class="btn-action btn-interest" style="width:100%;height:44px;font-size:14px">
           Solicitar reserva
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE VISUALIZAÇÃO DE DOCUMENTO ANEXADO (IMAGEM E PDF) -->
+  <div class="modal-overlay" id="docPreviewModal" style="z-index:130">
+    <div class="modal-card" style="max-width:780px;max-height:92vh">
+      <div class="modal-header-fixed" style="padding:14px 20px">
+        <button class="modal-close" id="btnCloseDocPreview" type="button" style="top:10px;right:12px">×</button>
+        <h3 id="docPreviewTitle" style="font-size:15px;color:var(--navy);padding-right:34px">Visualizar documento</h3>
+        <div id="docPreviewMeta" style="font-size:11.5px;color:#64748b;margin-top:2px"></div>
+      </div>
+      <div id="docPreviewBody" style="padding:14px;overflow:auto;flex:1;background:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:320px"></div>
     </div>
   </div>
 
@@ -1202,6 +1343,78 @@
 
       updateMetrics();
       renderFilteredUnits();
+      renderOptionalPublicMedia(dev);
+    }
+
+    async function renderOptionalPublicMedia(dev) {
+      const strip = document.getElementById('publicMediaStrip');
+      if (!strip) return;
+      if (!dev?.expose_public_media) {
+        strip.classList.add('hidden');
+        strip.innerHTML = '';
+        return;
+      }
+      let items = [];
+      try {
+        if (currentDataSource === 'remote' && cfg.url && cfg.key && isUuid(dev.id)) {
+          const r = await fetch(`${cfg.url.replace(/\/$/, '')}/functions/v1/development-media-gateway`, {
+            method: 'POST',
+            headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'get_public_showcase_media', dev_id: dev.id })
+          });
+          const out = await r.json();
+          items = Array.isArray(out?.items) ? out.items : [];
+        } else {
+          const raw = localStorage.getItem(ADMIN_STORE_KEY);
+          if (raw) {
+            const store = JSON.parse(raw);
+            const pubRows = (store.development_media || []).filter(m => String(m.development_id) === String(dev.id) && m.status !== 'arquivada' && m.is_public);
+            if (pubRows.length) {
+              const db = await new Promise((resolve, reject) => {
+                const req = indexedDB.open('calcular_local_dev_media_v1', 1);
+                req.onupgradeneeded = () => {
+                  if (!req.result.objectStoreNames.contains('files')) req.result.createObjectStore('files');
+                  if (!req.result.objectStoreNames.contains('thumbs')) req.result.createObjectStore('thumbs');
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+              });
+              for (const m of pubRows) {
+                let url = m.external_url || null;
+                if (!url) {
+                  const blob = await new Promise(res => {
+                    const tx = db.transaction('thumbs', 'readonly');
+                    const g = tx.objectStore('thumbs').get(m.id);
+                    g.onsuccess = () => res(g.result || null);
+                    g.onerror = () => res(null);
+                  }) || await new Promise(res => {
+                    const tx = db.transaction('files', 'readonly');
+                    const g = tx.objectStore('files').get(m.id);
+                    g.onsuccess = () => res(g.result || null);
+                    g.onerror = () => res(null);
+                  });
+                  if (blob) url = URL.createObjectURL(blob);
+                }
+                if (url) items.push({ ...m, url, thumbnail_url: url });
+              }
+            }
+          }
+        }
+      } catch {}
+
+      if (!items.length) {
+        strip.classList.add('hidden');
+        strip.innerHTML = '';
+        return;
+      }
+
+      const photos = items.filter(i => i.category === 'fotos' && i.thumbnail_url);
+      const others = items.filter(i => i.category !== 'fotos' && i.url);
+      strip.innerHTML = `
+        ${photos.slice(0, 6).map(p => `<img src="${esc(p.thumbnail_url)}" alt="${esc(p.title)}" title="${esc(p.title)}" style="width:72px;height:52px;object-fit:cover;border-radius:8px;border:2px solid rgba(255,255,255,0.45);cursor:pointer" onclick="openLightbox('${esc(p.url)}', '${esc(p.title)}')">`).join('')}
+        ${others.slice(0, 3).map(o => `<a href="${esc(o.url)}" target="_blank" rel="noopener" style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:7px 11px;border-radius:8px;font-size:11.5px;font-weight:700;text-decoration:none">📄 ${esc(o.title)}</a>`).join('')}
+      `;
+      strip.classList.remove('hidden');
     }
 
     function populateLoteFilter() {
@@ -1455,6 +1668,465 @@
 
     let lastModalProtocol = null;
 
+    // -------------------------------------------------------------------------
+    // GESTÃO DE DOCUMENTOS OBRIGATÓRIOS DO CLIENTE (VALIDAÇÃO + PREVIEW + UPLOAD)
+    // -------------------------------------------------------------------------
+    const DEFAULT_DOCS_CONFIG = {
+      max_file_size_mb: 10,
+      max_total_size_mb: 35,
+      allow_co_buyer_docs: false,
+      retention_days_closed: 30,
+      orphan_cleanup_hours: 24,
+      items: [
+        {
+          type: 'identidade',
+          label: 'Documento de identificação (RG, CPF ou CNH)',
+          hint: 'Envie frente e verso em 1 ou 2 arquivos (PDF, JPG ou PNG).',
+          required: true,
+          min_files: 1,
+          max_files: 2
+        },
+        {
+          type: 'comprovante_residencia',
+          label: 'Comprovante de residência',
+          hint: 'Conta recente emitida há no máximo 90 dias (água, luz, internet ou telefone).',
+          required: true,
+          min_files: 1,
+          max_files: 2
+        },
+        {
+          type: 'comprovante_renda',
+          label: 'Comprovante de renda',
+          hint: 'Holerite, extrato bancário, declaração de IRPF, pró-labore ou equivalente (múltiplos arquivos permitidos).',
+          required: true,
+          min_files: 1,
+          max_files: 5
+        }
+      ]
+    };
+
+    const ALLOWED_DOC_MIMES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+    const LOCAL_DOCS_IDB_NAME = 'calcular_local_client_docs_v1';
+
+    let activeUploadSessionId = null;
+    let activeSessionSecret = null;
+    // Array de { localId, buyerSlot, buyerLabel, docType, docLabel, side, file, previewUrl, remoteDocId, uploaded, errorMsg }
+    let stagedDocFiles = [];
+    let slotErrors = {};
+
+    function generateUuidV4() {
+      if (crypto?.randomUUID) return crypto.randomUUID();
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0;
+        return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+    }
+
+    function getDevDocsConfig(dev) {
+      const cfgObj = dev?.required_documents_config;
+      if (!cfgObj || !Array.isArray(cfgObj.items) || !cfgObj.items.length) {
+        return JSON.parse(JSON.stringify(DEFAULT_DOCS_CONFIG));
+      }
+      return {
+        max_file_size_mb: Math.min(10, Math.max(1, Number(cfgObj.max_file_size_mb) || 10)),
+        max_total_size_mb: Math.min(50, Math.max(10, Number(cfgObj.max_total_size_mb) || 35)),
+        allow_co_buyer_docs: Boolean(cfgObj.allow_co_buyer_docs),
+        retention_days_closed: Math.max(1, Number(cfgObj.retention_days_closed) || 30),
+        orphan_cleanup_hours: Math.max(1, Number(cfgObj.orphan_cleanup_hours) || 24),
+        items: cfgObj.items
+      };
+    }
+
+    function formatBytes(bytes) {
+      const b = Number(bytes) || 0;
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function normalizeMimeFromFile(file) {
+      const t = String(file.type || '').toLowerCase();
+      if (ALLOWED_DOC_MIMES[t]) return t;
+      const ext = String(file.name || '').split('.').pop().toLowerCase();
+      if (ext === 'pdf') return 'application/pdf';
+      if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+      if (ext === 'png') return 'image/png';
+      return '';
+    }
+
+    async function validateClientFileMagicBytes(file, mime) {
+      const buf = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+      if (buf.length < 4) return false;
+      // Bloquear executáveis e scripts disfarçados (MZ, ELF, shebang, HTML/SVG/script)
+      if (buf[0] === 0x4d && buf[1] === 0x5a) return false;
+      if (buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46) return false;
+      if (buf[0] === 0x23 && buf[1] === 0x21) return false;
+      const head = new TextDecoder().decode(buf.slice(0, 32)).trim().toLowerCase();
+      if (head.startsWith('<!doctype') || head.startsWith('<html') || head.startsWith('<svg') || head.startsWith('<script') || head.startsWith('<?php')) return false;
+
+      if (mime === 'application/pdf') {
+        return buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46 && buf[4] === 0x2d;
+      }
+      if (mime === 'image/jpeg') {
+        return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+      }
+      if (mime === 'image/png') {
+        return buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+               buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a;
+      }
+      return false;
+    }
+
+    function openLocalDocsIdb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(LOCAL_DOCS_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function localDocsIdbPut(key, blob) {
+      try {
+        const db = await openLocalDocsIdb();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction('blobs', 'readwrite');
+          tx.objectStore('blobs').put(blob, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch {
+        return false;
+      }
+    }
+
+    function clearStagedDocFiles() {
+      stagedDocFiles.forEach(item => {
+        if (item.previewUrl) {
+          try { URL.revokeObjectURL(item.previewUrl); } catch {}
+        }
+      });
+      stagedDocFiles = [];
+      slotErrors = {};
+    }
+
+    function getMissingRequiredDocs() {
+      const dCfg = getDevDocsConfig(currentDev);
+      const missing = [];
+      for (const item of dCfg.items) {
+        if (!item.required) continue;
+        const minF = Math.max(1, Number(item.min_files) || 1);
+        const count = stagedDocFiles.filter(f => f.buyerSlot === 1 && f.docType === item.type).length;
+        if (count < minF) missing.push(item.label);
+      }
+      return missing;
+    }
+
+    function updateDocsComplianceUI() {
+      const dCfg = getDevDocsConfig(currentDev);
+      const reqItems = dCfg.items.filter(x => x.required);
+      const missing = getMissingRequiredDocs();
+      const doneCount = reqItems.length - missing.length;
+      const pill = document.getElementById('docsProgressPill');
+      if (pill) {
+        pill.textContent = missing.length === 0
+          ? `✓ ${doneCount}/${reqItems.length} obrigatórios anexados`
+          : `${doneCount}/${reqItems.length} obrigatórios anexados`;
+        pill.classList.toggle('complete', missing.length === 0);
+      }
+      const submitBtn = document.getElementById('btnSubmitReservation');
+      const hintBox = document.getElementById('footerMissingDocsHint');
+      if (submitBtn) {
+        submitBtn.disabled = missing.length > 0;
+      }
+      if (hintBox) {
+        if (missing.length > 0) {
+          hintBox.innerHTML = `<strong>Faltam documentos obrigatórios:</strong> ${missing.map(esc).join(' · ')}`;
+          hintBox.classList.remove('hidden');
+        } else {
+          hintBox.classList.add('hidden');
+          hintBox.textContent = '';
+        }
+      }
+    }
+
+    function renderDocSlotsForBuyer(containerId, buyerSlot, buyerLabel) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const dCfg = getDevDocsConfig(currentDev);
+      const isPrimary = buyerSlot === 1;
+
+      container.innerHTML = dCfg.items.map(item => {
+        const key = `${buyerSlot}:${item.type}`;
+        const files = stagedDocFiles.filter(f => f.buyerSlot === buyerSlot && f.docType === item.type);
+        const maxFiles = Math.max(1, Number(item.max_files) || (item.type === 'comprovante_renda' ? 5 : 2));
+        const isRequired = isPrimary && Boolean(item.required);
+        const isOk = files.length >= (isRequired ? Math.max(1, Number(item.min_files) || 1) : 1);
+        const errMsg = slotErrors[key] || '';
+
+        const badgeHtml = isRequired
+          ? (isOk ? `<span class="doc-badge ok">✓ Anexado (${files.length})</span>` : `<span class="doc-badge pending">Pendente</span>`)
+          : (files.length ? `<span class="doc-badge ok">✓ ${files.length} anexo(s)</span>` : `<span class="doc-badge optional">Opcional</span>`);
+
+        const filesHtml = files.length ? `<div class="doc-file-list">${files.map((f, idx) => {
+          const isImg = f.mimeType.startsWith('image/');
+          const sideLabel = item.type === 'identidade' ? (idx === 0 ? 'Frente / Único' : 'Verso') : '';
+          return `<div class="doc-file-item">
+            ${isImg
+              ? `<img src="${f.previewUrl}" class="doc-thumb" alt="Miniatura">`
+              : `<div class="doc-thumb" title="Documento PDF">📄</div>`}
+            <div class="doc-file-meta">
+              <div class="doc-file-name" title="${esc(f.file.name)}">${esc(f.file.name)}</div>
+              <div class="doc-file-sub">${formatBytes(f.file.size)} · ${f.mimeType === 'application/pdf' ? 'PDF' : 'Imagem'}${sideLabel ? ' · ' + sideLabel : ''}${f.uploaded ? ' · <b style="color:#15803d">Enviado ✓</b>' : ''}</div>
+            </div>
+            <div class="doc-file-btns">
+              <button type="button" data-doc-preview="${f.localId}" title="Visualizar arquivo">👁 Ver</button>
+              <button type="button" data-doc-replace="${f.localId}" title="Substituir este arquivo">🔄 Substituir</button>
+              <button type="button" class="rm" data-doc-remove="${f.localId}" title="Remover arquivo">✕</button>
+            </div>
+          </div>`;
+        }).join('')}</div>` : '';
+
+        const canAddMore = files.length < maxFiles;
+        const multiAttr = maxFiles > 1 ? 'multiple' : '';
+
+        return `<div class="doc-slot-card ${isRequired ? (isOk ? 'is-ok' : 'is-missing') : (files.length ? 'is-ok' : '')}" data-doc-slot="${esc(key)}">
+          <div class="doc-slot-head">
+            <div>
+              <div class="doc-slot-title">${esc(item.label)}${isRequired ? ' *' : ''}</div>
+              <div class="doc-slot-hint">${esc(item.hint || '')} (máx. ${maxFiles} arquivo${maxFiles > 1 ? 's' : ''})</div>
+            </div>
+            ${badgeHtml}
+          </div>
+          ${filesHtml}
+          ${canAddMore ? `<div class="doc-upload-actions">
+            <label class="doc-btn">
+              📎 ${files.length ? 'Adicionar outro arquivo' : 'Escolher arquivo / Galeria'}
+              <input type="file" class="hidden" data-doc-input="${esc(key)}" data-buyer-slot="${buyerSlot}" data-buyer-label="${esc(buyerLabel)}" data-doc-type="${esc(item.type)}" data-doc-label="${esc(item.label)}" accept=".pdf,application/pdf,image/jpeg,image/png" ${multiAttr}>
+            </label>
+            <label class="doc-btn cam">
+              📷 Tirar foto (câmera)
+              <input type="file" class="hidden" data-doc-input="${esc(key)}" data-buyer-slot="${buyerSlot}" data-buyer-label="${esc(buyerLabel)}" data-doc-type="${esc(item.type)}" data-doc-label="${esc(item.label)}" accept="image/*" capture="environment">
+            </label>
+          </div>` : ''}
+          ${errMsg ? `<div class="doc-slot-err">⚠️ ${esc(errMsg)}</div>` : ''}
+        </div>`;
+      }).join('');
+
+      // Bind inputs
+      container.querySelectorAll('[data-doc-input]').forEach(inp => {
+        inp.onchange = async () => {
+          const picked = Array.from(inp.files || []);
+          inp.value = '';
+          if (!picked.length) return;
+          await handleAddDocFiles({
+            buyerSlot: Number(inp.dataset.buyerSlot) || 1,
+            buyerLabel: inp.dataset.buyerLabel || 'Titular',
+            docType: inp.dataset.docType,
+            docLabel: inp.dataset.docLabel,
+            files: picked
+          });
+        };
+      });
+
+      container.querySelectorAll('[data-doc-preview]').forEach(btn => {
+        btn.onclick = () => openDocPreview(btn.dataset.docPreview);
+      });
+      container.querySelectorAll('[data-doc-remove]').forEach(btn => {
+        btn.onclick = () => removeStagedDocFile(btn.dataset.docRemove);
+      });
+      container.querySelectorAll('[data-doc-replace]').forEach(btn => {
+        btn.onclick = () => triggerReplaceDocFile(btn.dataset.docReplace);
+      });
+    }
+
+    function renderAllDocSlots() {
+      const dCfg = getDevDocsConfig(currentDev);
+      const subEl = document.getElementById('docsLimitsSubtitle');
+      if (subEl) subEl.textContent = `PDF, JPG, JPEG ou PNG · até ${dCfg.max_file_size_mb} MB por arquivo (máx. ${dCfg.max_total_size_mb} MB no total)`;
+      const retEl = document.getElementById('lgpdRetentionDaysLbl');
+      if (retEl) retEl.textContent = String(dCfg.retention_days_closed);
+
+      renderDocSlotsForBuyer('docsSlotsContainer', 1, 'Titular');
+
+      const coWrap = document.getElementById('coBuyerToggleWrap');
+      const coBox = document.getElementById('coBuyerSlotsContainer');
+      const coChk = document.getElementById('chkEnableCoBuyerDocs');
+      if (coWrap) {
+        coWrap.classList.toggle('hidden', !dCfg.allow_co_buyer_docs);
+        if (dCfg.allow_co_buyer_docs && coChk?.checked) {
+          coBox?.classList.remove('hidden');
+          renderDocSlotsForBuyer('coBuyerSlotsContainer', 2, 'Cônjuge / 2º Comprador');
+        } else {
+          coBox?.classList.add('hidden');
+        }
+      }
+      updateDocsComplianceUI();
+    }
+
+    async function handleAddDocFiles({ buyerSlot, buyerLabel, docType, docLabel, files, replaceLocalId = null }) {
+      const dCfg = getDevDocsConfig(currentDev);
+      const slotKey = `${buyerSlot}:${docType}`;
+      slotErrors[slotKey] = '';
+      const itemCfg = dCfg.items.find(x => x.type === docType) || { max_files: 2 };
+      const maxFiles = Math.max(1, Number(itemCfg.max_files) || 2);
+      const maxFileBytes = dCfg.max_file_size_mb * 1024 * 1024;
+      const maxTotalBytes = dCfg.max_total_size_mb * 1024 * 1024;
+
+      for (const file of files) {
+        const existingInSlot = stagedDocFiles.filter(f => f.buyerSlot === buyerSlot && f.docType === docType && f.localId !== replaceLocalId);
+        if (existingInSlot.length >= maxFiles) {
+          slotErrors[slotKey] = `Limite de ${maxFiles} arquivo(s) atingido para "${docLabel}". Remova ou substitua um existente.`;
+          break;
+        }
+        const mime = normalizeMimeFromFile(file);
+        if (!mime) {
+          slotErrors[slotKey] = `Arquivo "${file.name}" com formato não permitido. Envie apenas PDF, JPG, JPEG ou PNG.`;
+          continue;
+        }
+        if (file.size <= 0 || file.size > maxFileBytes) {
+          slotErrors[slotKey] = `Arquivo "${file.name}" (${formatBytes(file.size)}) excede o limite de ${dCfg.max_file_size_mb} MB.`;
+          continue;
+        }
+        const totalWithoutReplaced = stagedDocFiles
+          .filter(f => f.localId !== replaceLocalId)
+          .reduce((s, f) => s + (f.file?.size || 0), 0);
+        if (totalWithoutReplaced + file.size > maxTotalBytes) {
+          slotErrors[slotKey] = `A soma dos arquivos ultrapassa o limite total de ${dCfg.max_total_size_mb} MB por solicitação.`;
+          break;
+        }
+        const magicOk = await validateClientFileMagicBytes(file, mime);
+        if (!magicOk) {
+          slotErrors[slotKey] = `Arquivo "${file.name}" rejeitado: conteúdo incompatível com ${mime === 'application/pdf' ? 'PDF' : 'imagem JPG/PNG'} ou potencialmente inseguro.`;
+          continue;
+        }
+
+        const previewUrl = URL.createObjectURL(file);
+        const side = docType === 'identidade' ? (existingInSlot.length === 0 ? 'frente' : 'verso') : 'unico';
+        const entry = {
+          localId: 'ldoc-' + generateUuidV4(),
+          buyerSlot,
+          buyerLabel,
+          docType,
+          docLabel,
+          side,
+          file,
+          mimeType: mime,
+          previewUrl,
+          remoteDocId: null,
+          uploaded: false
+        };
+
+        if (replaceLocalId) {
+          const prevIdx = stagedDocFiles.findIndex(x => x.localId === replaceLocalId);
+          if (prevIdx >= 0) {
+            const prev = stagedDocFiles[prevIdx];
+            if (prev.previewUrl) { try { URL.revokeObjectURL(prev.previewUrl); } catch {} }
+            if (prev.remoteDocId) { try { await deleteRemoteStagedDoc(prev.remoteDocId); } catch {} }
+            stagedDocFiles[prevIdx] = entry;
+          } else {
+            stagedDocFiles.push(entry);
+          }
+          break;
+        } else {
+          stagedDocFiles.push(entry);
+        }
+      }
+      renderAllDocSlots();
+    }
+
+    async function deleteRemoteStagedDoc(remoteDocId) {
+      if (currentDataSource !== 'remote' || !cfg.url || !cfg.key || !remoteDocId) return;
+      const endpoint = cfg.url.replace(/\/$/, '');
+      await fetch(`${endpoint}/functions/v1/client-documents-gateway`, {
+        method: 'POST',
+        headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_staged_file',
+          document_id: remoteDocId,
+          upload_session_id: activeUploadSessionId,
+          session_secret: activeSessionSecret
+        })
+      });
+    }
+
+    async function removeStagedDocFile(localId) {
+      const idx = stagedDocFiles.findIndex(x => x.localId === localId);
+      if (idx < 0) return;
+      const item = stagedDocFiles[idx];
+      if (item.previewUrl) { try { URL.revokeObjectURL(item.previewUrl); } catch {} }
+      if (item.remoteDocId) { try { await deleteRemoteStagedDoc(item.remoteDocId); } catch {} }
+      stagedDocFiles.splice(idx, 1);
+      renderAllDocSlots();
+    }
+
+    function triggerReplaceDocFile(localId) {
+      const item = stagedDocFiles.find(x => x.localId === localId);
+      if (!item) return;
+      const tmp = document.createElement('input');
+      tmp.type = 'file';
+      tmp.accept = '.pdf,application/pdf,image/jpeg,image/png';
+      tmp.onchange = async () => {
+        if (!tmp.files?.length) return;
+        await handleAddDocFiles({
+          buyerSlot: item.buyerSlot,
+          buyerLabel: item.buyerLabel,
+          docType: item.docType,
+          docLabel: item.docLabel,
+          files: [tmp.files[0]],
+          replaceLocalId: localId
+        });
+      };
+      tmp.click();
+    }
+
+    function openDocPreview(localId) {
+      const item = stagedDocFiles.find(x => x.localId === localId);
+      if (!item) return;
+      document.getElementById('docPreviewTitle').textContent = `${item.docLabel} · ${item.file.name}`;
+      document.getElementById('docPreviewMeta').textContent = `${formatBytes(item.file.size)} · ${item.mimeType}`;
+      const body = document.getElementById('docPreviewBody');
+      if (item.mimeType === 'application/pdf') {
+        body.innerHTML = `<iframe src="${item.previewUrl}" style="width:100%;height:70vh;border:none;border-radius:8px;background:#fff" title="Prévia PDF"></iframe>`;
+      } else {
+        body.innerHTML = `<img src="${item.previewUrl}" style="max-width:100%;max-height:72vh;object-fit:contain;border-radius:8px" alt="Prévia do documento">`;
+      }
+      document.getElementById('docPreviewModal').classList.add('open');
+    }
+
+    function uploadBlobWithProgress(url, file, mimeType, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', url, true);
+        xhr.setRequestHeader('Content-Type', mimeType);
+        xhr.upload.onprogress = ev => {
+          if (ev.lengthComputable && typeof onProgress === 'function') {
+            onProgress(ev.loaded / ev.total);
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error(`Falha ao enviar arquivo (HTTP ${xhr.status}). Tente novamente.`));
+        };
+        xhr.onerror = () => reject(new Error('Falha de conexão durante o envio do arquivo. Verifique sua internet e tente novamente.'));
+        xhr.send(file);
+      });
+    }
+
+    function setUploadProgressUI(visible, pct = 0, label = '') {
+      const box = document.getElementById('uploadProgressBox');
+      if (!box) return;
+      box.classList.toggle('show', visible);
+      if (visible) {
+        document.getElementById('uploadProgressPct').textContent = `${Math.round(pct)}%`;
+        document.getElementById('uploadProgressLabel').textContent = label;
+        document.getElementById('uploadBarFill').style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      }
+    }
+
     function openInterestModal(unitId) {
       const unit = allUnits.find(u => String(u.id) === String(unitId));
       if (!unit || !currentDev) return;
@@ -1467,6 +2139,10 @@
       }
 
       activeModalUnit = unit;
+      activeUploadSessionId = generateUuidV4();
+      activeSessionSecret = generateUuidV4() + '-' + generateUuidV4();
+      clearStagedDocFiles();
+
       const disp = formatUnitDisplay(unit, currentDev);
       const reviewHours = Number(currentDev.review_deadline_hours) || 4;
       const durationHours = Number(currentDev.reservation_duration_hours) || 24;
@@ -1484,7 +2160,7 @@
           <span style="font-size:17px;font-weight:800;color:var(--blue)">${currency(unit.base_price)}</span>
         </div>
         <div style="font-size:11.5px;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;padding:7px 10px;border-radius:6px;line-height:1.45">
-          <b style="color:#15803d">DISPONÍVEL:</b> solicite a reserva. Ela será confirmada pelo gestor após conferência dos dados (prazo de análise: <b>${reviewHours}h</b> · reserva confirmada: <b>${durationHours}h</b>).
+          <b style="color:#15803d">DISPONÍVEL:</b> solicite a reserva enviando os dados e os documentos obrigatórios do cliente. A reserva (${durationHours}h) será confirmada pelo gestor após conferência (prazo de análise: <b>${reviewHours}h</b>).
         </div>
       `;
 
@@ -1508,9 +2184,13 @@
       document.getElementById('interestModalFooter').classList.remove('hidden');
       document.getElementById('reservationSuccessPanel').classList.add('hidden');
       document.getElementById('resFormError').classList.remove('show');
+      document.getElementById('resRetryWrap').classList.add('hidden');
+      setUploadProgressUI(false);
       document.getElementById('contractExtraBox').classList.remove('open');
       document.getElementById('toggleContractChevron').textContent = '＋ Expandir';
       document.querySelectorAll('.spouse-field').forEach(el => el.classList.add('hidden'));
+
+      renderAllDocSlots();
 
       document.getElementById('interestModal').classList.add('open');
       document.getElementById('interestModalScrollBody').scrollTop = 0;
@@ -1522,8 +2202,10 @@
       if (!activeModalUnit || !currentDev) return;
 
       const errBox = document.getElementById('resFormError');
+      const retryWrap = document.getElementById('resRetryWrap');
       errBox.classList.remove('show');
       errBox.textContent = '';
+      retryWrap.classList.add('hidden');
 
       // Honeypot anti-robô
       const hp = document.getElementById('resHpWebsite')?.value || '';
@@ -1557,11 +2239,14 @@
         broker_phone: sanitizeText(document.getElementById('resBrokerPhone').value, 30),
         broker_creci: sanitizeText(document.getElementById('resBrokerCreci').value, 60) || null,
         notes: sanitizeText(document.getElementById('resNotes').value, 1000) || null,
-        declaration_accepted: Boolean(document.getElementById('resDeclarationAccepted')?.checked)
+        declaration_accepted: Boolean(document.getElementById('resDeclarationAccepted')?.checked),
+        documents_lgpd_consent: Boolean(document.getElementById('resDocsLgpdConsent')?.checked)
       };
 
-      // Validação completa de obrigatoriedade e formato
+      // Validação completa de obrigatoriedade, formato e documentos obrigatórios
       const errs = [];
+      const missingDocs = getMissingRequiredDocs();
+      if (missingDocs.length) errs.push(`Anexe os documentos obrigatórios pendentes: ${missingDocs.join(', ')}.`);
       if (payload.client_name.length < 2) errs.push('Informe o nome completo do cliente.');
       if (!isValidPhone(payload.client_phone)) errs.push('Informe um telefone/WhatsApp válido para o cliente (DDD + número).');
       if (!isValidEmail(payload.client_email)) errs.push('Informe um e-mail válido para o cliente.');
@@ -1577,6 +2262,9 @@
       if (!payload.declaration_accepted) {
         errs.push('Confirme o aceite declarando que os dados são verdadeiros e que a reserva depende da confirmação do gestor.');
       }
+      if (!payload.documents_lgpd_consent) {
+        errs.push('Confirme a autorização LGPD para envio e conferência dos documentos pessoais do cliente.');
+      }
 
       if (errs.length) {
         errBox.innerHTML = errs.map(x => `• ${esc(x)}`).join('<br>');
@@ -1588,7 +2276,8 @@
       const submitBtn = document.getElementById('btnSubmitReservation');
       const prevBtnText = submitBtn.innerHTML;
       submitBtn.disabled = true;
-      submitBtn.innerHTML = '⏳ Enviando solicitação...';
+      submitBtn.innerHTML = '⏳ Enviando documentos e solicitação...';
+      setUploadProgressUI(true, 5, 'Iniciando envio seguro dos documentos...');
 
       try {
         checkLocalRateLimit();
@@ -1596,6 +2285,68 @@
 
         if (currentDataSource === 'remote' && cfg.url && cfg.key && isUuid(payload.unit_id)) {
           const endpoint = cfg.url.replace(/\/$/, '');
+          const totalFiles = stagedDocFiles.length;
+          // 1. Upload controlado de cada arquivo pendente via Edge Function (Signed Upload URL + Magic Bytes Check)
+          for (let i = 0; i < totalFiles; i++) {
+            const docItem = stagedDocFiles[i];
+            if (docItem.uploaded && docItem.remoteDocId) continue;
+
+            const basePct = 5 + (i / Math.max(1, totalFiles)) * 75;
+            setUploadProgressUI(true, basePct, `Autorizando envio (${i + 1}/${totalFiles}): ${docItem.docLabel}...`);
+
+            const signRes = await fetch(`${endpoint}/functions/v1/client-documents-gateway`, {
+              method: 'POST',
+              headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'create_upload_url',
+                dev_id: currentDev.id,
+                unit_id: payload.unit_id,
+                showcase_token: currentDev.public_showcase_token || null,
+                upload_session_id: activeUploadSessionId,
+                session_secret: activeSessionSecret,
+                buyer_slot: docItem.buyerSlot,
+                buyer_label: docItem.buyerLabel,
+                document_type: docItem.docType,
+                document_label: docItem.docLabel,
+                document_side: docItem.side,
+                original_filename: docItem.file.name,
+                mime_type: docItem.mimeType,
+                file_size_bytes: docItem.file.size,
+                website: hp,
+                fingerprint: getDeviceFingerprint()
+              })
+            });
+            const signData = await signRes.json();
+            if (!signRes.ok || !signData?.signed_url) {
+              throw new Error(signData?.error || 'Não foi possível autorizar o envio do documento no servidor.');
+            }
+            docItem.remoteDocId = signData.document_id;
+
+            await uploadBlobWithProgress(signData.signed_url, docItem.file, docItem.mimeType, (frac) => {
+              const p = basePct + frac * (70 / Math.max(1, totalFiles));
+              setUploadProgressUI(true, p, `Enviando arquivo ${i + 1}/${totalFiles} (${Math.round(frac * 100)}%)...`);
+            });
+
+            setUploadProgressUI(true, basePct + (72 / Math.max(1, totalFiles)), `Validando integridade do arquivo ${i + 1}/${totalFiles}...`);
+            const verRes = await fetch(`${endpoint}/functions/v1/client-documents-gateway`, {
+              method: 'POST',
+              headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'verify_uploaded_file',
+                document_id: docItem.remoteDocId,
+                upload_session_id: activeUploadSessionId,
+                session_secret: activeSessionSecret
+              })
+            });
+            const verData = await verRes.json();
+            if (!verRes.ok || !verData?.verified) {
+              docItem.remoteDocId = null;
+              throw new Error(verData?.error || 'O arquivo não passou na verificação de segurança do servidor.');
+            }
+            docItem.uploaded = true;
+          }
+
+          setUploadProgressUI(true, 88, 'Registrando solicitação de reserva...');
           const res = await fetch(`${endpoint}/rest/v1/rpc/submit_reservation_request`, {
             method: 'POST',
             headers: {
@@ -1630,16 +2381,19 @@
               p_notes: payload.notes,
               p_declaration_accepted: true,
               p_website: hp,
-              p_fingerprint: getDeviceFingerprint()
+              p_fingerprint: getDeviceFingerprint(),
+              p_upload_session_id: activeUploadSessionId,
+              p_documents_lgpd_consent: true
             })
           });
           const data = await res.json();
           if (!res.ok) {
             throw new Error(data?.message || data?.error || 'Não foi possível enviar a solicitação. Verifique se a unidade ainda está disponível.');
           }
+          setUploadProgressUI(true, 100, 'Solicitação concluída com sucesso!');
           result = data;
         } else {
-          // Fluxo atômico no localStorage: cria SOLICITAÇÃO ('aguardando_confirmacao') e bloqueia unidade como 'em_analise'
+          // Fluxo atômico local (IndexedDB para blobs reais + localStorage para metadados)
           expireLocalOverdueReservations();
           const raw = localStorage.getItem(ADMIN_STORE_KEY);
           const store = raw ? JSON.parse(raw) : {
@@ -1648,13 +2402,17 @@
             units: allUnits,
             customers: [],
             unit_reservations: [],
-            unit_status_history: []
+            unit_status_history: [],
+            reservation_documents: [],
+            reservation_document_audit_logs: []
           };
 
           store.units = store.units || [];
           store.customers = store.customers || [];
           store.unit_reservations = store.unit_reservations || [];
           store.unit_status_history = store.unit_status_history || [];
+          store.reservation_documents = store.reservation_documents || [];
+          store.reservation_document_audit_logs = store.reservation_document_audit_logs || [];
 
           const unitObj = store.units.find(u => String(u.id) === String(payload.unit_id));
           if (!unitObj) throw new Error('Unidade não encontrada no estoque local.');
@@ -1677,6 +2435,60 @@
           const reviewExpIso = new Date(Date.now() + reviewHours * 3600 * 1000).toISOString();
           const reqId = `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
           const protocol = `RES-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+          // Gravar blobs reais no IndexedDB (caminho estruturado sem nome/CPF)
+          for (let i = 0; i < stagedDocFiles.length; i++) {
+            const docItem = stagedDocFiles[i];
+            setUploadProgressUI(true, 15 + ((i + 1) / Math.max(1, stagedDocFiles.length)) * 65, `Salvando documento ${i + 1}/${stagedDocFiles.length}: ${docItem.docLabel}...`);
+            const docUuid = generateUuidV4();
+            const ext = ALLOWED_DOC_MIMES[docItem.mimeType] || 'bin';
+            const storagePath = `${store.org?.id || 'admin-org'}/${currentDev.id}/${reqId}/${docUuid}.${ext}`;
+            await localDocsIdbPut(docUuid, docItem.file);
+            docItem.remoteDocId = docUuid;
+            docItem.uploaded = true;
+
+            store.reservation_documents.unshift({
+              id: docUuid,
+              organization_id: store.org?.id || 'admin-org',
+              development_id: currentDev.id,
+              unit_id: unitObj.id,
+              reservation_id: reqId,
+              customer_id: null,
+              upload_session_id: activeUploadSessionId,
+              buyer_slot: docItem.buyerSlot,
+              buyer_label: docItem.buyerLabel,
+              document_type: docItem.docType,
+              document_label: docItem.docLabel,
+              document_side: docItem.side,
+              storage_bucket: 'client-documents',
+              storage_path: storagePath,
+              original_filename: docItem.file.name,
+              mime_type: docItem.mimeType,
+              file_size_bytes: docItem.file.size,
+              magic_bytes_verified: true,
+              is_committed: true,
+              review_status: 'pendente',
+              review_notes: null,
+              reviewed_by: null,
+              reviewed_at: null,
+              resubmission_requested: false,
+              deleted_at: null,
+              created_at: nowIso,
+              updated_at: nowIso
+            });
+
+            store.reservation_document_audit_logs.unshift({
+              id: `daud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              organization_id: store.org?.id || 'admin-org',
+              reservation_id: reqId,
+              document_id: docUuid,
+              action: 'uploaded',
+              actor_user_id: null,
+              actor_label: `${payload.broker_name} (${payload.agency_name})`,
+              details: `Documento tipo ${docItem.docType} anexado à solicitação ${protocol}.`,
+              created_at: nowIso
+            });
+          }
 
           // Reaproveitar ou criar cliente para a aba de contratos
           let customer = store.customers.find(c =>
@@ -1715,6 +2527,10 @@
             });
           }
 
+          store.reservation_documents.forEach(d => {
+            if (d.reservation_id === reqId) d.customer_id = customer.id;
+          });
+
           const resRecord = {
             id: reqId,
             protocol_code: protocol,
@@ -1731,6 +2547,7 @@
             review_expires_at: reviewExpIso,
             expires_at: null,
             lgpd_consent: true,
+            documents_lgpd_consent: true,
             source: 'espelho_publico',
             created_at: nowIso,
             updated_at: nowIso
@@ -1751,18 +2568,20 @@
             event_type: 'solicitada',
             customer_id: customer.id,
             reservation_id: reqId,
-            notes: `Solicitação ${protocol} enviada (${reviewHours}h p/ análise). Cliente: ${payload.client_name} | Corretor: ${payload.broker_name} (${payload.agency_name}).`,
+            notes: `Solicitação ${protocol} enviada (${reviewHours}h p/ análise) com ${stagedDocFiles.length} documento(s). Cliente: ${payload.client_name} | Corretor: ${payload.broker_name} (${payload.agency_name}).`,
             changed_by: null,
             actor_label: `${payload.broker_name} (${payload.agency_name})`,
             changed_at: nowIso
           });
 
           localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify(store));
+          setUploadProgressUI(true, 100, 'Solicitação registrada com sucesso!');
           result = {
             reservation_id: reqId,
             protocol_code: protocol,
             unit_id: unitObj.id,
             status: 'aguardando_confirmacao',
+            documents_count: stagedDocFiles.length,
             review_deadline_hours: reviewHours,
             review_expires_at: reviewExpIso,
             reservation_duration_hours: durationHours,
@@ -1771,6 +2590,8 @@
         }
 
         // Exibir confirmação dentro do mesmo modal
+        const docsAttachedCount = result.documents_count ?? stagedDocFiles.length;
+        clearStagedDocFiles();
         lastModalProtocol = result.protocol_code;
         const disp = formatUnitDisplay(activeModalUnit, currentDev);
         const submittedStr = new Date(result.submitted_at || Date.now()).toLocaleString('pt-BR');
@@ -1781,11 +2602,12 @@
         document.getElementById('reservationSuccessPanel').classList.remove('hidden');
         document.getElementById('resSuccessProtocol').textContent = result.protocol_code;
         document.getElementById('resSuccessHeadline').textContent =
-          `${disp.fullLabel} (${currentDev.name}) está agora "Em análise" e bloqueada para novas solicitações até ${reviewExpStr}. A reserva efetiva (${result.reservation_duration_hours}h) inicia após a confirmação do gestor.`;
+          `${disp.fullLabel} (${currentDev.name}) está agora "Em análise" e bloqueada para novas solicitações até ${reviewExpStr}. A reserva efetiva (${result.reservation_duration_hours}h) inicia após a conferência dos dados e documentos pelo gestor.`;
 
         document.getElementById('resSuccessSummary').innerHTML = `
           <div><b>Unidade</b>${esc(disp.fullLabel)}</div>
           <div><b>Situação</b><span style="color:#6d28d9;font-weight:700">Aguardando confirmação do gestor</span></div>
+          <div><b>Documentos anexados</b><span style="color:#15803d;font-weight:700">✓ ${docsAttachedCount} arquivo(s) enviado(s) com segurança</span></div>
           <div><b>Cliente</b>${esc(payload.client_name)} (${esc(payload.client_phone)})</div>
           <div><b>E-mail</b>${esc(payload.client_email)}</div>
           <div><b>Corretor</b>${esc(payload.broker_name)} (${esc(payload.broker_phone)})</div>
@@ -1803,12 +2625,14 @@
           renderPage(refreshed.dev, refreshed.units, refreshed.source);
         }
       } catch (err) {
-        errBox.textContent = err.message || 'Erro inesperado ao enviar a solicitação.';
+        setUploadProgressUI(false);
+        errBox.textContent = err.message || 'Erro de conexão ao enviar a solicitação. Seus dados e documentos foram mantidos.';
         errBox.classList.add('show');
+        retryWrap.classList.remove('hidden');
         errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } finally {
-        submitBtn.disabled = false;
         submitBtn.innerHTML = prevBtnText;
+        updateDocsComplianceUI();
       }
     }
 
@@ -1894,6 +2718,26 @@
     };
 
     document.getElementById('reservationForm').onsubmit = submitUnitReservation;
+    if (document.getElementById('btnRetrySubmit')) {
+      document.getElementById('btnRetrySubmit').onclick = () => document.getElementById('reservationForm').requestSubmit();
+    }
+    if (document.getElementById('chkEnableCoBuyerDocs')) {
+      document.getElementById('chkEnableCoBuyerDocs').onchange = () => renderAllDocSlots();
+    }
+    if (document.getElementById('btnCloseDocPreview')) {
+      document.getElementById('btnCloseDocPreview').onclick = () => {
+        document.getElementById('docPreviewModal').classList.remove('open');
+        document.getElementById('docPreviewBody').innerHTML = '';
+      };
+    }
+    if (document.getElementById('docPreviewModal')) {
+      document.getElementById('docPreviewModal').onclick = e => {
+        if (e.target.id === 'docPreviewModal') {
+          document.getElementById('docPreviewModal').classList.remove('open');
+          document.getElementById('docPreviewBody').innerHTML = '';
+        }
+      };
+    }
 
     document.getElementById('btnCloseInterest').onclick = () => document.getElementById('interestModal').classList.remove('open');
     document.getElementById('btnCloseAfterSuccess').onclick = () => document.getElementById('interestModal').classList.remove('open');

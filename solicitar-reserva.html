@@ -555,6 +555,13 @@
                 <label for="rsNotes">Observação / resposta ao gestor</label>
                 <textarea id="rsNotes" class="textarea" placeholder="Descreva a correção realizada..."></textarea>
               </div>
+              <div class="field col-12 hidden" id="rsDocsSection">
+                <div style="background:#fff;border:1px solid #f59e0b;border-radius:10px;padding:12px">
+                  <div style="font-size:13px;font-weight:800;color:#92400e;margin-bottom:4px">📎 Documentos solicitados para reenvio</div>
+                  <div style="font-size:11.5px;color:#78350f;margin-bottom:10px">Envie apenas os documentos sinalizados abaixo pelo gestor — não é necessário refazer o formulário inteiro.</div>
+                  <div id="rsDocsSlots"></div>
+                </div>
+              </div>
             </div>
             <div id="resubmitAlert" class="alert alert-error"></div>
             <button type="submit" id="btnResubmit" class="btn btn-primary" style="margin-top:12px">📨 Reenviar para nova análise do gestor</button>
@@ -1154,9 +1161,22 @@
             const u = (store.units || []).find(x => String(x.id) === String(r.unit_id));
             const d = (store.deals || []).find(x => String(x.id) === String(r.development_id));
             const firstName = String(r.client_name || '').split(' ')[0];
+            const localFlaggedDocs = (store.reservation_documents || [])
+              .filter(doc => String(doc.reservation_id) === String(r.id) && !doc.deleted_at && (doc.resubmission_requested || ['ilegivel', 'incorreto'].includes(doc.review_status)))
+              .map(doc => ({
+                document_id: doc.id,
+                document_type: doc.document_type,
+                document_label: doc.document_label || doc.document_type,
+                buyer_slot: doc.buyer_slot || 1,
+                buyer_label: doc.buyer_label || 'Titular',
+                review_status: doc.review_status,
+                review_notes: doc.review_notes || null
+              }));
             info = {
               source: 'local',
               protocol_code: r.protocol_code,
+              development_id: r.development_id,
+              unit_id: r.unit_id,
               status: r.status,
               unit_status: u?.status || '—',
               development_name: d?.name || 'Empreendimento',
@@ -1172,7 +1192,8 @@
               expires_at: r.expires_at,
               duration_hours: r.duration_hours,
               review_message: r.status === 'devolvida_correcao' ? r.review_message : null,
-              rejection_reason: r.status === 'recusada' ? r.rejection_reason : null
+              rejection_reason: r.status === 'recusada' ? r.rejection_reason : null,
+              documents_to_resubmit: r.status === 'devolvida_correcao' ? localFlaggedDocs : []
             };
           }
         }
@@ -1221,12 +1242,103 @@
 
         if (info.status === 'devolvida_correcao') {
           document.getElementById('resubmitManagerMsg').textContent = `Mensagem do gestor: "${info.review_message || 'Verifique e corrija os dados cadastrados.'}"`;
+          renderSelectiveResubmitDocs(info.documents_to_resubmit || []);
           resubBox.classList.remove('hidden');
         }
       } catch (err) {
         alertEl.textContent = err.message || 'Erro ao consultar protocolo.';
         alertEl.classList.add('show');
       }
+    }
+
+    const RESUB_ALLOWED_MIMES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+    let resubmitStagedDocs = {}; // key: document_id -> { docMeta, file, mimeType }
+
+    function generateResubUuid() {
+      if (crypto?.randomUUID) return crypto.randomUUID();
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0;
+        return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+    }
+
+    async function validateResubMagicBytes(file, mime) {
+      const buf = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+      if (buf.length < 4) return false;
+      if (buf[0] === 0x4d && buf[1] === 0x5a) return false;
+      if (buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46) return false;
+      if (mime === 'application/pdf') return buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46 && buf[4] === 0x2d;
+      if (mime === 'image/jpeg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+      if (mime === 'image/png') return buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+      return false;
+    }
+
+    function openResubIdb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('calcular_local_client_docs_v1', 1);
+        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('blobs')) req.result.createObjectStore('blobs'); };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function renderSelectiveResubmitDocs(flaggedDocs) {
+      resubmitStagedDocs = {};
+      const sec = document.getElementById('rsDocsSection');
+      const box = document.getElementById('rsDocsSlots');
+      if (!sec || !box) return;
+      if (!flaggedDocs || !flaggedDocs.length) {
+        sec.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      sec.classList.remove('hidden');
+      const paint = () => {
+        box.innerHTML = flaggedDocs.map(d => {
+          const picked = resubmitStagedDocs[d.document_id];
+          const stLbl = d.review_status === 'ilegivel' ? 'Ilegível' : (d.review_status === 'incorreto' ? 'Incorreto' : 'Reenvio solicitado');
+          return `<div style="border:1px solid ${picked ? '#86efac' : '#fcd34d'};background:${picked ? '#f0fdf4' : '#fffbeb'};border-radius:8px;padding:10px;margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div>
+                <strong style="font-size:12.5px;color:#101e35">${esc(d.document_label || d.document_type)}</strong>
+                ${d.buyer_slot > 1 ? `<span style="font-size:11px;color:#64748b"> · ${esc(d.buyer_label)}</span>` : ''}
+                ${d.review_notes ? `<div style="font-size:11px;color:#92400e;margin-top:2px">Motivo: ${esc(d.review_notes)}</div>` : ''}
+              </div>
+              <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;background:${picked ? '#dcfce7' : '#fee2e2'};color:${picked ? '#166534' : '#991b1b'}">${picked ? '✓ Novo arquivo pronto' : stLbl}</span>
+            </div>
+            ${picked ? `<div style="font-size:11.5px;color:#15803d;margin-top:6px">📎 ${esc(picked.file.name)} (${(picked.file.size / 1024).toFixed(1)} KB)</div>` : ''}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+              <label style="cursor:pointer;font-size:11.5px;font-weight:700;padding:5px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff">
+                📎 ${picked ? 'Trocar arquivo' : 'Anexar novo arquivo'}
+                <input type="file" class="hidden" data-resub-doc="${esc(d.document_id)}" accept=".pdf,application/pdf,image/jpeg,image/png">
+              </label>
+              <label style="cursor:pointer;font-size:11.5px;font-weight:700;padding:5px 10px;border:1px solid #bfdbfe;border-radius:6px;background:#eff6ff;color:#1d4ed8">
+                📷 Tirar foto
+                <input type="file" class="hidden" data-resub-doc="${esc(d.document_id)}" accept="image/*" capture="environment">
+              </label>
+            </div>
+          </div>`;
+        }).join('');
+
+        box.querySelectorAll('[data-resub-doc]').forEach(inp => {
+          inp.onchange = async () => {
+            const file = inp.files?.[0];
+            inp.value = '';
+            if (!file) return;
+            const errEl = document.getElementById('resubmitAlert');
+            errEl.classList.remove('show');
+            const ext = file.name.split('.').pop().toLowerCase();
+            const mime = RESUB_ALLOWED_MIMES[file.type] ? file.type : (ext === 'pdf' ? 'application/pdf' : (ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : '')));
+            if (!mime) { errEl.textContent = 'Formato inválido. Envie PDF, JPG, JPEG ou PNG.'; errEl.classList.add('show'); return; }
+            if (file.size > 10 * 1024 * 1024) { errEl.textContent = 'Arquivo excede o limite de 10 MB.'; errEl.classList.add('show'); return; }
+            if (!(await validateResubMagicBytes(file, mime))) { errEl.textContent = 'Arquivo rejeitado na verificação de segurança (conteúdo incompatível com PDF/JPG/PNG).'; errEl.classList.add('show'); return; }
+            const meta = flaggedDocs.find(x => String(x.document_id) === String(inp.dataset.resubDoc));
+            resubmitStagedDocs[inp.dataset.resubDoc] = { docMeta: meta, file, mimeType: mime };
+            paint();
+          };
+        });
+      };
+      paint();
     }
 
     async function handleResubmit(e) {
@@ -1251,10 +1363,62 @@
         errEl.classList.add('show');
         return;
       }
+      const flaggedList = activeTrackProtocol.documents_to_resubmit || [];
+      const missingFlagged = flaggedList.filter(d => !resubmitStagedDocs[d.document_id]);
+      if (flaggedList.length > 0 && missingFlagged.length > 0) {
+        errEl.textContent = `Anexe os documentos solicitados para reenvio: ${missingFlagged.map(x => x.document_label || x.document_type).join(', ')}.`;
+        errEl.classList.add('show');
+        return;
+      }
 
       try {
+        const pickedEntries = Object.values(resubmitStagedDocs);
+        const resubSessionId = pickedEntries.length ? generateResubUuid() : null;
+        const resubSecret = generateResubUuid() + '-' + generateResubUuid();
+
         if (activeTrackProtocol.source === 'remote' && cfg.url && cfg.key) {
-          const res = await fetch(`${cfg.url.replace(/\/$/, '')}/rest/v1/rpc/resubmit_returned_reservation_request`, {
+          const endpoint = cfg.url.replace(/\/$/, '');
+          for (const entry of pickedEntries) {
+            const signRes = await fetch(`${endpoint}/functions/v1/client-documents-gateway`, {
+              method: 'POST',
+              headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'create_upload_url',
+                dev_id: activeTrackProtocol.development_id,
+                unit_id: activeTrackProtocol.unit_id,
+                showcase_token: activeTrackProtocol.showcase_token || null,
+                protocol_code: activeTrackProtocol.protocol_code,
+                upload_session_id: resubSessionId,
+                session_secret: resubSecret,
+                buyer_slot: entry.docMeta.buyer_slot || 1,
+                buyer_label: entry.docMeta.buyer_label || 'Titular',
+                document_type: entry.docMeta.document_type,
+                document_label: entry.docMeta.document_label,
+                original_filename: entry.file.name,
+                mime_type: entry.mimeType,
+                file_size_bytes: entry.file.size,
+                fingerprint: getDeviceFingerprint()
+              })
+            });
+            const signOut = await signRes.json();
+            if (!signRes.ok || !signOut?.signed_url) throw new Error(signOut?.error || 'Falha ao autorizar reenvio do documento.');
+            const putRes = await fetch(signOut.signed_url, { method: 'PUT', headers: { 'Content-Type': entry.mimeType }, body: entry.file });
+            if (!putRes.ok) throw new Error('Falha de rede ao enviar documento corrigido.');
+            const verRes = await fetch(`${endpoint}/functions/v1/client-documents-gateway`, {
+              method: 'POST',
+              headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'verify_uploaded_file',
+                document_id: signOut.document_id,
+                upload_session_id: resubSessionId,
+                session_secret: resubSecret
+              })
+            });
+            const verOut = await verRes.json();
+            if (!verRes.ok || !verOut?.verified) throw new Error(verOut?.error || 'Documento reprovado na verificação de integridade.');
+          }
+
+          const res = await fetch(`${endpoint}/rest/v1/rpc/resubmit_returned_reservation_request`, {
             method: 'POST',
             headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1263,7 +1427,8 @@
               p_client_name: name,
               p_client_phone: phone,
               p_client_cpf: cpf,
-              p_notes: notes
+              p_notes: notes,
+              p_upload_session_id: resubSessionId
             })
           });
           const out = await res.json();
@@ -1277,6 +1442,70 @@
           }
           const nowIso = new Date().toISOString();
           const newExp = new Date(Date.now() + (Number(r.review_deadline_hours) || 4) * 3600 * 1000).toISOString();
+          store.reservation_documents = store.reservation_documents || [];
+          store.reservation_document_audit_logs = store.reservation_document_audit_logs || [];
+
+          if (pickedEntries.length) {
+            const db = await openResubIdb();
+            for (const entry of pickedEntries) {
+              const newId = generateResubUuid();
+              await new Promise((resolve, reject) => {
+                const tx = db.transaction('blobs', 'readwrite');
+                tx.objectStore('blobs').put(entry.file, newId);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+              });
+              const oldDoc = store.reservation_documents.find(x => String(x.id) === String(entry.docMeta.document_id));
+              if (oldDoc) {
+                oldDoc.review_status = 'substituido';
+                oldDoc.resubmission_requested = false;
+                oldDoc.replaced_by_document_id = newId;
+                oldDoc.updated_at = nowIso;
+              }
+              const ext = RESUB_ALLOWED_MIMES[entry.mimeType] || 'bin';
+              store.reservation_documents.unshift({
+                id: newId,
+                organization_id: store.org?.id || 'admin-org',
+                development_id: r.development_id,
+                unit_id: r.unit_id,
+                reservation_id: r.id,
+                customer_id: r.customer_id || null,
+                upload_session_id: resubSessionId,
+                buyer_slot: entry.docMeta.buyer_slot || 1,
+                buyer_label: entry.docMeta.buyer_label || 'Titular',
+                document_type: entry.docMeta.document_type,
+                document_label: entry.docMeta.document_label,
+                document_side: 'unico',
+                storage_bucket: 'client-documents',
+                storage_path: `${store.org?.id || 'admin-org'}/${r.development_id}/${r.id}/${newId}.${ext}`,
+                original_filename: entry.file.name,
+                mime_type: entry.mimeType,
+                file_size_bytes: entry.file.size,
+                magic_bytes_verified: true,
+                is_committed: true,
+                review_status: 'pendente',
+                review_notes: null,
+                reviewed_by: null,
+                reviewed_at: null,
+                resubmission_requested: false,
+                deleted_at: null,
+                created_at: nowIso,
+                updated_at: nowIso
+              });
+              store.reservation_document_audit_logs.unshift({
+                id: `daud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                organization_id: store.org?.id || 'admin-org',
+                reservation_id: r.id,
+                document_id: newId,
+                action: 'resubmitted',
+                actor_user_id: null,
+                actor_label: `${r.broker_name || 'Solicitante'} (Reenvio)`,
+                details: `Documento tipo ${entry.docMeta.document_type} reenviado pelo protocolo ${r.protocol_code}.`,
+                created_at: nowIso
+              });
+            }
+          }
+
           if (name) r.client_name = name;
           if (phone) r.client_phone = phone;
           if (cpf) r.client_cpf = cpf;
@@ -1291,7 +1520,7 @@
             id: `ush-${Date.now()}`, organization_id: store.org?.id || 'admin-org', unit_id: r.unit_id,
             previous_status: 'em_analise', new_status: 'em_analise', event_type: 'solicitada',
             customer_id: r.customer_id, reservation_id: r.id,
-            notes: `Solicitação ${r.protocol_code} corrigida e reenviada para nova análise do gestor.`,
+            notes: `Solicitação ${r.protocol_code} corrigida e reenviada para nova análise (${pickedEntries.length} documento(s) substituído(s)).`,
             changed_by: null, actor_label: `${r.broker_name} (Reenvio)`, changed_at: nowIso
           });
           localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify(store));
