@@ -1004,9 +1004,20 @@
     const devById = new Map((ctx.deals || []).map(d => [String(d.id), d.name]));
     const memberById = new Map(members.map(m => [String(m.user_id), m.full_name || m.email || 'Corretor']));
     const stageById = new Map(stages.map(s => [String(s.id), s]));
+    const simsByLead = new Map();
+    for (const s of (ctx.simulations || [])) {
+      if (!s.customer_id) continue;
+      const k = String(s.customer_id);
+      simsByLead.set(k, (simsByLead.get(k) || 0) + 1);
+    }
+    const resvByLead = new Map();
+    for (const r of (ctx.reservations || [])) {
+      if (!r.customer_id) continue;
+      resvByLead.set(String(r.customer_id), r);
+    }
 
     if (uiState.subTab === 'kanban') {
-      paintKanban({ B, stages, filteredLeads, devById, memberById, nextTaskByLead, canWrite, nowTs });
+      paintKanban({ B, stages, filteredLeads, devById, memberById, nextTaskByLead, simsByLead, resvByLead, canWrite, nowTs });
     } else if (uiState.subTab === 'list') {
       paintList({ B, filteredLeads, stageById, stages, devById, memberById, canWrite });
     } else {
@@ -1014,7 +1025,7 @@
     }
   }
 
-  function paintKanban({ B, stages, filteredLeads, devById, memberById, nextTaskByLead, canWrite, nowTs }) {
+  function paintKanban({ B, stages, filteredLeads, devById, memberById, nextTaskByLead, simsByLead, resvByLead, canWrite, nowTs }) {
     const { esc, currency } = B;
     const board = document.getElementById('crmKanbanBoard');
     if (!stages.length) {
@@ -1071,6 +1082,8 @@
                     <span class="crm-pill" style="background:${srcColor}18;color:${srcColor}">${esc(SOURCE_LABELS[srcKey] || l.source || 'Manual')}</span>
                     <span class="crm-pill ${stagnant ? 'warn' : ''}" title="Tempo nesta etapa">${daysInStage === 0 ? 'Hoje' : `${daysInStage}d na etapa`}</span>
                     ${(l.tags || []).slice(0, 2).map(tg => `<span class="crm-pill">#${esc(tg)}</span>`).join('')}
+                    ${simsByLead?.get(String(l.id)) ? `<span class="crm-pill ok" title="Simulações vinculadas">▦ ${simsByLead.get(String(l.id))} sim.</span>` : ''}
+                    ${resvByLead?.get(String(l.id)) ? `<span class="crm-pill warn" title="Solicitação de reserva vinculada">⏳ Reserva</span>` : ''}
                   </div>
                   ${nextTask ? `<div style="margin-top:6px;font-size:11px;color:${taskOverdue ? '#b91c1c' : '#334155'};font-weight:${taskOverdue ? '700' : '500'}">${ACTIVITY_ICONS[nextTask.activity_type] || '✅'} ${esc(nextTask.title)}${nextTask.due_at ? ` (${fmtDateTimeBr(nextTask.due_at)})` : ''}</div>` : ''}
                   <div class="crm-card-foot">
@@ -1420,22 +1433,31 @@
     const memberOpts = (ctx.members || []).map(m => `<option value="${esc(m.user_id)}" ${String(m.user_id) === String(lead.assigned_to) ? 'selected' : ''}>${esc(m.full_name || m.email || m.user_id)}</option>`).join('');
     const customDefs = (ctx.crmCustomFields || []).filter(f => f.active !== false);
 
-    // Linha do tempo única: atividades + histórico de etapas + simulações + reservas
+    // Linha do tempo única: mensagens + atividades + histórico de etapas + simulações + propostas + reservas
     const acts = (ctx.crmActivities || []).filter(a => String(a.customer_id) === String(lead.id));
     const sims = (ctx.simulations || []).filter(s => String(s.customer_id) === String(lead.id));
+    const simIds = new Set(sims.map(s => String(s.id)));
+    const props = (ctx.proposals || []).filter(p => simIds.has(String(p.simulation_id)));
     const resvs = (ctx.reservations || []).filter(r => String(r.customer_id) === String(lead.id));
+    const msgs = (ctx.crmMessages || []).filter(m => String(m.customer_id) === String(lead.id)).slice(-15);
     const timeline = [
       ...acts.map(a => ({ at: a.created_at, icon: ACTIVITY_ICONS[a.activity_type] || '✅', title: a.title, desc: a.description, meta: `${a.created_by_label || 'Sistema'} · ${a.status === 'done' ? 'Concluído' : a.due_at ? 'Prazo ' + fmtDateTimeBr(a.due_at) : 'Pendente'}` })),
+      ...msgs.map(m => ({ at: m.sent_at || m.created_at, icon: '💬', title: `${m.direction === 'inbound' ? 'Mensagem recebida' : 'Mensagem enviada'} (${m.message_type})`, desc: m.body_text, meta: `${m.sender_label || 'Chat'} · ${m.delivery_status || 'sent'}` })),
       ...sims.map(s => ({ at: s.created_at, icon: '▦', title: `Simulação ${s.method_code} (${currency(s.property_value)})`, desc: `Financiado: ${currency(s.financed_amount)} · 1ª parcela: ${currency(s.first_payment)}`, meta: 'Simulador CalcuLar' })),
-      ...resvs.map(r => ({ at: r.created_at, icon: '⏳', title: `Solicitação de Reserva (${r.status})`, desc: `Protocolo: ${r.protocol || r.id}`, meta: 'Solicitações e Reservas' }))
+      ...props.map(p => ({ at: p.created_at, icon: '◇', title: `Proposta (${p.status}): ${p.title || 'Proposta comercial'}`, desc: p.notes || '', meta: 'Propostas CalcuLar' })),
+      ...resvs.map(r => ({ at: r.created_at, icon: '⏳', title: `Solicitação de Reserva (${r.status})`, desc: `Protocolo: ${r.protocol_code || r.protocol || r.id}`, meta: 'Solicitações e Reservas' }))
     ].sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
 
     const html = `
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
         ${canWrite ? `<button type="button" class="btn small primary" id="ldAddTaskBtn">＋ Tarefa / Visita</button>` : ''}
         ${canWrite ? `<button type="button" class="btn small" id="ldAddNoteBtn">📝 Anotação / Ligação</button>` : ''}
-        ${canExportLgpd ? `<button type="button" class="btn small" id="ldLgpdExport">🔒 Exportar LGPD (JSON)</button>` : ''}
-        ${isAdmin ? `<button type="button" class="btn small danger" id="ldLgpdAnon">🗑 Anonimizar (LGPD)</button>` : ''}
+        ${canWrite ? `<button type="button" class="btn small" id="ldOpenSimBtn">▦ Simular para este Lead</button>` : ''}
+        ${canWrite ? `<button type="button" class="btn small" id="ldAttachSimBtn">📎 Anexar Simulação</button>` : ''}
+        ${canWrite ? `<button type="button" class="btn small" id="ldOpenResvBtn">⏳ Solicitar Reserva</button>` : ''}
+        <button type="button" class="btn small" id="ldOpenChatBtn">💬 Conversa</button>
+        ${canExportLgpd ? `<button type="button" class="btn small" id="ldLgpdExport">🔒 Exportar LGPD</button>` : ''}
+        ${isAdmin ? `<button type="button" class="btn small danger" id="ldLgpdAnon">🗑 Anonimizar</button>` : ''}
       </div>
 
       <div class="grid">
@@ -1525,6 +1547,14 @@
       if (btnTask) btnTask.onclick = () => openActivityModal(lead.id, 'task');
       const btnNote = document.getElementById('ldAddNoteBtn');
       if (btnNote) btnNote.onclick = () => openActivityModal(lead.id, 'note');
+      const btnSim = document.getElementById('ldOpenSimBtn');
+      if (btnSim) btnSim.onclick = () => window.__CALCULAR_CRM_PHASE5__?.openLeadInSimulator(lead.id);
+      const btnAttSim = document.getElementById('ldAttachSimBtn');
+      if (btnAttSim) btnAttSim.onclick = () => window.__CALCULAR_CRM_PHASE5__?.openAttachSimulationModal(lead.id);
+      const btnResv = document.getElementById('ldOpenResvBtn');
+      if (btnResv) btnResv.onclick = () => window.__CALCULAR_CRM_PHASE5__?.openCreateReservationForLeadModal(lead.id);
+      const btnChat = document.getElementById('ldOpenChatBtn');
+      if (btnChat) btnChat.onclick = () => window.__CALCULAR_CRM_INBOX__?.openConversationByLead(lead.id);
       const btnExp = document.getElementById('ldLgpdExport');
       if (btnExp) btnExp.onclick = () => exportLeadLgpdJson(lead);
       const btnAnon = document.getElementById('ldLgpdAnon');

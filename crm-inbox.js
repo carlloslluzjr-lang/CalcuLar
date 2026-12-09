@@ -769,6 +769,7 @@
               <button type="button" class="btn small" id="btnInbSendTemplate">📋 Modelo aprovado</button>
               <label class="btn small" style="margin:0;cursor:pointer">📎 Mídia (25MB)<input type="file" id="inbMediaFile" style="display:none" accept="image/jpeg,image/png,image/webp,audio/*,video/mp4,.pdf,.docx,.xlsx"></label>
               <button type="button" class="btn small" id="btnInbSendDevMedia">🖼️ Mídia do Empreend.</button>
+              <button type="button" class="btn small" id="btnInbSendSim">▦ Enviar Simulação</button>
               <button type="button" class="btn small" id="btnInbSendLoc">📍 Localização</button>
             </div>
             <div class="inb-inputrow">
@@ -797,6 +798,7 @@
     document.getElementById('btnInbManageTpl').onclick = () => openSendTemplateModal();
     document.getElementById('inbMediaFile').onchange = (e) => { handleSendMediaFile(e.target.files?.[0]); e.target.value = ''; };
     document.getElementById('btnInbSendDevMedia').onclick = () => openDevMediaPicker();
+    document.getElementById('btnInbSendSim').onclick = () => window.__CALCULAR_CRM_PHASE5__?.openSendSimulationInChatModal(ui.selectedConvId, dispatchMessage);
     document.getElementById('btnInbSendLoc').onclick = () => openLocationModal();
     document.getElementById('btnInbSimInbound').onclick = () => openSimulateInboundModal();
     document.getElementById('btnInbSimIg').onclick = () => openSimulateIgModal();
@@ -1254,12 +1256,27 @@
     });
   }
 
+  function openConversationByLead(leadId) {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    const conv = (B.getContext().crmConversations || []).find(c => String(c.customer_id) === String(leadId));
+    document.getElementById('modalClose')?.click();
+    if (conv) {
+      ui.selectedConvId = conv.id;
+      ui.mobilePane = 'chat';
+      document.querySelector('[data-view="crmInbox"]')?.click();
+    } else {
+      document.querySelector('[data-view="crmInbox"]')?.click();
+      B.toast('Este lead ainda não possui conversa aberta no WhatsApp ou Instagram.');
+    }
+  }
+
   window.__CALCULAR_CRM_INBOX__ = {
     getWindow24hState,
     validateMediaFile,
     fillTemplateBody,
     getDefaultPhase3CrmStore,
     handleLocalRest,
-    paint
+    paint,
+    openConversationByLead
   };
 })();

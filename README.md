@@ -454,3 +454,18 @@ A partir da migração `supabase/migrations/202612040002_development_media_marke
   npx supabase functions deploy instagram-direct-gateway
   npx supabase functions deploy meta-crm-webhook --no-verify-jwt
   ```
+
+
+
+---
+
+## Módulo CRM Imobiliário — Fase 5 (Integrações Finais com Simulador, Propostas, Reservas e Mídias)
+
+### 1. Triggers e RPC de Integração (`supabase/migrations/202612090004_crm_phase5_product_integrations.sql`)
+- **`link_crm_lead_simulation`:** vincula simulações existentes ao lead em `customers`, registra evento na linha do tempo e avança o lead para **"Simulação / Proposta enviada"** (badge `▦ X sim.` visível direto no cartão Kanban).
+- **`sync_proposal_to_crm_trg` (`public.proposals`):** propostas geradas automaticamente atualizam a linha do tempo unificada do lead e a etapa comercial.
+- **`sync_reservation_to_crm_trg` (`public.unit_reservations`):** o fluxo **"Tenho Interesse"** no Espelho de Vendas (`disponibilidade.html` / `solicitar-reserva.html`) e novas solicitações de reserva criam ou unificam o lead no CRM com origem própria (`espelho_vendas`), vinculando unidade e etapa **"Reserva solicitada"** — **sem nunca alterar automaticamente `public.units.status` para reservada ou vendida** (a confirmação continua 100% sob controle do gestor).
+
+### 2. Fluxos Integrados na Interface (`crm-phase5-integrations.js`, `crm-core.js`, `crm-inbox.js`)
+- **Na Ficha 360° do Lead:** botões **▦ Simular para este Lead** (abre o Simulador já preenchido), **📎 Anexar Simulação**, **⏳ Solicitar Reserva** (envia para conferência do gestor sem reservar a unidade automaticamente) e **💬 Conversa** (abre o chat vinculado no WhatsApp/Instagram), além da **Linha do Tempo Unificada** reunindo mensagens, tarefas, visitas, movimentações de etapa, simulações, propostas e reservas.
+- **Na Caixa de Entrada (`💬 Conversas`):** botão **▦ Enviar Simulação** envia resumo formatado de simulação/proposta do lead direto no chat (respeitando janela de 24h e opt-out), ao lado do compartilhamento de **🖼️ Mídias dos Empreendimentos**.
