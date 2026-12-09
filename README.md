@@ -385,3 +385,30 @@ A partir da migração `supabase/migrations/202612040002_development_media_marke
 ### 3. Como Testar Localmente e Aplicar em Produção
 - **Teste local (sandbox seguro, sem tocar em produção):** rode `node server.js` e acesse `http://127.0.0.1:8787/app.html?dev=1` (menu **Operação → 🎯 CRM / Funil**). Os dados fictícios de teste estão marcados com `(Teste)`.
 - **Produção (somente após sua aprovação explícita):** aplique `supabase/migrations/202612080001_crm_phase1_funnels_leads_tasks.sql` no projeto Supabase após as migrações anteriores.
+
+
+
+---
+
+## Módulo CRM Imobiliário — Fase 2 (Integrações Meta OAuth, Webhook Lead Ads e Distribuição de Leads)
+
+### 1. Arquitetura de Segurança e Banco (`supabase/migrations/202612090001_crm_phase2_integrations_meta_distribution.sql`)
+- **`crm_integrations`:** metadados das conexões por empresa (`whatsapp_cloud`, `facebook_instagram`, `meta_lead_ads`), status (`disconnected`, `connected`, `attention`, `expired`), versão da Graph API (`v22.0`), validade do token e última sincronização. **Nunca armazena tokens em texto puro.**
+- **`crm_integration_secrets`:** cofre servidor-only com `REVOKE ALL FROM public, anon, authenticated` (acesso exclusivo via `service_role` nas Edge Functions), guardando tokens criptografados em **AES-256-GCM** (`CRM_SECRETS_ENCRYPTION_KEY`).
+- **`crm_channel_routes`:** mapeia formulários Lead Ads (`form_id`), páginas do Facebook (`page_id`), contas Instagram e números de WhatsApp para funil, etapa inicial, empreendimento e tags padrão.
+- **`crm_distribution_rules` e `crm_broker_availability`:** regras de distribuição automática (**Rodízio**, **Por empreendimento**, **Por disponibilidade e limite diário**) e **SLA de primeira resposta** com seleção atômica (`pick_next_crm_assignee` com `FOR UPDATE`).
+- **`crm_webhook_events` e `crm_integration_alerts`:** controle estrito de **idempotência** (`unique (provider, external_event_id)`), validação de assinatura e logs técnicos **sem dados pessoais (PII)** nem conteúdo de mensagens, além de alertas ao administrador quando um token expira ou uma chamada falha.
+
+### 2. Edge Functions Oficiais da Meta
+- **`supabase/functions/meta-crm-oauth/index.ts`:** fluxo OAuth (Login do Facebook para Empresas + Embedded Signup v4/v5) com `state` assinado por HMAC-SHA256 contra CSRF, troca por token de longa duração no servidor, assinatura de página, teste de conexão e desconexão segura.
+- **`supabase/functions/meta-crm-webhook/index.ts`:**
+  - `GET`: responde ao desafio oficial da Meta (`hub.mode`, `hub.verify_token`, `hub.challenge`);
+  - `POST`: valida obrigatoriamente `X-Hub-Signature-256` em tempo constante com `META_APP_SECRET`, aplica rate limit, responde rápido (`200 OK`) e processa `leadgen` em segundo plano (`EdgeRuntime.waitUntil`), consultando os dados completos na Graph API (`GET /v22.0/{leadgen_id}`) e executando `ingest_meta_leadgen_event` (idempotente + deduplicação + rodízio de corretores).
+
+### 3. Secrets Necessários no Supabase (Somente Servidor — Nunca no Navegador)
+- `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, `CRM_SECRETS_ENCRYPTION_KEY` e (opcional para Embedded Signup/Coexistence) `META_EMBEDDED_SIGNUP_CONFIG_ID`.
+- **Deploy (somente quando autorizado para produção):**
+  ```bash
+  npx supabase functions deploy meta-crm-oauth
+  npx supabase functions deploy meta-crm-webhook --no-verify-jwt
+  ```
