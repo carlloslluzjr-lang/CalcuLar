@@ -248,19 +248,34 @@ async function processPayloadBackground(payload: any, admin: any, encKey: string
         }
       }
 
-      // 3. Placeholder idempotente para Instagram Direct (Fase 4)
+      // 3. Instagram Direct (Messaging API — messages + Click-to-Direct referral)
       if (objectType === 'instagram') {
-        const evtId = `facebook_instagram:${pageOrAccountId}:${field}:${val?.messages?.[0]?.id || entry?.time || Date.now()}`;
-        await admin.from('crm_webhook_events').insert({
-          organization_id: null,
-          provider: 'facebook_instagram',
-          event_type: field || 'messaging',
-          external_event_id: evtId,
-          signature_valid: true,
-          status: 'received',
-          http_status: 200,
-          meta_summary: { object: objectType, field }
-        }).select('id').maybeSingle();
+        const igAccountId = pageOrAccountId;
+        const { data: igAcc } = igAccountId
+          ? await admin.from('crm_instagram_accounts').select('organization_id').eq('ig_account_id', igAccountId).maybeSingle()
+          : { data: null };
+
+        const messagingList = Array.isArray(entry?.messaging) ? entry.messaging : (val?.message ? [val] : []);
+        for (const ev of messagingList) {
+          const mid = String(ev?.message?.mid || '');
+          const senderId = String(ev?.sender?.id || '');
+          if (!senderId || ev?.message?.is_echo) continue;
+          const textBody = ev?.message?.text || (ev?.message?.attachments?.[0]?.type ? `[${ev.message.attachments[0].type}]` : '[Direct]');
+          const ref = ev?.referral || ev?.message?.referral || null;
+
+          if (igAcc?.organization_id) {
+            await admin.rpc('ingest_instagram_direct_message', {
+              p_organization_id: igAcc.organization_id,
+              p_ig_sender_id: senderId,
+              p_sender_username: `@ig_${senderId.slice(-6)}`,
+              p_external_message_id: mid || null,
+              p_message_type: ev?.message?.attachments?.[0]?.type || 'text',
+              p_body_text: textBody,
+              p_referral_ad_id: ref?.ad_id || null,
+              p_referral_headline: ref?.ads_context_data?.ad_title || null
+            });
+          }
+        }
       }
     }
   }

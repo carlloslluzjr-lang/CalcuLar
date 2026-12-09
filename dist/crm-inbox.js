@@ -189,6 +189,26 @@
           last_inbound_at: hAgo(2),
           window_24h_expires_at: hAhead(22),
           opt_out_blocked: false
+        },
+        {
+          id: 'conv-ig-1',
+          organization_id: 'admin-org',
+          channel: 'instagram',
+          whatsapp_number_id: null,
+          customer_id: 'crm-lead-3',
+          external_contact_id: 'igsid_teste_900123',
+          contact_name: '@mariana.lima.teste (Instagram Direct)',
+          assigned_to: 'user-03',
+          assigned_label: 'corretor1@calcular.com.br',
+          status: 'open',
+          unread_count: 1,
+          last_message_at: hAgo(1.2),
+          last_message_preview: 'Vi o Reels do plantão! Vocês aceitam FGTS na entrada?',
+          last_inbound_at: hAgo(1.2),
+          window_24h_expires_at: hAhead(22.8),
+          referral_ad_id: 'ad_ig_reels_09',
+          referral_headline: 'Reels Plantão Sábado — Jardim das Flores',
+          opt_out_blocked: false
         }
       ],
       crm_messages: [
@@ -267,6 +287,21 @@
           delivery_status: 'delivered',
           sent_at: hAgo(2),
           created_at: hAgo(2)
+        },
+        {
+          id: 'msg-seed-ig-1',
+          organization_id: 'admin-org',
+          conversation_id: 'conv-ig-1',
+          customer_id: 'crm-lead-3',
+          external_message_id: 'mid.ig.seed.001',
+          direction: 'inbound',
+          sender_type: 'contact',
+          sender_label: '@mariana.lima.teste',
+          message_type: 'text',
+          body_text: 'Vi o Reels do plantão! Vocês aceitam FGTS na entrada?',
+          delivery_status: 'delivered',
+          sent_at: hAgo(1.2),
+          created_at: hAgo(1.2)
         }
       ],
       crm_message_attachments: []
@@ -533,6 +568,104 @@
       return { status: 'processed', conversation_id: conv.id, customer_id: cust.id, lead_created: leadCreated, opt_out: isOptOut };
     }
 
+    // Ingestão simulada de Instagram Direct (idempotência + auto-lead + janela 24h)
+    if (urlPath === 'rpc/ingest_instagram_sandbox' && method === 'POST') {
+      const msgs = ensureArr('crm_messages');
+      if (body.external_message_id && msgs.some(m => m.external_message_id === body.external_message_id)) {
+        return { status: 'duplicate', idempotent: true };
+      }
+      const igsid = String(body.ig_sender_id || '').trim();
+      if (!igsid) throw Error('IGSID obrigatório.');
+      const nowIso = new Date().toISOString();
+      const bodyText = String(body.body_text || '').trim();
+      const convs = ensureArr('crm_conversations');
+      let conv = convs.find(c => c.organization_id === orgId && c.channel === 'instagram' && c.external_contact_id === igsid);
+      let custId = conv?.customer_id || null;
+      let leadCreated = false;
+
+      if (!custId) {
+        leadCreated = true;
+        const defFunnel = (store.crm_funnels || []).find(f => f.is_default && !f.archived_at) || (store.crm_funnels || [])[0];
+        const firstStage = (store.crm_funnel_stages || []).filter(s => s.funnel_id === defFunnel?.id && !s.archived_at).sort((a, b) => a.position - b.position)[0];
+        const cust = {
+          id: 'cust-ig-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          organization_id: orgId,
+          name: body.sender_username || `Instagram ${igsid.slice(-6)}`,
+          phone: null,
+          email: null,
+          source: 'Instagram',
+          source_channel: 'instagram',
+          funnel_id: defFunnel?.id || null,
+          stage_id: firstStage?.id || null,
+          stage_entered_at: nowIso,
+          assigned_to: uid,
+          owner_label: userEmail,
+          campaign_name: body.referral_headline || null,
+          meta_ad_id: body.referral_ad_id || null,
+          estimated_value: 0,
+          lead_status: 'open',
+          tags: ['Instagram'],
+          lgpd_legal_basis: 'consentimento',
+          lgpd_consent_at: nowIso,
+          sla_due_at: new Date(Date.now() + 15 * 60000).toISOString(),
+          last_interaction_at: nowIso,
+          created_by: uid,
+          created_at: nowIso
+        };
+        ensureArr('customers').unshift(cust);
+        custId = cust.id;
+      }
+
+      const winExp = new Date(Date.now() + 24 * 3600000).toISOString();
+      if (!conv) {
+        conv = {
+          id: 'conv-ig-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          organization_id: orgId,
+          channel: 'instagram',
+          customer_id: custId,
+          external_contact_id: igsid,
+          contact_name: body.sender_username || `Instagram ${igsid.slice(-6)}`,
+          assigned_to: uid,
+          assigned_label: userEmail,
+          status: 'open',
+          unread_count: 1,
+          last_message_at: nowIso,
+          last_message_preview: bodyText.slice(0, 140),
+          last_inbound_at: nowIso,
+          window_24h_expires_at: winExp,
+          referral_ad_id: body.referral_ad_id || null,
+          referral_headline: body.referral_headline || null,
+          opt_out_blocked: false,
+          created_at: nowIso
+        };
+        convs.unshift(conv);
+      } else {
+        conv.unread_count = Number(conv.unread_count || 0) + 1;
+        conv.last_message_at = nowIso;
+        conv.last_message_preview = bodyText.slice(0, 140);
+        conv.last_inbound_at = nowIso;
+        conv.window_24h_expires_at = winExp;
+      }
+
+      msgs.push({
+        id: 'msg-ig-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        organization_id: orgId,
+        conversation_id: conv.id,
+        customer_id: custId,
+        external_message_id: body.external_message_id || ('mid.ig.' + Date.now()),
+        direction: 'inbound',
+        sender_type: 'contact',
+        sender_label: conv.contact_name,
+        message_type: 'text',
+        body_text: bodyText,
+        delivery_status: 'delivered',
+        sent_at: nowIso,
+        created_at: nowIso
+      });
+      saveAdminStore(store);
+      return { status: 'processed', conversation_id: conv.id, customer_id: custId, lead_created: leadCreated };
+    }
+
     return undefined;
   }
 
@@ -592,12 +725,13 @@
     view.innerHTML = `
       <div class="heading">
         <div>
-          <div class="eyebrow">Atendimento Oficial · WhatsApp Cloud API</div>
-          <h1>Conversas (Caixa de Entrada)</h1>
-          <p>Espelhamento oficial das conversas vinculadas aos leads do CRM, com controle de janela de 24h, modelos aprovados e opt-out LGPD.</p>
+          <div class="eyebrow">Atendimento Oficial · WhatsApp Cloud API & Instagram Direct</div>
+          <h1>Conversas (Caixa de Entrada Unificada)</h1>
+          <p>Espelhamento oficial das conversas de WhatsApp e Instagram Direct vinculadas aos leads do CRM, com controle de janela de 24h, modelos aprovados e opt-out LGPD.</p>
         </div>
         <div class="actions">
-          <button type="button" class="btn small" id="btnInbSimInbound">🧪 Simular Msg Cliente (Teste)</button>
+          <button type="button" class="btn small" id="btnInbSimInbound">🧪 Simular Msg WhatsApp</button>
+          <button type="button" class="btn small" id="btnInbSimIg">📸 Simular Direct Instagram</button>
           <button type="button" class="btn small" id="btnInbManageTpl">📋 Modelos Aprovados</button>
         </div>
       </div>
@@ -617,6 +751,8 @@
               <button type="button" class="btn small" data-inb-flt="mine">Minhas</button>
               <button type="button" class="btn small" data-inb-flt="unread">Não lidas</button>
               <button type="button" class="btn small" data-inb-flt="open">Abertas</button>
+              <button type="button" class="btn small" data-inb-flt="whatsapp">WhatsApp</button>
+              <button type="button" class="btn small" data-inb-flt="instagram">Instagram</button>
               <button type="button" class="btn small" data-inb-flt="resolved">Resolvidas</button>
             </div>
           </div>
@@ -663,6 +799,7 @@
     document.getElementById('btnInbSendDevMedia').onclick = () => openDevMediaPicker();
     document.getElementById('btnInbSendLoc').onclick = () => openLocationModal();
     document.getElementById('btnInbSimInbound').onclick = () => openSimulateInboundModal();
+    document.getElementById('btnInbSimIg').onclick = () => openSimulateIgModal();
 
     // Sincronização em tempo real entre múltiplas abas/atendentes no modo teste local
     window.addEventListener('storage', (ev) => {
@@ -693,6 +830,7 @@
       if (ui.filter === 'mine' && String(c.assigned_to || '') !== String(ctx.user?.id)) return false;
       if (ui.filter === 'unread' && !(Number(c.unread_count) > 0)) return false;
       if (['open', 'waiting', 'resolved'].includes(ui.filter) && c.status !== ui.filter) return false;
+      if (['whatsapp', 'instagram'].includes(ui.filter) && c.channel !== ui.filter) return false;
       if (q && !`${c.contact_name || ''} ${c.external_contact_id || ''} ${c.last_message_preview || ''}`.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -897,14 +1035,16 @@
     const ctx = B.getContext();
     if (!ui.selectedConvId) return;
     try {
-      if (!B.isAdminSession()) {
-        await B.callEdgeFunction('whatsapp-cloud-gateway', {
-          action: 'send_message',
-          organization_id: ctx.org.id,
-          conversation_id: ui.selectedConvId,
-          ...payload
-        });
-      } else {
+    if (!B.isAdminSession()) {
+      const conv = (ctx.crmConversations || []).find(c => String(c.id) === String(ui.selectedConvId));
+      const fn = conv?.channel === 'instagram' ? 'instagram-direct-gateway' : 'whatsapp-cloud-gateway';
+      await B.callEdgeFunction(fn, {
+        action: 'send_message',
+        organization_id: ctx.org.id,
+        conversation_id: ui.selectedConvId,
+        ...payload
+      });
+    } else {
         await B.rest('rpc/send_whatsapp_sandbox', {
           method: 'POST',
           body: JSON.stringify({ conversation_id: ui.selectedConvId, ...payload })
@@ -1084,6 +1224,33 @@
         : res?.lead_created
           ? 'Novo número recebido! Lead criado automaticamente na etapa "Novo lead" e janela de 24h aberta.'
           : 'Mensagem recebida e janela de 24h atualizada!');
+    });
+  }
+
+  function openSimulateIgModal() {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    B.openModal('📸 Simular Mensagem Recebida (Instagram Direct)', 'Simule um lead enviando Direct pelo Instagram ou clicando em um anúncio Click-to-Direct.', `
+      <div class="grid">
+        <div class="field col6"><label>Usuário Instagram (Teste)</label><input id="simIgUser" value="@ricardo.lotes.teste"></div>
+        <div class="field col6"><label>IGSID (ID externo)</label><input id="simIgId" value="igsid_teste_551234"></div>
+        <div class="field col12"><label>Mensagem Direct *</label><input id="simIgBody" value="Olá! Cliquei no Reels do loteamento e quero saber a entrada."></div>
+        <div class="field col12"><label>Anúncio Click-to-Direct (opc.)</label><input id="simIgRef" value="Anúncio Reels Direct — Bosque Real"></div>
+      </div>
+    `, async () => {
+      const res = await B.rest('rpc/ingest_instagram_sandbox', {
+        method: 'POST',
+        body: JSON.stringify({
+          external_message_id: 'mid.ig.sim.' + Date.now(),
+          ig_sender_id: document.getElementById('simIgId').value.trim(),
+          sender_username: document.getElementById('simIgUser').value.trim(),
+          body_text: document.getElementById('simIgBody').value.trim(),
+          referral_ad_id: document.getElementById('simIgRef').value.trim() ? 'ad_ig_sim' : null,
+          referral_headline: document.getElementById('simIgRef').value.trim() || null
+        })
+      });
+      if (res?.conversation_id) ui.selectedConvId = res.conversation_id;
+      await B.refreshView();
+      B.toast(res?.lead_created ? 'Direct recebido! Lead criado automaticamente no funil com origem Instagram.' : 'Direct recebido e janela de 24h renovada!');
     });
   }
 

@@ -434,3 +434,23 @@ A partir da migração `supabase/migrations/202612040002_development_media_marke
   npx supabase functions deploy whatsapp-cloud-gateway
   npx supabase functions deploy meta-crm-webhook --no-verify-jwt
   ```
+
+
+
+---
+
+## Módulo CRM Imobiliário — Fase 4 (Instagram Direct, Automações, Motor de SLA e Relatórios Gerenciais)
+
+### 1. Instagram Direct Oficial (`supabase/migrations/202612090003_crm_phase4_instagram_automations_sla.sql` + `instagram-direct-gateway`)
+- Reaproveita `crm_conversations` e `crm_messages` (`channel = 'instagram'`), adicionando `crm_instagram_accounts` e a função idempotente `ingest_instagram_direct_message` (auto-lead + captura de anúncio Click-to-Direct + janela de 24h).
+- `supabase/functions/instagram-direct-gateway/index.ts` valida JWT, permissão, opt-out (`403`) e janela de 24h (`422`) antes de enviar via `POST https://graph.facebook.com/v22.0/{ig_account_id}/messages`.
+- Na tela **Operação → 💬 Conversas**, filtros por canal (**WhatsApp** / **Instagram**) permitem operar os dois canais juntos na mesma caixa de entrada.
+
+### 2. Automações, Motor de SLA/Redistribuição e Relatórios (`crm-analytics-automations.js`)
+- Sub-aba **🤖 Automações & SLA** dentro de **Operação → 🎯 CRM / Funil**: gerencia boas-vindas automática (via template aprovado + opt-in), criação de tarefa de primeiro contato, redistribuição automática ao estourar SLA (`crm_sla_events`) e alerta de lead parado na etapa há X dias (`crm_automation_runs` idempotente), com agendamento `pg_cron` (`*/10 * * * *`) no servidor.
+- Sub-aba **📊 Relatórios & Painel**: gráficos SVG responsivos e tabelas com leads por origem e campanha, conversão por etapa, tempo médio de primeira resposta, desempenho por corretor, motivos de perda e vendas por empreendimento, com exportação em **CSV** e **Excel (4 abas)**.
+- **Deploy da Edge Function (quando autorizado para produção):**
+  ```bash
+  npx supabase functions deploy instagram-direct-gateway
+  npx supabase functions deploy meta-crm-webhook --no-verify-jwt
+  ```
