@@ -190,13 +190,70 @@ async function processPayloadBackground(payload: any, admin: any, encKey: string
         }
       }
 
-      // 2. Placeholder idempotente para WhatsApp Cloud API (Fase 3) e Instagram Direct (Fase 4)
-      if (objectType === 'whatsapp_business_account' || objectType === 'instagram') {
-        const provider = objectType === 'whatsapp_business_account' ? 'whatsapp_cloud' : 'facebook_instagram';
-        const evtId = `${provider}:${pageOrAccountId}:${field}:${val?.messages?.[0]?.id || entry?.time || Date.now()}`;
+      // 2. WhatsApp Cloud API (messages, statuses e coexistence smb_message_echoes)
+      if (objectType === 'whatsapp_business_account') {
+        const phoneNumberId = String(val?.metadata?.phone_number_id || '');
+        const { data: waNum } = phoneNumberId
+          ? await admin.from('crm_whatsapp_numbers').select('id, organization_id').eq('phone_number_id', phoneNumberId).maybeSingle()
+          : { data: null };
+
+        if (waNum?.organization_id) {
+          // 2a. Mensagens recebidas de clientes (ou ecos do app mobile no modo Coexistence)
+          const msgs = Array.isArray(val?.messages) ? val.messages : (Array.isArray(val?.message_echoes) ? val.message_echoes : []);
+          const isEcho = field === 'smb_message_echoes';
+          const contactName = val?.contacts?.[0]?.profile?.name || null;
+
+          for (const m of msgs) {
+            const wamid = String(m.id || '');
+            const fromPhone = String(isEcho ? (m.to || m.from || '') : (m.from || ''));
+            const mType = String(m.type || 'text');
+            const textBody = m.text?.body || m.image?.caption || m.document?.caption || m.video?.caption || (m.location ? `Localização: ${m.location.name || `${m.location.latitude}, ${m.location.longitude}`}` : `[${mType}]`);
+            const ref = m.referral || null;
+
+            await admin.rpc('ingest_whatsapp_inbound_message', {
+              p_organization_id: waNum.organization_id,
+              p_whatsapp_number_id: waNum.id,
+              p_external_message_id: wamid || null,
+              p_from_phone: fromPhone,
+              p_contact_name: contactName,
+              p_message_type: mType,
+              p_body_text: textBody,
+              p_direction: isEcho ? 'outbound' : 'inbound',
+              p_sender_type: isEcho ? 'agent' : 'contact',
+              p_referral_ad_id: ref?.source_id || null,
+              p_referral_headline: ref?.headline || null,
+              p_referral_source_url: ref?.source_url || null
+            });
+          }
+
+          // 2b. Atualizações de status (sent, delivered, read, failed)
+          const statuses = Array.isArray(val?.statuses) ? val.statuses : [];
+          for (const st of statuses) {
+            const wamid = String(st.id || '');
+            const statusVal = String(st.status || '');
+            if (!wamid || !['sent', 'delivered', 'read', 'failed'].includes(statusVal)) continue;
+            const nowIso = new Date().toISOString();
+            const patch: Record<string, unknown> = { delivery_status: statusVal };
+            if (statusVal === 'delivered') patch.delivered_at = nowIso;
+            if (statusVal === 'read') patch.read_at = nowIso;
+            if (statusVal === 'failed') {
+              patch.error_code = String(st.errors?.[0]?.code || '');
+              patch.error_message = String(st.errors?.[0]?.title || 'Falha de entrega');
+            }
+            await admin.from('crm_messages')
+              .update(patch)
+              .eq('organization_id', waNum.organization_id)
+              .eq('external_message_id', wamid);
+          }
+        }
+      }
+
+      // 3. Placeholder idempotente para Instagram Direct (Fase 4)
+      if (objectType === 'instagram') {
+        const evtId = `facebook_instagram:${pageOrAccountId}:${field}:${val?.messages?.[0]?.id || entry?.time || Date.now()}`;
         await admin.from('crm_webhook_events').insert({
           organization_id: null,
-          provider,
+          provider: 'facebook_instagram',
           event_type: field || 'messaging',
           external_event_id: evtId,
           signature_valid: true,

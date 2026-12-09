@@ -412,3 +412,25 @@ A partir da migração `supabase/migrations/202612040002_development_media_marke
   npx supabase functions deploy meta-crm-oauth
   npx supabase functions deploy meta-crm-webhook --no-verify-jwt
   ```
+
+
+
+---
+
+## Módulo CRM Imobiliário — Fase 3 (WhatsApp Cloud API Oficial e Caixa de Entrada em Tempo Real)
+
+### 1. Regras Oficiais da Meta Aplicadas (`supabase/migrations/202612090002_crm_phase3_whatsapp_inbox_media.sql`)
+- **API Oficial Exclusiva:** utiliza exclusivamente a **WhatsApp Business Platform (Cloud API `v22.0`)** da Meta (suportando número dedicado ou Coexistence via Embedded Signup v4/v5 com `smb_message_echoes`). **Não usa Baileys, `whatsapp-web.js` ou espelhamento não oficial por QR Code.**
+- **Janela de Atendimento de 24 horas:** calculada a partir de `last_inbound_at + 24h` (`window_24h_expires_at`). Quando expirada, **a interface e o servidor (`whatsapp-cloud-gateway` HTTP 422) bloqueiam texto livre/mídias** e permitem apenas **Modelos (Templates) aprovados pela Meta**.
+- **Opt-out Automático e Manual (LGPD):** palavras como `PARAR`, `SAIR`, `STOP` e `DESCADASTRAR` registram automaticamente `crm_opt_outs` e bloqueiam qualquer novo envio ativo (`HTTP 403`).
+- **Bucket Privado Exclusivo `crm-chat-media`:** separado de `unit-images`, `client-documents` e `development-media`, com limite de **25 MB**, validação de MIME e **URLs assinadas de 120 segundos** geradas pela Edge Function `whatsapp-cloud-gateway`.
+- **Tempo Real Multiatendente:** tabelas `crm_conversations` e `crm_messages` adicionadas à publicação `supabase_realtime`, com RLS restringindo corretores às próprias conversas ou fila sem responsável.
+
+### 2. Edge Function da Fase 3
+- **`supabase/functions/whatsapp-cloud-gateway/index.ts`:** envia texto, modelos aprovados, mídias e localização via `POST https://graph.facebook.com/v22.0/{phone_number_id}/messages`, gera URLs assinadas de mídia e grava auditoria sem expor conteúdo de mensagem.
+- **`supabase/functions/meta-crm-webhook/index.ts` (atualizado):** ingere mensagens recebidas (`messages`), ecos do app celular (`smb_message_echoes`), metadados de anúncios Click-to-WhatsApp (`referral`) e callbacks de entrega/leitura (`statuses`: `sent`, `delivered`, `read`, `failed`) de forma idempotente por `external_message_id` (`wamid`).
+- **Deploy (quando autorizado para produção):**
+  ```bash
+  npx supabase functions deploy whatsapp-cloud-gateway
+  npx supabase functions deploy meta-crm-webhook --no-verify-jwt
+  ```
