@@ -357,3 +357,31 @@ A partir da migração `supabase/migrations/202612040002_development_media_marke
 ### 4. Como Aplicar a Fase 5 no Supabase Remoto
 1. Aplique `supabase/migrations/202612040007_financial_phase5_efd_contribuicoes.sql` após as migrações das Fases 1 a 4 (ou via `npx supabase db push`).
 2. Na tela **Financeiro → Fiscal e contábil → aba EFD-Contribuições**, configure o código IBGE (7 dígitos), o regime (`COD_INC_TRIB`) e os parâmetros padrão antes da primeira geração.
+
+
+
+---
+
+## Módulo CRM Imobiliário — Fase 1 (Funil Editável, Kanban/Lista, Importação, Tarefas, Tags e LGPD)
+
+### 1. Reaproveitamento do Esquema Existente (`supabase/migrations/202612080001_crm_phase1_funnels_leads_tasks.sql`)
+- **Entidade única sem duplicação:** o CRM **estende `public.customers`** (já conectada a `simulations`, `unit_reservations`, `unit_contracts` e `accounts_receivable`), adicionando telefone normalizado (`phone_normalized` com DDI/DDD), vínculo de funil/etapa (`funnel_id`, `stage_id`, `stage_entered_at`), responsável (`assigned_to`), empreendimento/unidade de interesse, valor estimado, origem/campanha/UTMs, tags, campos personalizados (`custom_fields`) e controle LGPD (`lgpd_legal_basis`, `lgpd_consent_at`, `opt_in_whatsapp`, `opt_out_at`).
+- **Novas tabelas CRM (todas multiempresa com `organization_id`, índices para alto volume e RLS):**
+  - `crm_funnels` — múltiplos funis por empresa (funil padrão geral e funis por empreendimento);
+  - `crm_funnel_stages` — etapas editáveis (padrão imobiliário de **10 etapas**: Novo lead → Primeiro contato → Qualificado → Visita agendada → Visita realizada → Simulação / Proposta enviada → Reserva solicitada → Negociação e documentação → Contrato assinado (Ganho) → Perdido);
+  - `crm_lead_stage_history` — **histórico imutável** de movimentação de etapas (trigger bloqueia `UPDATE`/`DELETE`);
+  - `crm_lead_activities` — tarefas, ligações, agendamentos de visita, anotações e linha do tempo unificada por lead;
+  - `crm_tags` e `crm_custom_field_defs` — tags e campos personalizados por empresa;
+  - `crm_audit_logs` — **trilha de auditoria imutável** de ações CRM e LGPD (sem gravar conteúdo de mensagens).
+
+### 2. Funcionalidades Entregues na Fase 1 (`crm-core.js` + `Operação → 🎯 CRM / Funil`)
+- **Kanban + Lista Paginada + Agenda de Tarefas/Visitas:** arrastar e soltar no computador, botão `⇄ Mover` no celular, paginação de 50/página na lista e limite incremental por coluna no Kanban para manter fluidez com milhares de leads.
+- **Regras do Funil:** confirmação obrigatória ao encerrar como **Ganho** ou **Perdido** (com motivo obrigatório de perda), sem alterar automaticamente o status de unidades no Espelho de Vendas.
+- **Deduplicação automática (`upsert_crm_lead`):** detecta duplicados por telefone normalizado (DDI/DDD) ou e-mail na mesma empresa, unificando o cadastro e registrando a nova interação na linha do tempo.
+- **Importação e Exportação:** importação em lote `.xlsx`/`.xls`/`.csv` com mapeamento de colunas, prévia e deduplicação automática; exportação CSV e Excel.
+- **Integração com `Clientes e leads`:** mesma base `customers`, botão `🎯 CRM` em cada cliente e conversão de leads do formulário público (`inbound_leads`) passando pelo motor de deduplicação.
+- **Permissões e LGPD:** `owner`/`admin` configuram funis, etapas e anonimização LGPD; `manager` acompanha toda a equipe e exporta dossiê LGPD (JSON); `broker` vê e opera apenas os próprios leads/tarefas (`RLS` + filtro); `viewer` somente leitura.
+
+### 3. Como Testar Localmente e Aplicar em Produção
+- **Teste local (sandbox seguro, sem tocar em produção):** rode `node server.js` e acesse `http://127.0.0.1:8787/app.html?dev=1` (menu **Operação → 🎯 CRM / Funil**). Os dados fictícios de teste estão marcados com `(Teste)`.
+- **Produção (somente após sua aprovação explícita):** aplique `supabase/migrations/202612080001_crm_phase1_funnels_leads_tasks.sql` no projeto Supabase após as migrações anteriores.

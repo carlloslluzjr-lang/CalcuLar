@@ -7,3 +7,14 @@ supabase-config.js
 !dist/supabase-config.js
 ._*
 __MACOSX
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.log
+.cache/
+coverage/
