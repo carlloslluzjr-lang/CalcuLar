@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="CalcuLar — Plataforma Imobiliária">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050b16"/>
+      <stop offset="55%" stop-color="#0b1a30"/>
+      <stop offset="100%" stop-color="#0e2c49"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7ae8f5"/>
+      <stop offset="55%" stop-color="#28c9df"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <g stroke="#28c9df" stroke-opacity="0.14" stroke-width="1">
+    <line x1="0" y1="470" x2="1200" y2="470"/>
+    <line x1="0" y1="530" x2="1200" y2="530"/>
+    <line x1="0" y1="590" x2="1200" y2="590"/>
+    <line x1="600" y1="420" x2="120" y2="630"/>
+    <line x1="600" y1="420" x2="360" y2="630"/>
+    <line x1="600" y1="420" x2="600" y2="630"/>
+    <line x1="600" y1="420" x2="840" y2="630"/>
+    <line x1="600" y1="420" x2="1080" y2="630"/>
+  </g>
+  <g transform="translate(86,92)">
+    <rect width="68" height="68" rx="18" fill="#10213a" stroke="#28c9df" stroke-opacity="0.45"/>
+    <path d="M16 32 34 17 52 32v20H16z" fill="none" stroke="url(#accent)" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="24" y="34" width="20" height="18" rx="3" fill="#f7fbff"/>
+    <text x="86" y="36" fill="#ffffff" font-family="Inter,Segoe UI,sans-serif" font-weight="800" font-size="34">Calcu<tspan fill="#28c9df">Lar</tspan></text>
+    <text x="86" y="58" fill="#7e97b0" font-family="Inter,Segoe UI,sans-serif" font-weight="600" font-size="14" letter-spacing="2">PLATAFORMA IMOBILIÁRIA</text>
+  </g>
+  <text x="86" y="278" fill="#ffffff" font-family="Inter,Segoe UI,sans-serif" font-weight="800" font-size="64">O imóvel,</text>
+  <text x="86" y="354" fill="url(#accent)" font-family="Inter,Segoe UI,sans-serif" font-weight="800" font-size="64">do número ao contrato.</text>
+  <text x="86" y="418" fill="#a9bfd4" font-family="Inter,Segoe UI,sans-serif" font-size="24">Simulador multi-banco · Espelho de vendas · Reservas · Contratos · CRM · Financeiro</text>
+</svg>
