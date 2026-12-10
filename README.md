@@ -469,3 +469,25 @@ A partir da migração `supabase/migrations/202612040002_development_media_marke
 ### 2. Fluxos Integrados na Interface (`crm-phase5-integrations.js`, `crm-core.js`, `crm-inbox.js`)
 - **Na Ficha 360° do Lead:** botões **▦ Simular para este Lead** (abre o Simulador já preenchido), **📎 Anexar Simulação**, **⏳ Solicitar Reserva** (envia para conferência do gestor sem reservar a unidade automaticamente) e **💬 Conversa** (abre o chat vinculado no WhatsApp/Instagram), além da **Linha do Tempo Unificada** reunindo mensagens, tarefas, visitas, movimentações de etapa, simulações, propostas e reservas.
 - **Na Caixa de Entrada (`💬 Conversas`):** botão **▦ Enviar Simulação** envia resumo formatado de simulação/proposta do lead direto no chat (respeitando janela de 24h e opt-out), ao lado do compartilhamento de **🖼️ Mídias dos Empreendimentos**.
+
+
+
+---
+
+## Simulador Automático de Financiamento por Banco — Fases 1 e 2 (Regras Versionadas & Índices Online em Cache)
+
+### 1. Normas e Fontes Oficiais (Levantamento Fase 1 — 10/12/2026)
+- **Resolução CMN nº 5.255/2025 e Resolução CMN nº 4.676/2018 (`bcb.gov.br`):** teto de avaliação SFH em **R\$ 2.250.000,00**, teto de juros efetivos SFH em **12% a.a.**, tarifa de administração mensal SFH até **R\$ 25,00** e seguros obrigatórios MIP/DFI.
+- **Bancos parametrizados (nenhuma regra fixa no código — tudo versionado no banco):** Caixa Econômica Federal (SBPE TR, SBPE IPCA, Pró-Cotista FGTS, MCMV Faixas 3 e 4), Santander, Banco do Brasil, Bradesco e Itaú, com suporte a ativar/desativar bancos por empresa e cadastrar bancos regionais/digitais.
+- **Pendências explícitas (`pending_fields`):** campos sem tabela pública única (como alíquotas MIP por faixa etária de seguradora, DFI específico, taxa Caixa IPCA e tarifa de avaliação do BB) ficam sinalizados como pendência e 100% editáveis sem suposição.
+
+### 2. Banco de Dados Versionado (`supabase/migrations/202612100001_mortgage_phase2_banks_rules_indices.sql`)
+- `mortgage_banks`, `mortgage_bank_modalities`, `mortgage_rule_versions` (vigência `valid_from`/`valid_to`, histórico preservado via `publish_mortgage_rule_version` e trigger bloqueando exclusão se vinculada a simulação), `mortgage_development_agreements` (convênios por empreendimento × banco), `economic_indices_cache` e `mortgage_simulation_scenarios` (snapshot imutável das regras + RLS LGPD para renda e data de nascimento).
+
+### 3. Índices Online no Servidor (`supabase/functions/sync-economic-indices/index.ts`)
+- Consome a API oficial SGS do Banco Central no servidor (`226` TR mensal composta 12m, `13522`/`433` IPCA, `432` Selic Meta e referências `20773` SFH / `20772` SFI — exibidas apenas como referência de mercado, nunca como taxa de um banco).
+- O navegador lê apenas `economic_indices_cache`, exibindo a data de atualização e mantendo o último valor em cache com aviso claro em caso de indisponibilidade do BCB.
+- **Deploy (somente quando autorizado para produção):**
+  ```bash
+  npx supabase functions deploy sync-economic-indices
+  ```
