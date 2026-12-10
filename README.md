@@ -491,3 +491,23 @@ A partir da migração `supabase/migrations/202612040002_development_media_marke
   ```bash
   npx supabase functions deploy sync-economic-indices
   ```
+
+
+### Fase 3 e Fase 4 — Motor Automático Multi-Banco, Projeção Completa, Comparação, Proposta e PDF
+
+- **Escopo estrito:** exclusivo na aba **Imóvel** do Simulador (preservando os 7 subtipos existentes: Apartamento, Casa, Casa em Condomínio, Sobrado, Studio/Kitnet, Cobertura/Duplex e Outro). As abas **Terreno**, **Loteamento** e **Imóvel comercial** e o modo manual da aba **Imóvel** permanecem 100% preservados.
+- **Arquivos adicionados:**
+  - `mortgage-auto-sim.js` (e `dist/mortgage-auto-sim.js`): barra de alternância **Simulação manual ↔ Simulação automática (comparar bancos)** com preservação dos dados digitados, formulário com até 3 proponentes (renda composta e idade do mais velho), perfil do imóvel, vínculo com empreendimento/unidade/cliente, detecção de convênios bancários, motor multi-banco sem regras fixadas no código e lista de cenários reduzidos com filtros, ordenação e destaques (`Menor parcela`, `Menor entrada`, `Menor custo total`).
+  - `mortgage-projection-export.js` (e `dist/mortgage-projection-export.js`): modal de projeção completa com resumo financeiro, premissas editáveis de correção (TR/IPCA em cenários **Otimista**, **Base** e **Conservador** + taxa manual), gráficos SVG responsivos (evolução da parcela e do saldo devedor), tabela mês a mês paginada com exportação CSV, comparação lado a lado de até 3 cenários, histórico de cenários salvos com snapshot imutável das regras da data, integração com **Folha de Proposta Comercial** e impressão/PDF.
+- **Matemática e Arredondamento:**
+  - Reaproveita integralmente o núcleo único `computeAmortizationSchedule` extraído de `calc()` no `app.html` (`SAC`, `PRICE`, `SAC_INDEXED`, `PRICE_INDEXED`, `SACOQ2`, `SACOQ12`), com arredondamento half-up para 2 casas decimais (`Math.round((v + Number.EPSILON) * 100) / 100`).
+  - **Conversão de taxas:** `nominal` (`i_m = i_a / 12`, efetiva `(1 + i_m)^12 - 1`) e `effective` (`i_m = (1 + i_a)^(1/12) - 1`, nominal `i_m * 12`).
+  - **CET Estimado (% a.a.):** calculado por bisseção numérica da TIR mensal sobre o fluxo de caixa líquido (`CF_0 = -(valor_financiado - tarifas_iniciais)`, `CF_t = prestacao_total_t`), anualizado como `(1 + r_m)^12 - 1`. Quando MIP, DFI ou tarifa de avaliação estiverem marcados como pendentes, o CET é exibido como estimativa parcial com indicação das pendências.
+  - **Enquadramento e diagnóstico:** verifica teto SFH/SFI/MCMV, faixa de renda, cotista FGTS, prazo máximo por idade (`idade_mais_velho + prazo <= max_age_plus_term_months`) e comprometimento máximo da renda. Quando fora dos critérios, o cenário continua visível com o motivo e o quanto falta (renda mínima necessária, entrada adicional via busca binária ou ampliação de prazo).
+- **LGPD e Aviso Legal Obrigatório:**
+  - Data de nascimento e renda bruta são dados pessoais protegidos por RLS, não são gravados em logs técnicos e não são enviados a serviços externos.
+  - Todas as telas de simulação automática, projeção completa, comparação, Folha de Proposta Comercial e PDFs exibem em destaque: *"Simulação estimada, sem valor de proposta ou aprovação de crédito. Taxas, cotas e condições dependem de análise do banco e podem mudar."*
+- **Limitações Conhecidas:**
+  - Não realiza raspagem (scraping) de simuladores bancários nem consulta score/CPF/aprovação de crédito real.
+  - MIP por faixa etária e DFI por seguradora dependem de preenchimento pelo administrador em **Configuração → Taxas e métodos → Bancos**, pois variam conforme apólice escolhida pelo cliente na contratação.
+  - Parcelas futuras com TR ou IPCA são projeções baseadas na premissa escolhida (Otimista/Base/Conservador/Manual) e não garantem o valor futuro da prestação.
