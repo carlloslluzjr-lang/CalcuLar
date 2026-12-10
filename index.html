@@ -4,20 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050b16">
-  <meta name="description" content="CalcuLar — Plataforma imobiliária completa: simule financiamentos multi-banco, controle unidades e reservas, gere contratos, opere CRM com WhatsApp e gerencie o financeiro.">
+  <meta name="description" content="CalcuLar — A plataforma imobiliária que une simulação de financiamentos, espelho de vendas, reservas, contratos, CRM e WhatsApp.">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
-  <meta property="og:title" content="CalcuLar — O imóvel, do número ao contrato">
-  <meta property="og:description" content="Plataforma imobiliária completa para construtoras, incorporadoras, loteadoras e imobiliárias.">
+  <meta property="og:title" content="CalcuLar — Do número ao contrato">
+  <meta property="og:description" content="A plataforma imobiliária que une simulação, vendas, reservas e atendimento.">
   <meta property="og:image" content="./og-calcular.svg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="CalcuLar — Plataforma Imobiliária">
-  <meta name="twitter:description" content="Do simulador multi-banco ao contrato, CRM, WhatsApp e financeiro em um só lugar.">
-  <title>CalcuLar — O imóvel, do número ao contrato</title>
+  <meta name="twitter:title" content="CalcuLar — Do número ao contrato">
+  <meta name="twitter:description" content="A plataforma imobiliária que une simulação, vendas, reservas e atendimento.">
+  <title>CalcuLar — Do número ao contrato</title>
   <link rel="icon" href="./calcular-mark.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap"></noscript>
   <link rel="stylesheet" href="./landing.css">
   <script type="application/ld+json">
     {
@@ -27,7 +28,7 @@
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web",
       "inLanguage": "pt-BR",
-      "description": "Plataforma imobiliária para simulação de financiamentos, espelho de vendas, reservas com documentos, contratos, CRM com WhatsApp, mídias e gestão financeira."
+      "description": "Plataforma imobiliária que une simulação de financiamentos, espelho de vendas, reservas, contratos, CRM e WhatsApp."
     }
   </script>
 </head>
@@ -35,298 +36,223 @@
   <a class="skip-link" href="#conteudo-principal">Pular para o conteúdo</a>
 
   <div id="localDevTopBanner" class="local-dev-bar" hidden>
-    Ambiente de Teste Local Ativo · <a href="./app.html?dev=1">Entrar Diretamente no Sistema (Modo Local) →</a>
+    Ambiente local ativo · <a href="./app.html?dev=1">Entrar no modo local →</a>
   </div>
 
   <header class="site-header" id="siteHeader">
     <div class="wrap header-inner">
       <a class="brand" href="#inicio" aria-label="CalcuLar — Plataforma Imobiliária">
-        <img src="./calcular-mark.svg" alt="" width="38" height="38">
-        <span class="brand-text">
-          <span class="brand-word">Calcu<span class="accent">Lar</span></span>
-          <span class="brand-sub">plataforma imobiliária</span>
-        </span>
+        <img src="./calcular-mark.svg" alt="" width="34" height="34">
+        <span class="brand-word">Calcu<span class="accent">Lar</span></span>
       </a>
 
       <nav class="nav-links" id="mainNav" aria-label="Navegação principal">
-        <a href="#inicio">Abertura</a>
-        <a href="#jornada">Jornada (11 cenas)</a>
-        <a href="#demonstracao" data-open-demo>Demonstração</a>
+        <a href="#simular">Simular</a>
+        <a href="#vender">Vender</a>
+        <a href="#atender">Atender</a>
       </nav>
 
       <div class="header-actions">
-        <a class="btn btn-ghost" href="./app.html">Entrar</a>
-        <button type="button" class="btn btn-primary" data-open-demo>Solicitar demonstração</button>
+        <a class="btn btn-primary" href="./app.html">Entrar</a>
         <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Abrir menu" aria-expanded="false" aria-controls="mainNav">☰</button>
       </div>
     </div>
   </header>
 
-  <aside class="scroll-rail" aria-hidden="true">
-    <div class="scroll-rail-track"><div class="scroll-rail-fill"></div></div>
-    <span class="scroll-rail-label" id="scrollRailLabel">00%</span>
-  </aside>
-
   <main id="conteudo-principal">
-    <!-- ======================================================================
-         CENA 01 — ABERTURA SURREAL ("ARQUITETURA DE LUZ E NÚMEROS")
-         ====================================================================== -->
-    <section class="scene-hero" id="inicio" aria-labelledby="heroHeading">
-      <div class="scene-hero-sticky">
-        <canvas id="blueprintCanvas" aria-hidden="true"></canvas>
-
-        <div class="wrap hero-grid">
-          <div class="hero-copy">
-            <span class="scene-tag">
-              <span class="scene-tag-dot" aria-hidden="true"></span>
-              CalcuLar · Plataforma Imobiliária
-            </span>
-
-            <h1 class="hero-title" id="heroHeading">
-              O imóvel,<br>
-              <span class="grad">do número ao contrato.</span>
-            </h1>
-
-            <p class="hero-lead">
-              Plataforma imobiliária completa: simule financiamentos, controle unidades, reservas, contratos, CRM, WhatsApp e financeiro em um só lugar.
-            </p>
-
-            <div class="hero-ctas">
-              <button type="button" class="btn btn-primary btn-lg" data-open-demo>
-                Solicitar demonstração <span aria-hidden="true">→</span>
-              </button>
-              <a class="btn btn-ghost btn-lg" href="./app.html">Entrar na conta</a>
-            </div>
-
-            <div class="hero-phase-readout" aria-live="polite">
-              <span aria-hidden="true">◈</span>
-              <span id="heroPhaseText">01/11 · A arquitetura do imóvel nasce dos números</span>
-            </div>
-
-            <div class="hero-meta-bar">
-              <span><i></i>Construtoras e Incorporadoras</span>
-              <span><i></i>Loteadoras</span>
-              <span><i></i>Imobiliárias</span>
-              <span><i></i>100% Web e Mobile</span>
-            </div>
+    <!-- CENA 1 — ABERTURA -->
+    <section class="scene scene-hero" id="inicio" aria-labelledby="c1Heading">
+      <div class="scene-stage">
+        <div class="wrap scene-grid">
+          <div class="scene-copy">
+            <h1 id="c1Heading">Do número <span class="grad">ao contrato.</span></h1>
+            <p>A plataforma imobiliária que une simulação, vendas, reservas e atendimento.</p>
+            <a class="btn btn-primary" href="./app.html">Entrar <span aria-hidden="true">→</span></a>
           </div>
 
-          <!-- Escultura Vetorial Surreal: "A Casa Feita de Números" -->
-          <div class="hero-stage" aria-label="Ilustração arquitetônica interativa: uma casa luminosa feita de linhas de planta e números flutuantes que se separam em camadas durante a rolagem">
-            <svg class="hero-svg float-ambient" viewBox="0 0 540 500" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Casa arquitetônica luminosa feita de números, parcelas e lotes em perspectiva">
+          <div class="scene-art">
+            <svg viewBox="0 0 500 440" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Casa arquitetônica luminosa feita de linhas e cifras flutuando no espaço">
               <defs>
-                <linearGradient id="gCyanBlue" x1="0" y1="0" x2="1" y2="1">
+                <linearGradient id="hGrad" x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0%" stop-color="#7ae8f5"/>
                   <stop offset="55%" stop-color="#28c9df"/>
                   <stop offset="100%" stop-color="#1769d2"/>
                 </linearGradient>
-                <linearGradient id="gEmerald" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#34d399"/>
-                  <stop offset="100%" stop-color="#28c9df"/>
-                </linearGradient>
-                <linearGradient id="gGlass" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#19355c" stop-opacity="0.82"/>
-                  <stop offset="100%" stop-color="#0b1a30" stop-opacity="0.58"/>
-                </linearGradient>
-                <linearGradient id="gBeam" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#28c9df" stop-opacity="0"/>
-                  <stop offset="45%" stop-color="#28c9df" stop-opacity="0.5"/>
-                  <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
-                </linearGradient>
               </defs>
+              <!-- Grade de base limpa -->
+              <polygon points="250,296 424,366 250,432 76,366" fill="#0b1a30" fill-opacity="0.7" stroke="#28c9df" stroke-opacity="0.35"/>
+              <line x1="163" y1="331" x2="337" y2="399" stroke="#28c9df" stroke-opacity="0.18"/>
+              <line x1="337" y1="331" x2="163" y2="399" stroke="#28c9df" stroke-opacity="0.18"/>
 
-              <!-- Feixe central vertical de luz -->
-              <line x1="270" y1="18" x2="270" y2="486" stroke="url(#gBeam)" stroke-width="1.5" stroke-dasharray="4 6"/>
-
-              <!-- Órbita técnica externa -->
-              <g class="layer-orbit" opacity="0.55">
-                <ellipse cx="270" cy="252" rx="224" ry="96" stroke="#28c9df" stroke-opacity="0.24" stroke-dasharray="3 7"/>
-                <circle cx="494" cy="252" r="4" fill="#28c9df" class="pulse-dot"/>
-                <circle cx="46" cy="252" r="3.5" fill="#34d399" class="pulse-dot"/>
-              </g>
-
-              <!-- Camada 1: Planta Isométrica Base (Loteamento Luminoso) -->
-              <g class="layer-base">
-                <polygon points="270,312 456,386 270,460 84,386" fill="#0d203a" fill-opacity="0.72" stroke="url(#gCyanBlue)" stroke-width="1.4"/>
-                <!-- Subdivisão de lotes na base -->
-                <line x1="177" y1="349" x2="363" y2="423" stroke="#28c9df" stroke-opacity="0.28"/>
-                <line x1="363" y1="349" x2="177" y2="423" stroke="#28c9df" stroke-opacity="0.28"/>
-                <polygon points="270,349 316,367.5 270,386 224,367.5" fill="#25a274" fill-opacity="0.32" stroke="#34d399" stroke-width="1.2"/>
-                <polygon points="316,367.5 363,386 316,404.5 270,386" fill="#1769d2" fill-opacity="0.28" stroke="#60a5fa" stroke-width="1"/>
-                <text x="270" y="446" text-anchor="middle" fill="#7ae8f5" font-family="JetBrains Mono,monospace" font-size="10" letter-spacing="2">PLANTA · 360m² · Q4 L12</text>
-              </g>
-
-              <!-- Camada 2: Estrutura Translúcida da Casa Feita de Números -->
-              <g class="layer-house-shell">
-                <!-- Paredes isométricas de vidro -->
-                <polygon points="154,228 270,282 270,386 154,332" fill="url(#gGlass)" stroke="#28c9df" stroke-opacity="0.6" stroke-width="1.4"/>
-                <polygon points="386,228 270,282 270,386 386,332" fill="#0e2240" fill-opacity="0.72" stroke="#388bff" stroke-opacity="0.65" stroke-width="1.4"/>
-                <!-- Grade numérica dentro da parede esquerda -->
-                <g fill="#7ae8f5" fill-opacity="0.78" font-family="JetBrains Mono,monospace" font-size="11">
-                  <text x="172" y="272">SAC · 420m</text>
-                  <text x="172" y="294">10,99% a.a.</text>
-                  <text x="172" y="316" fill="#34d399">R$ 2.840*</text>
+              <!-- Casa surreal única elevando-se na rolagem -->
+              <g class="fx-hero-float">
+                <polygon points="142,196 250,248 250,350 142,298" fill="#102542" fill-opacity="0.82" stroke="#28c9df" stroke-opacity="0.55" stroke-width="1.4"/>
+                <polygon points="358,196 250,248 250,350 358,298" fill="#0c1d36" fill-opacity="0.86" stroke="#3b82f6" stroke-opacity="0.55" stroke-width="1.4"/>
+                <polyline points="116,194 250,88 384,194" stroke="url(#hGrad)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                <polygon points="130,192 250,98 370,192 250,246" fill="#28c9df" fill-opacity="0.09"/>
+                <g fill="#7ae8f5" fill-opacity="0.85" font-family="ui-monospace,monospace" font-size="13">
+                  <text x="164" y="256">R$</text>
+                  <text x="164" y="282">%</text>
+                  <text x="164" y="308" fill="#34d399">m²</text>
                 </g>
-                <!-- Janelas / Matriz de teclado (referência direta ao calcular-mark.svg) -->
-                <g transform="translate(294,284)">
-                  <rect x="0" y="0" width="22" height="16" rx="3" fill="#28c9df" fill-opacity="0.24" stroke="#7ae8f5" stroke-width="1"/>
-                  <rect x="30" y="0" width="22" height="16" rx="3" fill="#34d399" fill-opacity="0.28" stroke="#34d399" stroke-width="1"/>
-                  <rect x="0" y="24" width="22" height="16" rx="3" fill="#28c9df" fill-opacity="0.16" stroke="#7ae8f5" stroke-width="1"/>
-                  <rect x="30" y="24" width="22" height="16" rx="3" fill="#1769d2" fill-opacity="0.32" stroke="#60a5fa" stroke-width="1"/>
-                  <rect x="60" y="0" width="14" height="40" rx="3" fill="#28c9df" fill-opacity="0.32" stroke="#7ae8f5" stroke-width="1"/>
+                <g transform="translate(274,254)">
+                  <rect width="24" height="18" rx="4" fill="#28c9df" fill-opacity="0.24" stroke="#7ae8f5"/>
+                  <rect x="32" width="24" height="18" rx="4" fill="#34d399" fill-opacity="0.28" stroke="#34d399"/>
+                  <rect y="26" width="24" height="18" rx="4" fill="#1769d2" fill-opacity="0.32" stroke="#60a5fa"/>
+                  <rect x="32" y="26" width="24" height="18" rx="4" fill="#28c9df" fill-opacity="0.18" stroke="#7ae8f5"/>
                 </g>
-              </g>
-
-              <!-- Camada 3: Telhado Luminoso Flutuante -->
-              <g class="layer-roof-beam">
-                <polyline points="128,224 270,116 412,224" stroke="url(#gCyanBlue)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-                <polygon points="142,222 270,126 398,222 270,278" fill="#28c9df" fill-opacity="0.10" stroke="#7ae8f5" stroke-opacity="0.45" stroke-width="1.2"/>
-                <circle cx="270" cy="116" r="6" fill="#7ae8f5"/>
-                <circle cx="270" cy="116" r="15" stroke="#28c9df" stroke-opacity="0.4"/>
-              </g>
-
-              <!-- Camada 4: Placa Flutuante — Simulação Multi-Banco (exemplo fictício) -->
-              <g class="layer-card-sim">
-                <rect x="20" y="76" width="166" height="82" rx="14" fill="#0b1a30" fill-opacity="0.92" stroke="#28c9df" stroke-opacity="0.55" stroke-width="1.2"/>
-                <circle cx="38" cy="96" r="4" fill="#34d399"/>
-                <text x="50" y="100" fill="#7ae8f5" font-family="JetBrains Mono,monospace" font-size="10" font-weight="700">SIMULADOR</text>
-                <text x="34" y="123" fill="#ffffff" font-family="Plus Jakarta Sans,Inter,sans-serif" font-size="14" font-weight="800">5 bancos · SAC/Price</text>
-                <text x="34" y="142" fill="#9fb7ce" font-family="JetBrains Mono,monospace" font-size="10">Exemplo ilustrativo</text>
-              </g>
-
-              <!-- Camada 5: Placa Flutuante — Espelho ao Vivo -->
-              <g class="layer-card-mirror">
-                <rect x="358" y="84" width="164" height="76" rx="14" fill="#0b1a30" fill-opacity="0.92" stroke="#34d399" stroke-opacity="0.55" stroke-width="1.2"/>
-                <circle cx="376" cy="104" r="4" fill="#34d399" class="pulse-dot"/>
-                <text x="388" y="108" fill="#6ee7b7" font-family="JetBrains Mono,monospace" font-size="10" font-weight="700">ESPELHO AO VIVO</text>
-                <rect x="374" y="120" width="24" height="22" rx="4" fill="#25a274" fill-opacity="0.35" stroke="#34d399"/>
-                <rect x="406" y="120" width="24" height="22" rx="4" fill="#f59e0b" fill-opacity="0.3" stroke="#fbbf24"/>
-                <rect x="438" y="120" width="24" height="22" rx="4" fill="#1769d2" fill-opacity="0.35" stroke="#60a5fa"/>
-                <rect x="470" y="120" width="36" height="22" rx="4" fill="#28c9df" fill-opacity="0.2" stroke="#7ae8f5"/>
-              </g>
-
-              <!-- Camada 6: Placa Flutuante — Contrato & CRM -->
-              <g class="layer-card-contract">
-                <rect x="352" y="346" width="172" height="74" rx="14" fill="#0b1a30" fill-opacity="0.92" stroke="#60a5fa" stroke-opacity="0.55" stroke-width="1.2"/>
-                <text x="368" y="369" fill="#93c5fd" font-family="JetBrains Mono,monospace" font-size="10" font-weight="700">RESERVA → CONTRATO</text>
-                <line x1="368" y1="384" x2="496" y2="384" stroke="#7ae8f5" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round"/>
-                <line x1="368" y1="398" x2="454" y2="398" stroke="#34d399" stroke-opacity="0.65" stroke-width="2" stroke-linecap="round"/>
-                <circle cx="502" cy="396" r="8" fill="#25a274" fill-opacity="0.3" stroke="#34d399"/>
               </g>
             </svg>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="scroll-cue" aria-hidden="true">
-          <span class="scroll-cue-mouse"></span>
-          <span>Role para explorar</span>
+    <!-- CENA 2 — SIMULAR -->
+    <section class="scene scene-sim" id="simular" aria-labelledby="c2Heading">
+      <div class="scene-stage">
+        <div class="wrap scene-grid flip">
+          <div class="scene-copy">
+            <h2 id="c2Heading">Simule e <span class="grad">compare.</span></h2>
+            <p>Financiamento SAC, Price e bancos lado a lado em segundos.</p>
+          </div>
+
+          <div class="scene-art">
+            <svg viewBox="0 0 500 400" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Três planos translúcidos de bancos com curvas de financiamento alinhando-se em foco">
+              <defs>
+                <linearGradient id="sLine" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#7ae8f5"/>
+                  <stop offset="100%" stop-color="#34d399"/>
+                </linearGradient>
+              </defs>
+              <!-- Planos secundários atrás -->
+              <g class="fx-sim-back" opacity="0.65">
+                <rect x="44" y="54" width="320" height="206" rx="20" fill="#0b1a30" stroke="#3b82f6" stroke-opacity="0.35"/>
+                <rect x="136" y="132" width="320" height="206" rx="20" fill="#0b1a30" stroke="#28c9df" stroke-opacity="0.3"/>
+              </g>
+              <!-- Plano principal alinhando-se na rolagem -->
+              <g class="fx-sim-align">
+                <rect x="86" y="88" width="328" height="224" rx="22" fill="#0e203a" fill-opacity="0.94" stroke="#28c9df" stroke-opacity="0.65" stroke-width="1.5"/>
+                <text x="116" y="128" fill="#7ae8f5" font-family="ui-monospace,monospace" font-size="12" letter-spacing="1.5">SAC · PRICE · BANCOS</text>
+                <!-- Curva SAC decrescente -->
+                <path d="M116 240 C190 218, 286 198, 384 176" stroke="url(#sLine)" stroke-width="3.2" stroke-linecap="round"/>
+                <!-- Curva Price constante -->
+                <line x1="116" y1="212" x2="384" y2="212" stroke="#60a5fa" stroke-width="2" stroke-dasharray="6 6"/>
+                <circle cx="116" cy="240" r="5" fill="#7ae8f5"/>
+                <circle cx="384" cy="176" r="5" fill="#34d399"/>
+                <text x="116" y="284" fill="#738ca6" font-family="ui-monospace,monospace" font-size="10.5">Exemplo ilustrativo</text>
+              </g>
+            </svg>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ======================================================================
-         PRÉVIA DO STORYBOARD (FASE 1 — PROPOSTA DAS 11 CENAS)
-         ====================================================================== -->
-    <section class="storyboard-section" id="jornada" aria-labelledby="storyboardHeading">
-      <div class="wrap">
-        <div class="section-header">
-          <span class="scene-tag">
-            <span class="scene-tag-dot" aria-hidden="true"></span>
-            Fase 1 · Protótipo da Abertura &amp; Mapa da Jornada
-          </span>
-          <h2 id="storyboardHeading">Uma característica real a cada rolagem.</h2>
-          <p>
-            Abaixo está o mapa completo das 11 cenas aprovadas do conceito <strong>Arquitetura de Luz e Números</strong>. Na Fase 2, cada cartão se transforma em uma cena interativa em tela cheia.
-          </p>
-        </div>
-
-        <div class="storyboard-grid">
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 01</span><span class="story-pill live">Ativa na Fase 1</span></div>
-            <h3>O imóvel, do número ao contrato.</h3>
-            <p>Plataforma imobiliária completa: simule financiamentos, controle unidades, reservas, contratos, CRM, WhatsApp e financeiro em um só lugar.</p>
-            <div class="story-visual-note">Visual: Casa feita de números e linhas de planta flutuando em camadas sticky.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 02</span><span class="story-pill">Simulador</span></div>
-            <h3>Compare bancos em segundos.</h3>
-            <p>Simule SAC, Price, SACOQ e compare taxas e parcelas de bancos com projeção clara para o cliente.</p>
-            <div class="story-visual-note">Visual: Placas translúcidas de bancos + curvas SAC/Price alinhando-se na rolagem.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 03</span><span class="story-pill">Unidades e Vendas</span></div>
-            <h3>Espelho de vendas ao vivo.</h3>
-            <p>Acompanhe lotes e apartamentos disponíveis, reservados ou vendidos em tempo real, com link público para corretores.</p>
-            <div class="story-visual-note">Visual: Loteamento isométrico levitando que acende como um circuito em cores reais.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 04</span><span class="story-pill">Reservas</span></div>
-            <h3>Reserva segura com aprovação.</h3>
-            <p>Receba solicitações com documentos protegidos, conferência do gestor, histórico completo e prazo automático de validade.</p>
-            <div class="story-visual-note">Visual: Lote suspenso com cronômetro orbital e 3 lâminas de documentos conferidos.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 05</span><span class="story-pill">Contratos</span></div>
-            <h3>Contratos preenchidos sem retrabalho.</h3>
-            <p>Dados do cliente, unidade, parcelas e valores preenchem seu modelo automaticamente, prontos para revisão e PDF.</p>
-            <div class="story-visual-note">Visual: Filamentos de luz materializam os campos do contrato linha por linha.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 06</span><span class="story-pill">CRM e Funil</span></div>
-            <h3>Cada lead no lugar certo.</h3>
-            <p>Organize contatos do Meta, Instagram, WhatsApp e site em um funil imobiliário visual com distribuição e tarefas.</p>
-            <div class="story-visual-note">Visual: Sinais de anúncios cruzam um prisma e se encaixam no Kanban em perspectiva.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 07</span><span class="story-pill">Conversas</span></div>
-            <h3>WhatsApp oficial dentro do sistema.</h3>
-            <p>Atenda clientes em tempo real pela API oficial, envie simulações e materiais e mantenha todo o histórico no lead.</p>
-            <div class="story-visual-note">Visual: Balões translúcidos com anexo de simulação e janela oficial de 24h.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 08</span><span class="story-pill">Mídias</span></div>
-            <h3>Materiais prontos na palma da mão.</h3>
-            <p>Centralize fotos, vídeos, plantas e folders de cada empreendimento para o corretor visualizar, baixar e compartilhar no celular.</p>
-            <div class="story-visual-note">Visual: Leque orbital de cards de galeria, plantas e folders abrindo na rolagem.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 09</span><span class="story-pill">Financeiro</span></div>
-            <h3>Caixa, boletos e fiscal integrados.</h3>
-            <p>Controle contas a pagar, fluxo de caixa, centros de custo, emissão de boletos e apoio à DIMOB e EFD.</p>
-            <div class="story-visual-note">Visual: Topografia luminosa de fluxo de caixa, código de barras e selos fiscais.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 10</span><span class="story-pill">Para quem é</span></div>
-            <h3>Feito para quem constrói e vende.</h3>
-            <p>Construtoras, incorporadoras, loteadoras e imobiliárias que querem operação organizada do primeiro contato ao recebimento.</p>
-            <div class="story-visual-note">Visual: Quatro monólitos luminosos iluminando-se em sequência limpa.</div>
-          </article>
-
-          <article class="story-card">
-            <div class="story-card-head"><span class="story-num">CENA 11</span><span class="story-pill">Fechamento</span></div>
-            <h3>Veja sua operação em movimento.</h3>
-            <p>Entre na sua conta ou solicite uma demonstração guiada com a equipe do CalcuLar.</p>
-            <div class="story-visual-note">Visual: Convergência da grade luminosa de volta ao ícone do CalcuLar.</div>
-          </article>
-        </div>
-
-        <div class="cta-band" id="demonstracao">
-          <div>
-            <h2>Veja sua operação em movimento.</h2>
-            <p>Entre diretamente na sua conta ou solicite uma demonstração prática com a equipe do CalcuLar.</p>
+    <!-- CENA 3 — VENDER -->
+    <section class="scene scene-sell" id="vender" aria-labelledby="c3Heading">
+      <div class="scene-stage">
+        <div class="wrap scene-grid">
+          <div class="scene-copy">
+            <h2 id="c3Heading">Espelho, reserva, <span class="grad">contrato.</span></h2>
+            <p>Disponibilidade ao vivo, documentos conferidos e contratos preenchidos sem retrabalho.</p>
           </div>
-          <div class="hero-ctas">
-            <button type="button" class="btn btn-primary btn-lg" data-open-demo>Solicitar demonstração →</button>
-            <a class="btn btn-ghost btn-lg" href="./app.html">Entrar</a>
+
+          <div class="scene-art">
+            <svg viewBox="0 0 500 420" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Loteamento isométrico levitando com um lote em destaque elevando-se e projetando um contrato">
+              <!-- Grade isométrica 3x3 de lotes -->
+              <g stroke-width="1.3">
+                <polygon points="250,248 310,274 250,300 190,274" fill="#0d213c" stroke="#28c9df" stroke-opacity="0.35"/>
+                <polygon points="182,278 242,304 182,330 122,304" fill="#0d213c" stroke="#28c9df" stroke-opacity="0.35"/>
+                <polygon points="318,278 378,304 318,330 258,304" fill="#1769d2" fill-opacity="0.28" stroke="#60a5fa"/>
+                <polygon points="114,308 174,334 114,360 54,334" fill="#0d213c" stroke="#28c9df" stroke-opacity="0.28"/>
+                <polygon points="386,308 446,334 386,360 326,334" fill="#f59e0b" fill-opacity="0.22" stroke="#fbbf24" stroke-opacity="0.7"/>
+                <polygon points="250,368 310,394 250,420 190,394" fill="#0d213c" stroke="#28c9df" stroke-opacity="0.3"/>
+                <polygon points="182,338 242,364 182,390 122,364" fill="#1769d2" fill-opacity="0.22" stroke="#60a5fa" stroke-opacity="0.6"/>
+                <polygon points="318,338 378,364 318,390 258,364" fill="#0d213c" stroke="#28c9df" stroke-opacity="0.3"/>
+              </g>
+
+              <!-- Lote selecionado elevando-se com folha de contrato -->
+              <g class="fx-lot-rise">
+                <polygon points="250,302 314,330 250,358 186,330" fill="#25a274" fill-opacity="0.4" stroke="#34d399" stroke-width="1.8"/>
+                <line x1="250" y1="210" x2="250" y2="302" stroke="#34d399" stroke-opacity="0.55" stroke-dasharray="4 5"/>
+                <!-- Folha de contrato suspensa -->
+                <rect x="176" y="72" width="148" height="138" rx="16" fill="#0e203a" fill-opacity="0.95" stroke="#34d399" stroke-opacity="0.75" stroke-width="1.5"/>
+                <line x1="202" y1="108" x2="298" y2="108" stroke="#7ae8f5" stroke-width="2.4" stroke-linecap="round"/>
+                <line x1="202" y1="130" x2="282" y2="130" stroke="#9eb6ce" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round"/>
+                <line x1="202" y1="150" x2="266" y2="150" stroke="#9eb6ce" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="288" cy="180" r="12" fill="#25a274" fill-opacity="0.32" stroke="#34d399" stroke-width="1.6"/>
+                <path d="M282 180 l4 4 l8 -8" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENA 4 — ATENDER -->
+    <section class="scene scene-crm" id="atender" aria-labelledby="c4Heading">
+      <div class="scene-stage">
+        <div class="wrap scene-grid flip">
+          <div class="scene-copy">
+            <h2 id="c4Heading">Funil e <span class="grad">WhatsApp</span> juntos.</h2>
+            <p>Leads do Meta, Instagram e WhatsApp organizados no mesmo lugar.</p>
+          </div>
+
+          <div class="scene-art">
+            <svg viewBox="0 0 500 380" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Colunas translúcidas de funil CRM e balões de conversa oficial flutuando juntos">
+              <!-- Colunas do funil -->
+              <rect x="40" y="68" width="84" height="236" rx="14" fill="#0b1b32" stroke="#28c9df" stroke-opacity="0.3"/>
+              <rect x="138" y="96" width="84" height="208" rx="14" fill="#0d203a" stroke="#3b82f6" stroke-opacity="0.4"/>
+              <rect x="236" y="128" width="84" height="176" rx="14" fill="#0e2440" stroke="#34d399" stroke-opacity="0.45"/>
+
+              <rect x="52" y="94" width="60" height="30" rx="8" fill="#1769d2" fill-opacity="0.32"/>
+              <rect x="52" y="134" width="60" height="30" rx="8" fill="#28c9df" fill-opacity="0.22"/>
+              <rect x="150" y="122" width="60" height="30" rx="8" fill="#28c9df" fill-opacity="0.28"/>
+              <rect x="248" y="154" width="60" height="30" rx="8" fill="#25a274" fill-opacity="0.35"/>
+
+              <!-- Conversa oficial deslizando em sincronia -->
+              <g class="fx-crm-drift">
+                <rect x="278" y="64" width="186" height="162" rx="18" fill="#0d1f38" fill-opacity="0.96" stroke="#34d399" stroke-opacity="0.7" stroke-width="1.5"/>
+                <rect x="298" y="92" width="114" height="28" rx="10" fill="#142d4f"/>
+                <rect x="330" y="132" width="114" height="30" rx="10" fill="#25a274" fill-opacity="0.34" stroke="#34d399" stroke-opacity="0.6"/>
+                <rect x="298" y="174" width="88" height="24" rx="9" fill="#142d4f"/>
+                <circle cx="436" cy="196" r="5" fill="#34d399"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENA 5 — FECHAMENTO -->
+    <section class="scene scene-close" id="fechamento" aria-labelledby="c5Heading">
+      <div class="scene-stage">
+        <div class="wrap close-stack">
+          <div class="scene-art">
+            <svg viewBox="0 0 240 160" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Marca luminosa CalcuLar sobre linha de horizonte">
+              <defs>
+                <linearGradient id="cGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#28d2e3"/>
+                  <stop offset="100%" stop-color="#1470d7"/>
+                </linearGradient>
+              </defs>
+              <line x1="12" y1="138" x2="228" y2="138" stroke="#28c9df" stroke-opacity="0.32"/>
+              <g class="fx-close-scale">
+                <rect x="76" y="20" width="88" height="88" rx="24" fill="#10213a" stroke="#28c9df" stroke-opacity="0.5"/>
+                <path d="M97 61 L120 42 L143 61 V87 H97 Z" stroke="url(#cGrad)" stroke-width="4.5" stroke-linejoin="round"/>
+                <rect x="107" y="64" width="26" height="22" rx="4" fill="#f7fbff"/>
+              </g>
+            </svg>
+          </div>
+
+          <div class="scene-copy">
+            <h2 id="c5Heading">Sua operação <span class="grad">em movimento.</span></h2>
+            <p>Para construtoras, incorporadoras, loteadoras e imobiliárias que querem clareza.</p>
+          </div>
+
+          <div class="close-actions">
+            <a class="btn btn-primary" href="./app.html">Entrar</a>
+            <button type="button" class="btn" data-open-demo>Solicitar demonstração</button>
           </div>
         </div>
       </div>
@@ -335,96 +261,68 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <div class="footer-top">
-        <div>
-          <a class="brand" href="#inicio" aria-label="Voltar ao início">
-            <img src="./calcular-mark.svg" alt="" width="34" height="34">
-            <span class="brand-text">
-              <span class="brand-word">Calcu<span class="accent">Lar</span></span>
-              <span class="brand-sub">plataforma imobiliária</span>
-            </span>
-          </a>
-          <p class="footer-desc">
-            Plataforma imobiliária para construtoras, incorporadoras, loteadoras e imobiliárias.
-          </p>
-        </div>
-
-        <nav class="footer-links" aria-label="Links institucionais">
+      <div class="footer-row">
+        <span>CalcuLar · Plataforma Imobiliária</span>
+        <nav class="footer-links" aria-label="Links legais">
           <a href="./app.html">Entrar</a>
-          <a href="#demonstracao" data-open-demo>Solicitar demonstração</a>
-          <a href="./termos.html">Termos de uso</a>
-          <a href="./privacidade.html">Privacidade (LGPD)</a>
+          <a href="#fechamento" data-open-demo>Demonstração</a>
+          <a href="./termos.html">Termos</a>
+          <a href="./privacidade.html">Privacidade</a>
         </nav>
       </div>
-
-      <div class="footer-bottom">
-        <span>CalcuLar · Plataforma Imobiliária</span>
-        <span>Exemplos visuais e simulações são ilustrativos. Aprovação de crédito, taxas e condições dependem da instituição financeira e do contrato.</span>
+      <div class="footer-note">
+        Exemplos visuais ilustrativos. Aprovação de crédito, taxas e condições dependem da instituição financeira e do contrato.
       </div>
     </div>
   </footer>
 
-  <!-- Modal "Solicitar demonstração" (validação, anti-robô, LGPD e origem "site") -->
-  <div class="demo-modal" id="demoModal" role="dialog" aria-modal="true" aria-labelledby="demoModalTitle" aria-hidden="true">
+  <!-- Modal "Solicitar demonstração" -->
+  <div class="demo-modal" id="demoModal" role="dialog" aria-modal="true" aria-labelledby="demoTitle" aria-hidden="true">
     <div class="demo-dialog">
-      <div class="demo-dialog-head">
+      <div class="demo-head">
         <div>
-          <h2 id="demoModalTitle">Solicitar demonstração</h2>
-          <p>Deixe seus dados para conhecer o CalcuLar na prática.</p>
+          <h2 id="demoTitle">Solicitar demonstração</h2>
+          <p>Retornaremos para apresentar o CalcuLar na prática.</p>
         </div>
-        <button type="button" class="demo-close" id="demoCloseBtn" aria-label="Fechar janela">×</button>
+        <button type="button" class="demo-close" id="demoCloseBtn" aria-label="Fechar">×</button>
       </div>
 
       <form id="demoForm" novalidate>
         <div class="demo-field">
-          <label for="demoName">Nome completo *</label>
-          <input id="demoName" name="name" maxlength="120" autocomplete="name" required placeholder="Seu nome">
+          <label for="demoName">Nome *</label>
+          <input id="demoName" maxlength="120" autocomplete="name" required placeholder="Seu nome">
         </div>
-
         <div class="demo-row">
           <div class="demo-field">
             <label for="demoCompany">Empresa</label>
-            <input id="demoCompany" name="company" maxlength="120" autocomplete="organization" placeholder="Nome da empresa">
+            <input id="demoCompany" maxlength="120" autocomplete="organization" placeholder="Nome da empresa">
           </div>
           <div class="demo-field">
-            <label for="demoSegment">Perfil da operação</label>
-            <select id="demoSegment" name="segment">
+            <label for="demoSegment">Perfil</label>
+            <select id="demoSegment">
               <option value="construtora_incorporadora">Construtora / Incorporadora</option>
               <option value="loteadora">Loteadora</option>
               <option value="imobiliaria">Imobiliária</option>
-              <option value="corretor">Corretor autônomo</option>
+              <option value="corretor">Corretor</option>
             </select>
           </div>
         </div>
-
         <div class="demo-row">
           <div class="demo-field">
-            <label for="demoPhone">WhatsApp / Telefone *</label>
-            <input id="demoPhone" name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="(11) 99999-9999">
+            <label for="demoPhone">WhatsApp *</label>
+            <input id="demoPhone" type="tel" autocomplete="tel" maxlength="30" placeholder="(11) 99999-9999">
           </div>
           <div class="demo-field">
-            <label for="demoEmail">E-mail corporativo *</label>
-            <input id="demoEmail" name="email" type="email" autocomplete="email" maxlength="160" placeholder="nome@empresa.com.br">
+            <label for="demoEmail">E-mail *</label>
+            <input id="demoEmail" type="email" autocomplete="email" maxlength="160" placeholder="nome@empresa.com.br">
           </div>
         </div>
-
-        <!-- Campo honeypot oculto contra robôs -->
-        <label class="hp-field" aria-hidden="true">
-          Não preencha este campo
-          <input id="demoWebsite" name="website" tabindex="-1" autocomplete="off">
-        </label>
-
+        <label class="hp-field" aria-hidden="true">Não preencha<input id="demoWebsite" tabindex="-1" autocomplete="off"></label>
         <label class="demo-consent">
           <input id="demoConsent" type="checkbox" required>
-          <span>
-            Concordo com o tratamento dos meus dados exclusivamente para retorno sobre a demonstração do CalcuLar, conforme a <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade (LGPD)</a>.
-          </span>
+          <span>Concordo com o uso destes dados para retorno da demonstração, conforme a <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade (LGPD)</a>.</span>
         </label>
-
-        <button type="submit" class="btn btn-primary btn-lg" id="demoSubmitBtn" style="width:100%">
-          Enviar solicitação
-        </button>
-
+        <button type="submit" class="btn btn-primary" id="demoSubmitBtn" style="width:100%">Enviar solicitação</button>
         <div id="demoStatus" class="demo-status" role="status" aria-live="polite"></div>
       </form>
     </div>
