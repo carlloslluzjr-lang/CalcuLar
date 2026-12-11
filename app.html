@@ -92,6 +92,11 @@
     @media(max-width:430px){.col2,.col3,.col4,.col6,.col8{grid-column:span 12}.result-grid{grid-template-columns:1fr 1fr}.result-grid .metric strong{font-size:16px}.profile .name{display:none}.media-editor-row{grid-template-columns:1fr}}
     @media print{.sidebar,.topbar,.no-print,.heading button,#simInputCard{display:none!important}.main-app{display:block}.content{max-width:none;padding:0}.card{box-shadow:none;border:0}body{background:white}#simResult{display:block!important;margin:0!important}.table{min-width:0}.table th,.table td{font-size:9px;padding:6px}.result-grid{grid-template-columns:repeat(3,1fr)}}
   </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="./design-system.css">
+  <script src="./ui-theme-auth.js" defer></script>
 </head>
 <body>
   <section id="authScreen" class="login-layout">
@@ -3835,8 +3840,13 @@ ______________________________________________
     }
     async function authSubmit(){
       const msg=$('#authMsg');
+      const btn=$('#authSubmit');
+      const ds=window.__CALCULAR_DESIGN_SYSTEM__;
       msg.className='error';
       msg.textContent='';
+      const lockSec=ds?.getLockRemainingSec?.()||0;
+      if(lockSec>0){msg.textContent=`Muitas tentativas seguidas. Aguarde ${lockSec}s e tente novamente.`;return;}
+      if(btn){btn.disabled=true;btn.dataset.prevText=btn.textContent;btn.textContent='Verificando…';}
       try{
         let d;
         const localDev = isLocalDevHost();
@@ -3892,7 +3902,8 @@ ______________________________________________
           setSession(d);
           await boot();
         }
-      }catch(e){msg.textContent=e.message}
+        ds?.clearAttempts?.();
+      }catch(e){ds?.recordFailedAttempt?.();msg.textContent=ds?.sanitizeAuthError?ds.sanitizeAuthError(e.message,authMode):e.message}finally{if(btn&&btn.dataset.prevText){btn.disabled=false;btn.textContent=btn.dataset.prevText;}}
     }
     $('#authSubmit').onclick=authSubmit;
     if($('#adminQuickBtn'))$('#adminQuickBtn').onclick=()=>loginAsAdmin();

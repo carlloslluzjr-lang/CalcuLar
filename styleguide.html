@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CalcuLar — Guia de Estilo &amp; Sistema de Design (Fase 1)</title>
+  <link rel="icon" href="./calcular-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="./design-system.css">
+  <style>
+    .sg-wrap{width:min(1120px,calc(100% - 36px));margin:0 auto;padding:34px 0 72px}
+    .sg-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid var(--ds-border);margin-bottom:28px}
+    .sg-brand{display:flex;align-items:center;gap:11px;font-family:var(--ds-font-display);font-weight:800;font-size:20px;color:var(--ds-ink)}
+    .sg-brand img{width:34px;height:34px}
+    .sg-sec{margin-bottom:36px}
+    .sg-sec h2{font-family:var(--ds-font-display);font-size:19px;letter-spacing:-0.025em;margin:0 0 6px}
+    .sg-sec > p{color:var(--ds-muted);font-size:13.5px;margin:0 0 16px}
+    .sg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
+    .sg-card{background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:var(--ds-r-lg);padding:18px;box-shadow:var(--ds-shadow-xs)}
+    .sg-swatch{height:54px;border-radius:10px;border:1px solid var(--ds-border);margin-bottom:10px}
+    .sg-code{font-family:var(--ds-font-mono);font-size:11.5px;color:var(--ds-muted)}
+    .sg-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .sg-btn{height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--ds-border-strong);background:var(--ds-surface);color:var(--ds-ink);font-weight:600;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+    .sg-btn.primary{background:var(--ds-accent);border-color:var(--ds-accent);color:#fff}
+    .sg-btn.cyan{background:linear-gradient(135deg,#28c9df,#1468d4);border:0;color:#031422;font-weight:800}
+    .sg-btn.danger{background:var(--ds-danger-bg);border-color:transparent;color:var(--ds-danger)}
+    .sg-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700}
+    .sg-badge.ok{background:var(--ds-success-bg);color:var(--ds-success)}
+    .sg-badge.warn{background:var(--ds-warn-bg);color:var(--ds-warn)}
+    .sg-badge.bad{background:var(--ds-danger-bg);color:var(--ds-danger)}
+    .sg-badge.info{background:var(--ds-accent-soft);color:var(--ds-accent)}
+    .sg-input{height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--ds-border-strong);background:var(--ds-surface);color:var(--ds-ink);width:100%;font-size:13.5px}
+    .sg-input:focus{border-color:var(--ds-accent);box-shadow:0 0 0 3px var(--ds-accent-soft);outline:none}
+    .sg-table{width:100%;border-collapse:collapse;font-size:13px}
+    .sg-table th{text-align:left;padding:11px 14px;background:var(--ds-surface-2);color:var(--ds-muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+    .sg-table td{padding:12px 14px;border-top:1px solid var(--ds-border)}
+    .sg-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+    .sg-icon-box{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border:1px solid var(--ds-border);border-radius:12px;background:var(--ds-surface);font-size:11.5px;color:var(--ds-muted)}
+  </style>
+</head>
+<body>
+  <main class="sg-wrap">
+    <header class="sg-top">
+      <div class="sg-brand">
+        <img src="./calcular-mark.svg" alt="CalcuLar">
+        <span>CalcuLar · Sistema de Design v2</span>
+      </div>
+      <div class="sg-row">
+        <button type="button" class="ds-theme-toggle" id="sgThemeBtn" aria-label="Alternar tema">Tema: Claro</button>
+        <a class="sg-btn" href="./app.html">Ver Login Redesenhado →</a>
+        <a class="sg-btn primary" href="./app.html?dev=1">Ver Amostras no App →</a>
+      </div>
+    </header>
+
+    <section class="sg-sec">
+      <h2>1. Tokens de Cor (Claro e Escuro)</h2>
+      <p>Neutros limpos, azul CalcuLar de destaque e cores semânticas de estado via variáveis CSS em <code>design-system.css</code>.</p>
+      <div class="sg-grid">
+        <div class="sg-card"><div class="sg-swatch" style="background:var(--ds-bg)"></div><strong>Canvas Base</strong><div class="sg-code">--ds-bg</div></div>
+        <div class="sg-card"><div class="sg-swatch" style="background:var(--ds-surface)"></div><strong>Superfície</strong><div class="sg-code">--ds-surface</div></div>
+        <div class="sg-card"><div class="sg-swatch" style="background:var(--ds-accent)"></div><strong>Destaque</strong><div class="sg-code">--ds-accent</div></div>
+        <div class="sg-card"><div class="sg-swatch" style="background:var(--ds-cyan-bright)"></div><strong>Ciano Marca</strong><div class="sg-code">--ds-cyan-bright</div></div>
+        <div class="sg-card"><div class="sg-swatch" style="background:var(--ds-success)"></div><strong>Sucesso</strong><div class="sg-code">--ds-success</div></div>
+        <div class="sg-card"><div class="sg-swatch" style="background:var(--ds-warn)"></div><strong>Alerta</strong><div class="sg-code">--ds-warn</div></div>
+        <div class="sg-card"><div class="sg-swatch" style="background:var(--ds-danger)"></div><strong>Erro</strong><div class="sg-code">--ds-danger</div></div>
+      </div>
+    </section>
+
+    <section class="sg-sec">
+      <h2>2. Tipografia &amp; Escala</h2>
+      <p>Família única moderna: <strong>Plus Jakarta Sans</strong> (títulos) + <strong>Inter</strong> (interface) com <code>tabular-nums</code> para cifras.</p>
+      <div class="sg-card">
+        <div style="font-family:var(--ds-font-display);font-size:30px;font-weight:800;letter-spacing:-0.035em">H1 · Simulador Imobiliário</div>
+        <div style="font-family:var(--ds-font-display);font-size:20px;font-weight:700;margin-top:8px">H2 · Comparativo de Cenários</div>
+        <div style="font-size:14px;color:var(--ds-ink-2);margin-top:8px">Corpo padrão (14px) com alto contraste e leitura confortável em celular e desktop.</div>
+        <div class="ds-tabular" style="font-size:22px;font-weight:800;margin-top:10px;color:var(--ds-accent)">R$ 480.000,00 · 10,99% a.a. · 420 meses</div>
+      </div>
+    </section>
+
+    <section class="sg-sec">
+      <h2>3. Conjunto Único de Ícones (Linha Fina 1.75px)</h2>
+      <p>SVG inline leve, sem bibliotecas externas, escalando em qualquer resolução.</p>
+      <div class="sg-icons">
+        <div class="sg-icon-box"><svg class="ds-ico" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Visão geral</div>
+        <div class="sg-icon-box"><svg class="ds-ico" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>Simulador</div>
+        <div class="sg-icon-box"><svg class="ds-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Unidades</div>
+        <div class="sg-icon-box"><svg class="ds-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Reservas</div>
+        <div class="sg-icon-box"><svg class="ds-ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Contratos</div>
+        <div class="sg-icon-box"><svg class="ds-ico" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg>Conversas</div>
+        <div class="sg-icon-box"><svg class="ds-ico" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Financeiro</div>
+        <div class="sg-icon-box"><svg class="ds-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Configuração</div>
+      </div>
+    </section>
+
+    <section class="sg-sec">
+      <h2>4. Componentes: Botões, Estados, Campos, Tabela e Esqueleto</h2>
+      <p>Padrão único que será aplicado em todos os módulos nas Fases 2 e 3.</p>
+      <div class="sg-grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+        <div class="sg-card">
+          <strong style="display:block;margin-bottom:12px">Botões &amp; Badges</strong>
+          <div class="sg-row" style="margin-bottom:14px">
+            <button type="button" class="sg-btn primary">Ação principal</button>
+            <button type="button" class="sg-btn cyan">Destaque</button>
+            <button type="button" class="sg-btn">Secundário</button>
+            <button type="button" class="sg-btn danger">Remover</button>
+          </div>
+          <div class="sg-row">
+            <span class="sg-badge ok">Disponível</span>
+            <span class="sg-badge warn">Reservada</span>
+            <span class="sg-badge info">Em análise</span>
+            <span class="sg-badge bad">Vencida</span>
+          </div>
+        </div>
+
+        <div class="sg-card">
+          <strong style="display:block;margin-bottom:12px">Campos &amp; Carregamento (Skeleton)</strong>
+          <input class="sg-input" placeholder="Ex.: R$ 450.000,00" style="margin-bottom:12px">
+          <div class="ds-skeleton" style="height:14px;width:72%;margin-bottom:8px"></div>
+          <div class="ds-skeleton" style="height:14px;width:48%"></div>
+        </div>
+      </div>
+
+      <div class="sg-card" style="padding:0;overflow:hidden;margin-top:14px">
+        <table class="sg-table">
+          <thead><tr><th>Unidade</th><th>Área</th><th>Valor</th><th>Situação</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Q4 · L12</strong></td><td class="ds-tabular">300 m²</td><td class="ds-tabular">R$ 210.000,00</td><td><span class="sg-badge ok">Disponível</span></td></tr>
+            <tr><td><strong>Apto 802</strong></td><td class="ds-tabular">78 m²</td><td class="ds-tabular">R$ 490.000,00</td><td><span class="sg-badge warn">Reservada</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script>
+    const modes = ['light', 'dark', 'system'];
+    let mode = localStorage.getItem('calcular_theme') || 'light';
+    const btn = document.getElementById('sgThemeBtn');
+    function applyTheme(m) {
+      mode = m;
+      localStorage.setItem('calcular_theme', m);
+      const dark = m === 'dark' || (m === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      btn.textContent = 'Tema: ' + ({ light: 'Claro', dark: 'Escuro', system: 'Sistema' }[m] || 'Claro');
+    }
+    btn.onclick = () => applyTheme(modes[(modes.indexOf(mode) + 1) % modes.length]);
+    applyTheme(mode);
+  </script>
+</body>
+</html>
