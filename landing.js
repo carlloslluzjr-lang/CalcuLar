@@ -204,3 +204,28 @@
     }
   });
 })();
+
+
+// Alternância Mensal / Anual na seção de Planos da Landing Page
+(function () {
+  const btns = document.querySelectorAll('[data-landing-cycle]');
+  if (!btns.length) return;
+  let cycle = 'mensal';
+
+  function syncCycle() {
+    btns.forEach((b) => b.classList.toggle('active', b.dataset.landingCycle === cycle));
+    document.querySelectorAll('[data-cycle-label]').forEach((el) => {
+      el.textContent = cycle === 'anual' ? '/ano' : '/mês';
+    });
+    document.querySelectorAll('[data-plan-cta]').forEach((a) => {
+      const plan = a.dataset.planCta;
+      a.href = `./app.html?plano=${encodeURIComponent(plan)}&ciclo=${encodeURIComponent(cycle)}&acao=cadastro`;
+    });
+  }
+
+  btns.forEach((b) => b.addEventListener('click', () => {
+    cycle = b.dataset.landingCycle;
+    syncCycle();
+  }));
+  syncCycle();
+})();

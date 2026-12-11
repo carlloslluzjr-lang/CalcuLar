@@ -511,3 +511,30 @@ A partir da migração `supabase/migrations/202612040002_development_media_marke
   - Não realiza raspagem (scraping) de simuladores bancários nem consulta score/CPF/aprovação de crédito real.
   - MIP por faixa etária e DFI por seguradora dependem de preenchimento pelo administrador em **Configuração → Taxas e métodos → Bancos**, pois variam conforme apólice escolhida pelo cliente na contratação.
   - Parcelas futuras com TR ou IPCA são projeções baseadas na premissa escolhida (Otimista/Base/Conservador/Manual) e não garantem o valor futuro da prestação.
+
+
+---
+
+## Evolução Visual, Login, Design System e Planos de Pagamento (Fases 1 a 5)
+
+### 1. Sistema de Design Único e Guia de Estilo
+- **Arquivos:** `design-system.css` (tokens reutilizáveis), `ui-theme-auth.js` (controle de tema Claro / Escuro / Sistema + login), `ui-shell.js` (sidebar recolhível, conjunto único de ícones SVG linha fina e busca rápida `Ctrl+K`), `public-theme.css` (espelho público e solicitação de reserva) e `styleguide.html` (guia visual interativo).
+- **Como criar novas telas no padrão:** utilize as variáveis semânticas `--ds-bg`, `--ds-surface`, `--ds-surface-2`, `--ds-border`, `--ds-ink`, `--ds-muted`, `--ds-accent`, `--ds-success`, `--ds-warn`, `--ds-danger`, classes `.card`, `.cardpad`, `.tablewrap`, `.metric`, `.ds-skeleton` e ícones `<svg class="ds-ico" viewBox="0 0 24 24">` (traço `1.75px`, `currentColor`).
+- **Impressão e PDFs:** `@media print` força papel branco e alto contraste mesmo quando o usuário estiver utilizando o tema escuro.
+
+### 2. Novo Login, Cadastro, Recuperação e Redefinição de Senha
+- Mantém integralmente o **Supabase Auth** (E-mail/Senha, Telefone/SMS OTP e Cadastro com `?plano=...&ciclo=...&acao=cadastro`).
+- Inclui botão mostrar/ocultar senha, fluxo **Recuperar senha** (`/auth/v1/recover`) com mensagem genérica que nunca revela se o e-mail existe, fluxo **Redefinir senha** (`?type=recovery`), sanitização de mensagens de erro e proteção de tentativas consecutivas no cliente (complementando o rate-limit nativo do Supabase).
+
+### 3. Planos Parametrizáveis, Limites no Servidor e Cobrança Recorrente
+- **Migração SQL:** `supabase/migrations/202612110001_plans_subscriptions_billing.sql` — cria `subscription_plans`, `organization_subscriptions`, `subscription_invoices` e `billing_webhook_events` com RLS multiempresa.
+- **Três planos parametrizáveis (sem valores ou limites fixos no código):**
+  - **Corretor** (Simulador + CRM individual, 3 dias grátis, mensal/anual);
+  - **Imobiliárias, Incorporadoras e Loteadoras** *(destaque "Mais indicado" — plataforma completa, 3 dias grátis, mensal/anual)*;
+  - **Master** *(ilimitado, múltiplas empresas/filiais, personalização e suporte prioritário — contratação via "Falar com a equipe")*.
+- **Limites aplicados no servidor:** função `check_org_plan_limit` + triggers `BEFORE INSERT` em `developments`, `units`, `customers` e `crm_whatsapp_numbers` validam limites configurados e o estágio de inadimplência antes de gravar.
+- **Régua gradual de inadimplência (sem apagar dados):** `1–3 dias` = aviso interno; `4–7 dias` = modo somente leitura (leitura e exportação liberadas); `10+ dias` = acesso restrito à tela **Planos CalcuLar** até regularização. Cancelamento mantém acesso até o fim do ciclo já pago.
+- **Edge Functions de pagamento (todas as chaves somente no servidor):**
+  - `supabase/functions/billing-checkout-gateway/index.ts` — cria assinaturas recorrentes (Cartão, Pix e Boleto) via adaptador (Asaas padrão, preparado para Stripe, Mercado Pago e Pagar.me);
+  - `supabase/functions/billing-webhook/index.ts` — valida assinatura/token do provedor (`ASAAS_WEBHOOK_TOKEN`, `STRIPE_WEBHOOK_SECRET` ou `BILLING_WEBHOOK_SECRET`), garante idempotência em `billing_webhook_events(provider, event_id)` e atualiza assinatura/faturas automaticamente.
+- **Secrets necessários no Supabase (produção):** `ASAAS_API_KEY`, `ASAAS_BASE_URL` (sandbox ou produção), `ASAAS_WEBHOOK_TOKEN` (ou equivalentes do provedor escolhido).

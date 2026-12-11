@@ -97,6 +97,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="./design-system.css">
   <script src="./ui-theme-auth.js" defer></script>
+  <script src="./ui-shell.js" defer></script>
+  <script src="./billing-plans.js"></script>
 </head>
 <body>
   <section id="authScreen" class="login-layout">
@@ -1071,7 +1073,7 @@
     const KEY='calcular_session',CFGKEY='calcular_local_supabase_config';
     const cfg=()=>{try{return JSON.parse(localStorage.getItem(CFGKEY)||'null')||window.CALCULAR_SUPABASE||{}}catch{return window.CALCULAR_SUPABASE||{}}};
     const readSavedSession=()=>{try{const raw=JSON.parse(localStorage.getItem(KEY)||'null');return raw&&typeof raw==='object'?raw:null}catch{try{localStorage.removeItem(KEY)}catch{}return null}};
-    let session=readSavedSession(),user=null,org=null,members=[],currentProfile=null,currentRates=[],currentDeals=[],currentCustomers=[],currentInbound=[],currentLeadForm=null,currentBranches=[],currentSim=null,currentUnits=[],currentPriceTables=[],currentCommercialRules=[],currentUnitHistory=[],currentReservations=[],currentReservationDocs=[],currentDocAuditLogs=[],currentDevMedia=[],activeMediaDevId=null,currentContractTemplates=[],currentContracts=[],currentChartOfAccounts=[],currentCostCenters=[],currentSuppliers=[],currentBankAccounts=[],currentPayables=[],currentPayableAllocations=[],currentPayablePayments=[],currentPayableAttachments=[],currentFinancialAuditLogs=[],currentReceivables=[],currentFinancialAlerts=[],currentFinancialAlertSettings=null,currentBankIntegrations=[],currentBoletos=[],currentBoletoEvents=[],currentCnabFiles=[],currentIndexAdjustments=[],currentBankStatements=[],currentSims=[],currentDimobOperations=[],currentDimobDeclarations=[],currentEfdConfig=null,currentEfdOperations=[],currentEfdDeclarations=[],currentCrmFunnels=[],currentCrmStages=[],currentCrmStageHistory=[],currentCrmActivities=[],currentCrmTags=[],currentCrmCustomFields=[],currentCrmIntegrations=[],currentCrmChannelRoutes=[],currentCrmDistRules=[],currentCrmBrokerAvail=[],currentCrmWebhookEvents=[],currentCrmIntAlerts=[],currentCrmWaNumbers=[],currentCrmConversations=[],currentCrmMessages=[],currentCrmTemplates=[],currentCrmQuickReplies=[],currentCrmOptOuts=[],currentCrmIgAccounts=[],currentCrmAutomations=[],currentCrmAutoRuns=[],currentCrmSlaEvents=[],currentProposals=[],currentMortgageBanks=[],currentMortgageModalities=[],currentMortgageRules=[],currentMortgageAgreements=[],currentEconomicIndices=[],currentMortgageScenarios=[],selectedUnitForSim=null,orgLogoData=null,product='imovel',basis='value',authMode='email',otpSent=false,lastView='dashboard',authUrlHandled=false;
+    let session=readSavedSession(),user=null,org=null,members=[],currentProfile=null,currentRates=[],currentDeals=[],currentCustomers=[],currentInbound=[],currentLeadForm=null,currentBranches=[],currentSim=null,currentUnits=[],currentPriceTables=[],currentCommercialRules=[],currentUnitHistory=[],currentReservations=[],currentReservationDocs=[],currentDocAuditLogs=[],currentDevMedia=[],activeMediaDevId=null,currentContractTemplates=[],currentContracts=[],currentChartOfAccounts=[],currentCostCenters=[],currentSuppliers=[],currentBankAccounts=[],currentPayables=[],currentPayableAllocations=[],currentPayablePayments=[],currentPayableAttachments=[],currentFinancialAuditLogs=[],currentReceivables=[],currentFinancialAlerts=[],currentFinancialAlertSettings=null,currentBankIntegrations=[],currentBoletos=[],currentBoletoEvents=[],currentCnabFiles=[],currentIndexAdjustments=[],currentBankStatements=[],currentSims=[],currentDimobOperations=[],currentDimobDeclarations=[],currentEfdConfig=null,currentEfdOperations=[],currentEfdDeclarations=[],currentCrmFunnels=[],currentCrmStages=[],currentCrmStageHistory=[],currentCrmActivities=[],currentCrmTags=[],currentCrmCustomFields=[],currentCrmIntegrations=[],currentCrmChannelRoutes=[],currentCrmDistRules=[],currentCrmBrokerAvail=[],currentCrmWebhookEvents=[],currentCrmIntAlerts=[],currentCrmWaNumbers=[],currentCrmConversations=[],currentCrmMessages=[],currentCrmTemplates=[],currentCrmQuickReplies=[],currentCrmOptOuts=[],currentCrmIgAccounts=[],currentCrmAutomations=[],currentCrmAutoRuns=[],currentCrmSlaEvents=[],currentProposals=[],currentMortgageBanks=[],currentMortgageModalities=[],currentMortgageRules=[],currentMortgageAgreements=[],currentEconomicIndices=[],currentMortgageScenarios=[],currentSubscriptionPlans=[],currentOrgSubscriptions=[],currentSubscriptionInvoices=[],selectedUnitForSim=null,orgLogoData=null,product='imovel',basis='value',authMode='email',otpSent=false,lastView='dashboard',authUrlHandled=false;
     const currency=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(n)||0);
     const val=s=>Number(String(s??'').replace(/\./g,'').replace(',','.').replace(/[^\d.-]/g,''))||0;
     const moneyInput=s=>{const d=String(s.value||'').replace(/\D/g,'');s.value=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2}).format((Number(d)||0)/100)};
@@ -1873,7 +1875,8 @@ ______________________________________________
         ...(window.__CALCULAR_CRM_INTEGRATIONS__ ? window.__CALCULAR_CRM_INTEGRATIONS__.getDefaultPhase2CrmStore(getBrasiliaDateIso()) : {}),
         ...(window.__CALCULAR_CRM_INBOX__ ? window.__CALCULAR_CRM_INBOX__.getDefaultPhase3CrmStore() : {}),
         ...(window.__CALCULAR_CRM_PHASE4__ ? window.__CALCULAR_CRM_PHASE4__.getDefaultPhase4CrmStore() : {}),
-        ...(window.__CALCULAR_MORTGAGE_ADMIN__ ? window.__CALCULAR_MORTGAGE_ADMIN__.getDefaultPhase2MortgageStore(getBrasiliaDateIso()) : {})
+        ...(window.__CALCULAR_MORTGAGE_ADMIN__ ? window.__CALCULAR_MORTGAGE_ADMIN__.getDefaultPhase2MortgageStore(getBrasiliaDateIso()) : {}),
+        ...(window.__CALCULAR_BILLING__ ? window.__CALCULAR_BILLING__.getDefaultBillingStore() : {})
       };
     }
 
@@ -2019,6 +2022,12 @@ ______________________________________________
         const match = query.match(new RegExp('(?:^|&)' + paramName + '=eq\.([^&]+)'));
         return match ? decodeURIComponent(match[1]) : null;
       };
+
+      if (window.__CALCULAR_BILLING__) {
+        const bRes = window.__CALCULAR_BILLING__.handleLocalRest(urlPath, method, query, body, store, { getParam, saveAdminStore });
+        if (bRes !== undefined) return bRes;
+        window.__CALCULAR_BILLING__.enforcePlanBeforeWrite(urlPath, method, store, store.org?.id || 'admin-org');
+      }
 
       // 1. organization_members
       if (urlPath === 'organization_members') {
@@ -3786,7 +3795,7 @@ ______________________________________________
         const params = new URLSearchParams(location.search);
         const rawPlan = (params.get('plano') || '').trim().toLowerCase();
         const rawAction = (params.get('acao') || '').trim().toLowerCase();
-        const planLabels = { individual: 'Individual', equipe: 'Equipe', enterprise: 'Enterprise' };
+        const planLabels = { corretor: 'Corretor (3 dias grátis)', empresas: 'Imobiliárias, Incorporadoras e Loteadoras (3 dias grátis)', master: 'Master', individual: 'Corretor', equipe: 'Empresas', enterprise: 'Master' };
         const reqPlanEl = $('#requestedPlan');
         if (reqPlanEl) {
           if (planLabels[rawPlan]) {
@@ -4186,6 +4195,15 @@ ______________________________________________
         currentMortgageScenarios = mScens;
         if (window.__CALCULAR_MORTGAGE_ADMIN__?.paint) window.__CALCULAR_MORTGAGE_ADMIN__.paint();
       if (window.__CALCULAR_MORTGAGE_AUTO__?.paint) window.__CALCULAR_MORTGAGE_AUTO__.paint();
+        const [sPlans, sSubs, sInvs] = await Promise.all([
+          safeRest(`subscription_plans?select=*&order=display_order.asc`),
+          safeRest(`organization_subscriptions?select=*&${q()}`),
+          safeRest(`subscription_invoices?select=*&${q()}&order=due_date.desc&limit=50`)
+        ]);
+        currentSubscriptionPlans = sPlans;
+        currentOrgSubscriptions = sSubs;
+        currentSubscriptionInvoices = sInvs;
+        if (window.__CALCULAR_BILLING__?.paint) window.__CALCULAR_BILLING__.paint();
       } catch (e) { console.warn('CRM load fallback:', e); }
 
       // Carrega e renderiza Módulo Financeiro (Fase 1) apenas para papéis autorizados
@@ -6601,7 +6619,7 @@ ______________________________________________
       renderIndexStatus();
     }
     $$('[data-goto]').forEach(b=>b.onclick=()=>navigate(b.dataset.goto));$$('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
-    function navigate(view){if(String(view).startsWith('finance')&&!hasFinancialAccess()){toast('Acesso restrito: somente proprietários, administradores ou perfil financeiro.');view='dashboard';}lastView=view;$$('.view').forEach(x=>x.classList.add('hidden'));$('#'+view+'View')?.classList.remove('hidden');$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#crumb').textContent=({dashboard:'Visão geral',simulator:'Simulador',units:'Unidades e Vendas',reservations:'Reservas e Interesses',contracts:'Contratos',media:'Mídias dos Empreendimentos',crm:'CRM e Funil de Vendas',crmInbox:'Conversas (WhatsApp / Direct)',customers:'Clientes e leads',proposals:'Propostas',financeReceivables:'Financeiro / Contas a receber e Boletos',financePayables:'Financeiro / Contas a pagar',financeCashflow:'Financeiro / Contas a vencer e Fluxo',financeCostCenters:'Financeiro / Centros de custo',financeFiscal:'Financeiro / Fiscal e Contábil',financeSetup:'Financeiro / Cadastros financeiros',rates:'Taxas e métodos',developments:'Empreendimentos',pricing:'Preços e Regras Comerciais',branches:'Filiais',team:'Usuários e equipe',profile:'Meu perfil',crmIntegrations:'Configuração / Integrações Meta e WhatsApp',settings:'Configurações',plans:'Planos CalcuLar'})[view]||view;if(view==='simulator'){updateSimulatorFields();populateSelects();renderIndexStatus();updateIndicesOnline();if(window.__CALCULAR_MORTGAGE_AUTO__?.paint)window.__CALCULAR_MORTGAGE_AUTO__.paint();}if(view==='reservations'){paintReservations();}if(view==='contracts'){paintContractsModule();}if(view==='media'){paintMediaModule();}if(view==='crm'&&window.__CALCULAR_CRM__?.paint){window.__CALCULAR_CRM__.paint();if(window.__CALCULAR_CRM_PHASE4__?.paint)window.__CALCULAR_CRM_PHASE4__.paint();}if(view==='crmIntegrations'&&window.__CALCULAR_CRM_INTEGRATIONS__?.paint){window.__CALCULAR_CRM_INTEGRATIONS__.paint();}if(view==='crmInbox'&&window.__CALCULAR_CRM_INBOX__?.paint){window.__CALCULAR_CRM_INBOX__.paint();}if(view==='rates'&&window.__CALCULAR_MORTGAGE_ADMIN__?.paint){window.__CALCULAR_MORTGAGE_ADMIN__.paint();}if(String(view).startsWith('finance')&&typeof paintFinanceModule==='function'){paintFinanceModule();}$('#sidebar')?.classList.remove('mobile-open')}
+    function navigate(view){if(window.__CALCULAR_BILLING__&&!window.__CALCULAR_BILLING__.checkNavigationRestriction(view)){view='plans';}if(String(view).startsWith('finance')&&!hasFinancialAccess()){toast('Acesso restrito: somente proprietários, administradores ou perfil financeiro.');view='dashboard';}lastView=view;$$('.view').forEach(x=>x.classList.add('hidden'));$('#'+view+'View')?.classList.remove('hidden');$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#crumb').textContent=({dashboard:'Visão geral',simulator:'Simulador',units:'Unidades e Vendas',reservations:'Reservas e Interesses',contracts:'Contratos',media:'Mídias dos Empreendimentos',crm:'CRM e Funil de Vendas',crmInbox:'Conversas (WhatsApp / Direct)',customers:'Clientes e leads',proposals:'Propostas',financeReceivables:'Financeiro / Contas a receber e Boletos',financePayables:'Financeiro / Contas a pagar',financeCashflow:'Financeiro / Contas a vencer e Fluxo',financeCostCenters:'Financeiro / Centros de custo',financeFiscal:'Financeiro / Fiscal e Contábil',financeSetup:'Financeiro / Cadastros financeiros',rates:'Taxas e métodos',developments:'Empreendimentos',pricing:'Preços e Regras Comerciais',branches:'Filiais',team:'Usuários e equipe',profile:'Meu perfil',crmIntegrations:'Configuração / Integrações Meta e WhatsApp',settings:'Configurações',plans:'Planos CalcuLar'})[view]||view;if(view==='simulator'){updateSimulatorFields();populateSelects();renderIndexStatus();updateIndicesOnline();if(window.__CALCULAR_MORTGAGE_AUTO__?.paint)window.__CALCULAR_MORTGAGE_AUTO__.paint();}if(view==='reservations'){paintReservations();}if(view==='contracts'){paintContractsModule();}if(view==='media'){paintMediaModule();}if(view==='crm'&&window.__CALCULAR_CRM__?.paint){window.__CALCULAR_CRM__.paint();if(window.__CALCULAR_CRM_PHASE4__?.paint)window.__CALCULAR_CRM_PHASE4__.paint();}if(view==='crmIntegrations'&&window.__CALCULAR_CRM_INTEGRATIONS__?.paint){window.__CALCULAR_CRM_INTEGRATIONS__.paint();}if(view==='crmInbox'&&window.__CALCULAR_CRM_INBOX__?.paint){window.__CALCULAR_CRM_INBOX__.paint();}if(view==='rates'&&window.__CALCULAR_MORTGAGE_ADMIN__?.paint){window.__CALCULAR_MORTGAGE_ADMIN__.paint();}if(view==='plans'&&window.__CALCULAR_BILLING__?.paint){window.__CALCULAR_BILLING__.paint();}if(String(view).startsWith('finance')&&typeof paintFinanceModule==='function'){paintFinanceModule();}$('#sidebar')?.classList.remove('mobile-open')}
     $('#mobileMenu').onclick=()=>$('#sidebar')?.classList.toggle('mobile-open');$('#orgSwitch').onclick=()=>{};
     $('#productTabs').onclick=e=>{const b=e.target.closest('[data-product]');if(!b)return;product=b.dataset.product;$$('#productTabs button').forEach(x=>x.classList.toggle('active',x===b));updateSimulatorFields();populateSelects()};
     if($('#propertySubtypeTabs')){
@@ -12064,7 +12082,8 @@ ______________________________________________
         crmAutomationRuns: currentCrmAutoRuns, crmSlaEvents: currentCrmSlaEvents,
         mortgageBanks: currentMortgageBanks, mortgageModalities: currentMortgageModalities,
         mortgageRuleVersions: currentMortgageRules, mortgageAgreements: currentMortgageAgreements,
-        economicIndicesCache: currentEconomicIndices, mortgageScenarios: currentMortgageScenarios
+        economicIndicesCache: currentEconomicIndices, mortgageScenarios: currentMortgageScenarios,
+        subscriptionPlans: currentSubscriptionPlans, orgSubscriptions: currentOrgSubscriptions, subscriptionInvoices: currentSubscriptionInvoices
       }),
       rest, openModal, refreshView, toast, currency, esc, val, fmtDateBr, getBrasiliaDateIso,
       hasFinancialAccess, hasFinancialAdmin, isAdminSession, roundMoneyHalfUp,

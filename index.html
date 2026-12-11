@@ -50,6 +50,7 @@
         <a href="#simular">Simular</a>
         <a href="#vender">Vender</a>
         <a href="#atender">Atender</a>
+        <a href="#planos">Planos</a>
       </nav>
 
       <div class="header-actions">
@@ -221,6 +222,90 @@
             </svg>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO DE PLANOS (MINIMALISTA ESCURA — PREÇOS PARAMETRIZÁVEIS) -->
+    <section class="plans-section" id="planos" aria-labelledby="plansHeading">
+      <div class="wrap">
+        <div class="plans-head">
+          <div>
+            <h2 id="plansHeading">Escolha seu <span class="grad">plano.</span></h2>
+            <p>3 dias de teste gratuito. Cobrança recorrente em cartão, Pix ou boleto.</p>
+          </div>
+          <div class="cycle-toggle" role="group" aria-label="Periodicidade do plano">
+            <button type="button" class="active" data-landing-cycle="mensal">Mensal</button>
+            <button type="button" data-landing-cycle="anual">Anual</button>
+          </div>
+        </div>
+
+        <div class="lp-plans-grid">
+          <article class="lp-plan">
+            <div>
+              <h3>Corretor</h3>
+              <p class="lp-plan-sub">Para corretores autônomos.</p>
+              <div class="lp-plan-price" data-plan-price="corretor">Valor a confirmar <small data-cycle-label>/mês</small></div>
+              <ul class="lp-plan-list">
+                <li>Simulador SAC, Price, SACOQ e multi-banco</li>
+                <li>CRM com funil de vendas e tarefas</li>
+                <li>Clientes, leads e propostas em PDF</li>
+                <li>3 dias de teste gratuito</li>
+              </ul>
+            </div>
+            <a class="btn" data-plan-cta="corretor" href="./app.html?plano=corretor&ciclo=mensal&acao=cadastro">Testar 3 dias grátis</a>
+          </article>
+
+          <article class="lp-plan featured">
+            <div>
+              <div class="lp-plan-top">
+                <h3>Empresas</h3>
+                <span class="lp-badge">Mais indicado</span>
+              </div>
+              <p class="lp-plan-sub">Imobiliárias, incorporadoras e loteadoras.</p>
+              <div class="lp-plan-price" data-plan-price="empresas">Valor a confirmar <small data-cycle-label>/mês</small></div>
+              <ul class="lp-plan-list">
+                <li>Tudo do Corretor + equipe por papel</li>
+                <li>Espelho de vendas ao vivo e reservas com documentos</li>
+                <li>Contratos automáticos e mídias dos empreendimentos</li>
+                <li>WhatsApp oficial, Instagram e Meta Lead Ads</li>
+                <li>Financeiro, boletos, DIMOB e EFD</li>
+              </ul>
+            </div>
+            <a class="btn btn-primary" data-plan-cta="empresas" href="./app.html?plano=empresas&ciclo=mensal&acao=cadastro">Testar 3 dias grátis</a>
+          </article>
+
+          <article class="lp-plan">
+            <div>
+              <h3>Master</h3>
+              <p class="lp-plan-sub">Grupos, redes e múltiplas empresas.</p>
+              <div class="lp-plan-price" data-plan-price="master">Sob consulta <small data-cycle-label>/mês</small></div>
+              <ul class="lp-plan-list">
+                <li>Recursos e limites ilimitados</li>
+                <li>Múltiplas empresas, SPEs e filiais</li>
+                <li>Suporte prioritário e implantação assistida</li>
+                <li>Personalização sob medida</li>
+              </ul>
+            </div>
+            <button type="button" class="btn" data-open-demo data-demo-plan="master">Falar com a equipe</button>
+          </article>
+        </div>
+
+        <details class="lp-compare">
+          <summary>Comparar recursos dos planos</summary>
+          <div class="lp-compare-wrap">
+            <table>
+              <thead><tr><th>Recurso</th><th>Corretor</th><th>Empresas</th><th>Master</th></tr></thead>
+              <tbody>
+                <tr><td>Simulador completo (SAC, Price, SACOQ e bancos)</td><td>Sim</td><td>Sim</td><td>Sim</td></tr>
+                <tr><td>CRM, funil de vendas e propostas</td><td>Sim</td><td>Sim</td><td>Sim</td></tr>
+                <tr><td>Espelho de vendas, reservas com documentos e contratos</td><td>—</td><td>Sim</td><td>Sim</td></tr>
+                <tr><td>Mídias, WhatsApp oficial, Meta Lead Ads e Financeiro</td><td>—</td><td>Sim</td><td>Sim</td></tr>
+                <tr><td>Múltiplas empresas, personalização e suporte prioritário</td><td>—</td><td>—</td><td>Sim</td></tr>
+                <tr><td>Limites e valores finais</td><td>Parametrizáveis</td><td>Parametrizáveis</td><td>Ilimitado</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
     </section>
 

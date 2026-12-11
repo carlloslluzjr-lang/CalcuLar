@@ -69,6 +69,7 @@
 
 /* Tema Escuro Coerente com a Landing Page */
 html[data-theme="dark"] {
+  color-scheme: dark;
   --ds-bg: #070d19;
   --ds-surface: #0e182b;
   --ds-surface-2: #14223b;
@@ -796,5 +797,511 @@ html[data-theme="dark"] .modal {
   }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* ============================================================================
+ * FASES 2 E 3: SHELL GLOBAL, SIDEBAR RECOLHÍVEL, CTRL+K, TODOS OS MÓDULOS
+ * (OPERAÇÃO, FINANCEIRO, CONFIGURAÇÃO) E IMPRESSÃO/PDF MODERNIZADOS
+ * ============================================================================ */
+
+/* Shell e Sidebar Minimalista Recolhível */
+.main-app {
+  grid-template-columns: 252px minmax(0, 1fr);
+  background: var(--ds-bg);
+  transition: grid-template-columns 0.2s ease;
+}
+.main-app.sidebar-collapsed {
+  grid-template-columns: 74px minmax(0, 1fr);
+}
+.sidebar {
+  background: #081222;
+  border-right: 1px solid rgba(148, 197, 235, 0.10);
+  padding: 16px 11px;
+  gap: 18px;
+}
+.ds-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px;
+}
+.ds-collapse-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 197, 235, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.2s ease;
+}
+.ds-collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: #fff;
+}
+.main-app.sidebar-collapsed .ds-collapse-btn svg {
+  transform: rotate(180deg);
+}
+.main-app.sidebar-collapsed .sidebar .logo-word,
+.main-app.sidebar-collapsed .sidebar .brand-caption,
+.main-app.sidebar-collapsed .sidebar .org-switch,
+.main-app.sidebar-collapsed .sidebar .navgroup label,
+.main-app.sidebar-collapsed .sidebar .nav-label,
+.main-app.sidebar-collapsed .sidebar .sidebar-foot,
+.main-app.sidebar-collapsed .sidebar span[id$="Badge"] {
+  display: none !important;
+}
+.main-app.sidebar-collapsed .sidebar .nav button {
+  justify-content: center;
+  padding: 10px 0;
+}
+.main-app.sidebar-collapsed .ds-sidebar-head {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sidebar .org-switch {
+  border-radius: 11px;
+  border: 1px solid rgba(148, 197, 235, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 10px 12px;
+}
+.sidebar .navgroup label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #64748b;
+  padding: 0 10px 6px;
+}
+.sidebar .nav {
+  gap: 2px;
+}
+.sidebar .nav button {
+  padding: 9px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #a8bdd4;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.sidebar .nav button:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8fafc;
+}
+.sidebar .nav button.active {
+  background: rgba(40, 201, 223, 0.14);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 #28c9df;
+}
+.sidebar .nav .ico {
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  color: #7e97b0;
+}
+.sidebar .nav button.active .ico {
+  color: #28c9df;
+}
+
+/* Topbar enxuta + Trigger Ctrl+K */
+.topbar {
+  background: var(--ds-surface);
+  border-bottom: 1px solid var(--ds-border);
+  height: 60px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+.ds-cmd-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface-2);
+  color: var(--ds-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.ds-cmd-trigger:hover {
+  border-color: var(--ds-accent);
+  color: var(--ds-ink);
+}
+.ds-cmd-trigger kbd {
+  font-family: var(--ds-font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  color: var(--ds-muted);
+}
+
+/* Command Palette Overlay (Ctrl+K) */
+.ds-cmd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 24px;
+  background: rgba(5, 11, 22, 0.62);
+  backdrop-filter: blur(6px);
+}
+.ds-cmd-overlay.open {
+  display: flex;
+}
+.ds-cmd-box {
+  width: min(560px, 100%);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-r-lg);
+  box-shadow: var(--ds-shadow-md);
+  overflow: hidden;
+}
+.ds-cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ds-border);
+  color: var(--ds-muted);
+}
+.ds-cmd-input-row input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--ds-ink);
+  font-size: 14.5px;
+  outline: none;
+}
+.ds-cmd-input-row kbd {
+  font-family: var(--ds-font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--ds-border-strong);
+  color: var(--ds-muted);
+}
+.ds-cmd-list {
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 6px;
+}
+.ds-cmd-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ds-ink);
+  padding: 10px 12px;
+  border-radius: 9px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-cmd-item small {
+  font-size: 11px;
+  color: var(--ds-muted);
+}
+.ds-cmd-item:hover,
+.ds-cmd-item.active {
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent);
+}
+.ds-cmd-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+
+/* Aplicação Global do Design System em TODAS as 24 Views (Operação, Financeiro, Configuração) */
+.content {
+  max-width: 1420px;
+  padding: 28px clamp(16px, 3vw, 38px) 56px;
+}
+.view .heading {
+  margin-bottom: 22px;
+}
+.view .heading h1 {
+  font-family: var(--ds-font-display);
+  font-size: clamp(24px, 2.8vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.038em;
+  color: var(--ds-ink);
+}
+.view .heading p {
+  color: var(--ds-muted);
+  font-size: 13.5px;
+}
+.view .eyebrow {
+  color: var(--ds-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.view .card,
+.view .fin-kpi,
+.view .fin-bucket-card,
+.view .fin-chart-box,
+.view .fin-alert-item,
+.view .media-dev-card,
+.view .media-doc-card,
+.view .plan {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  box-shadow: var(--ds-shadow-xs);
+  color: var(--ds-ink);
+}
+.view .cardpad {
+  padding: 22px;
+}
+.view .section-head h2 {
+  font-family: var(--ds-font-display);
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--ds-ink);
+}
+.view .section-head p {
+  color: var(--ds-muted);
+}
+
+.view .metric {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-md);
+  padding: 16px 18px;
+}
+.view .metric strong,
+.view .fin-kpi strong {
+  font-family: var(--ds-font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-ink);
+}
+
+.view .field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ds-ink-2);
+}
+.view .field input,
+.view .field select,
+.view .field textarea {
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: 10px;
+}
+.view .field input:focus,
+.view .field select:focus,
+.view .field textarea:focus {
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 3px var(--ds-accent-soft);
+}
+
+.view .btn {
+  border-radius: 10px;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font-weight: 600;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.view .btn:hover {
+  border-color: var(--ds-accent);
+  background: var(--ds-surface-hover);
+}
+.view .btn.primary {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: #fff;
+}
+.view .btn.primary:hover {
+  background: var(--ds-accent-hover);
+}
+.view .btn.danger {
+  color: var(--ds-danger);
+}
+
+.view .tablewrap {
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-md);
+  background: var(--ds-surface);
+}
+.view .table th {
+  background: var(--ds-surface-2);
+  color: var(--ds-muted);
+  border-bottom: 1px solid var(--ds-border);
+  padding: 12px 14px;
+}
+.view .table td {
+  color: var(--ds-ink);
+  border-bottom: 1px solid var(--ds-border);
+  padding: 13px 14px;
+  font-variant-numeric: tabular-nums;
+}
+.view .table tbody tr:hover {
+  background: var(--ds-surface-hover);
+}
+
+.view .empty {
+  border: 1px dashed var(--ds-border-strong);
+  border-radius: var(--ds-r-md);
+  padding: 36px 20px;
+  color: var(--ds-muted);
+  background: var(--ds-surface-2);
+}
+
+/* Abas CRM / Financeiro / Taxas */
+.crm-tabs, .fin-subtabs {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-md);
+  padding: 4px;
+  margin-bottom: 16px;
+}
+.crm-tab-btn, .fin-subtabs button {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ds-muted) !important;
+  border-radius: 9px !important;
+  padding: 7px 13px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+.crm-tab-btn.active, .fin-subtabs button.active {
+  background: var(--ds-surface) !important;
+  color: var(--ds-ink) !important;
+  box-shadow: var(--ds-shadow-xs);
+}
+
+/* Modais e Toasts modernos */
+.modal {
+  backdrop-filter: blur(5px);
+}
+.dialog {
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-r-xl);
+  box-shadow: var(--ds-shadow-md);
+}
+.dialog h2 {
+  font-family: var(--ds-font-display);
+  letter-spacing: -0.025em;
+}
+.toast {
+  background: #0b182c;
+  border: 1px solid rgba(40, 201, 223, 0.30);
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+/* Dark Theme global polish para CRM, Financeiro e Mídias */
+html[data-theme="dark"] .crm-kpi,
+html[data-theme="dark"] .crm-col,
+html[data-theme="dark"] .crm-card,
+html[data-theme="dark"] .crm-msg,
+html[data-theme="dark"] .media-photo-tile,
+html[data-theme="dark"] .media-editor-row {
+  background: var(--ds-surface-2) !important;
+  border-color: var(--ds-border) !important;
+  color: var(--ds-ink) !important;
+}
+html[data-theme="dark"] .message {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.28);
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .message.warn {
+  background: rgba(251, 191, 36, 0.10);
+  border-color: rgba(251, 191, 36, 0.28);
+  color: #fde68a;
+}
+
+/* Banner Global de Assinatura / Inadimplência (Fase 4/5) */
+.ds-billing-banner {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: var(--ds-r-md);
+  border: 1px solid var(--ds-border-strong);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.ds-billing-banner.warn { background: var(--ds-warn-bg); border-color: rgba(217, 119, 6, 0.35); color: var(--ds-warn); }
+.ds-billing-banner.danger { background: var(--ds-danger-bg); border-color: rgba(220, 38, 38, 0.35); color: var(--ds-danger); }
+.ds-billing-banner.info { background: var(--ds-accent-soft); border-color: rgba(20, 104, 212, 0.25); color: var(--ds-accent); }
+
+/* Grid helpers col5/col7 + dark mode garantido em botões secundários */
+.col5 { grid-column: span 5; }
+.col7 { grid-column: span 7; }
+html[data-theme="dark"] .view .btn:not(.primary):not(.cyan),
+html[data-theme="dark"] .ds-theme-toggle,
+html[data-theme="dark"] .ds-cmd-trigger {
+  background: #14223b !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 197, 235, 0.28) !important;
+}
+html[data-theme="dark"] .view .btn:not(.primary):not(.cyan):hover,
+html[data-theme="dark"] .ds-theme-toggle:hover,
+html[data-theme="dark"] .ds-cmd-trigger:hover {
+  background: #1c2f50 !important;
+  border-color: #3b82f6 !important;
+}
+
+/* Mobile refinements */
+@media (max-width: 740px) {
+  .col5, .col7 { grid-column: span 12; }
+  .ds-cmd-trigger span,
+  .ds-cmd-trigger kbd {
+    display: none;
+  }
+  .ds-collapse-btn {
+    display: none;
+  }
+  .main-app.sidebar-collapsed {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Impressão / PDF: sempre papel branco com alto contraste independente do tema escuro */
+@media print {
+  html, html[data-theme="dark"], body {
+    background: #fff !important;
+    color: #0f172a !important;
+  }
+  .ds-cmd-trigger, .ds-theme-toggle, .ds-billing-banner, .ds-cmd-overlay {
+    display: none !important;
+  }
+  .card, .metric, .tablewrap {
+    background: #fff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
   }
 }
