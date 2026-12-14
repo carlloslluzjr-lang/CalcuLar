@@ -324,6 +324,7 @@
       this.allUnits = allUnits || [];
       this.filteredIds = new Set((filteredUnits || []).map((u) => String(u.id)));
       this.customMap = customMap;
+      this.commercialTerms = opts.commercialTerms || this.commercialTerms || null;
       this.lastCustomKey = customKey;
 
       if (devChanged || !this.plan) {
@@ -703,10 +704,7 @@
           <div class="lotmap-spec"><span>Área Total</span><strong>${areaTotal}</strong></div>
         </div>
 
-        <div class="lotmap-phase3-box" id="drawerPaymentConditionsBox">
-          <strong>Condições de pagamento</strong><br>
-          Consulte as condições comerciais com a equipe. <em>(A tabela estruturada de entrada, parcelas e opções de pagamento será ativada na Fase 3.)</em>
-        </div>
+        ${this.buildPaymentConditionsHtml(u)}
       `;
 
       document.getElementById('drawerLotFoot').innerHTML = `
@@ -742,6 +740,101 @@
           setTimeout(() => { btn.textContent = '🔗 Compartilhar lote'; }, 2000);
         }
       });
+    }
+
+    buildPaymentConditionsHtml(u) {
+      const engine = window.__CALCULAR_PRICING_ENGINE__;
+      const terms = this.commercialTerms || {};
+      const res = engine
+        ? engine.buildUnitPaymentConditions({
+            unit: u,
+            dev: this.dev,
+            priceTables: terms.price_tables || [],
+            commercialRules: terms.commercial_rules || [],
+            rateProfiles: terms.rate_profiles || []
+          })
+        : { has_conditions: false, message: 'Consulte as condições com a equipe', disclaimer: 'Condições estimadas, sujeitas à confirmação e análise da incorporadora.' };
+
+      if (!res.has_conditions) {
+        return `
+          <div class="lotmap-consult-box" id="drawerPaymentConditionsBox">
+            <strong style="display:block;margin-bottom:4px;color:#0f172a">Condições de pagamento</strong>
+            <div>${escHtml(res.message || 'Consulte as condições com a equipe')}</div>
+            <div class="lotmap-disclaimer" style="margin-top:8px">${escHtml(res.disclaimer)}</div>
+          </div>
+        `;
+      }
+
+      const optsHtml = (res.options || []).map((opt) => {
+        if (opt.kind === 'avista') {
+          return `
+            <div class="lotmap-opt-item" data-pay-opt="avista">
+              <div class="lotmap-opt-top">
+                <span class="lotmap-opt-name">${escHtml(opt.title)}</span>
+                <span class="lotmap-opt-badge">${escHtml(opt.badge)}</span>
+              </div>
+              <div class="lotmap-opt-installment">
+                <span class="val">${fmtCurrency(opt.first_installment)}</span>
+                <span class="sub">Quitação integral</span>
+              </div>
+            </div>
+          `;
+        }
+        const entrySub = opt.down_payment_installments > 1
+          ? `Entrada (${opt.down_payment_pct}%): ${fmtCurrency(opt.down_payment)} em até ${opt.down_payment_installments}x`
+          : `Entrada (${opt.down_payment_pct}%): ${fmtCurrency(opt.down_payment)}`;
+        const lastInfo = (opt.method_code === 'SAC' || opt.method_code === 'SAC_INDEXED') && opt.last_installment
+          ? ` · Última est.: ${fmtCurrency(opt.last_installment)}`
+          : '';
+        return `
+          <div class="lotmap-opt-item" data-pay-opt="${escHtml(opt.method_code || opt.kind)}">
+            <div class="lotmap-opt-top">
+              <span class="lotmap-opt-name">${escHtml(opt.title)}</span>
+              <span class="lotmap-opt-badge">${escHtml(opt.badge)}</span>
+            </div>
+            <div class="lotmap-opt-installment">
+              <span class="val">${fmtCurrency(opt.first_installment)}<span style="font-size:11.5px;font-weight:600;color:#64748b">/mês</span></span>
+              <span class="sub">1ª parcela · ${opt.term_months}x${lastInfo}</span>
+            </div>
+            <div class="lotmap-opt-meta">
+              <span>${escHtml(entrySub)}</span>
+              <span>Saldo: ${fmtCurrency(opt.financed_amount)}</span>
+              <span>Taxa: ${escHtml(opt.rate_label)}</span>
+              <span>Índice: ${escHtml(opt.index_label)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="lotmap-terms-card" id="drawerPaymentConditionsBox">
+          <div class="lotmap-terms-head">
+            <span class="lotmap-terms-title">💳 Condições de Pagamento</span>
+            ${res.validity_label ? `<span class="lotmap-terms-validity">${escHtml(res.validity_label)}</span>` : ''}
+          </div>
+
+          <div class="lotmap-terms-comp">
+            ${res.table_name ? `<div class="lotmap-comp-row"><span>Tabela aplicada</span><strong>${escHtml(res.table_name)}</strong></div>` : ''}
+            ${res.rule_name ? `<div class="lotmap-comp-row"><span>Regra comercial</span><strong>${escHtml(res.rule_name)}</strong></div>` : ''}
+            <div class="lotmap-comp-row"><span>Valor base da unidade</span><strong>${fmtCurrency(res.base_price)}</strong></div>
+            ${res.discount_amount > 0 ? `<div class="lotmap-comp-row discount"><span>Desconto${res.discount_pct ? ` (${res.discount_pct}%)` : ''}</span><strong>− ${fmtCurrency(res.discount_amount)}</strong></div>` : ''}
+            <div class="lotmap-comp-row total"><span>Total final</span><strong>${fmtCurrency(res.final_price)}</strong></div>
+          </div>
+
+          ${res.bonus_amount > 0 || res.bonus_description ? `
+            <div class="lotmap-bonus-pill">
+              🎁 <strong>Bônus comercial${res.bonus_amount > 0 ? `: ${fmtCurrency(res.bonus_amount)}` : ''}</strong>
+              ${res.bonus_description ? ` — ${escHtml(res.bonus_description)}` : ''}
+            </div>
+          ` : ''}
+
+          ${res.payment_conditions_text ? `<div style="font-size:11.5px;color:#334155;line-height:1.45">${escHtml(res.payment_conditions_text)}</div>` : ''}
+
+          ${optsHtml ? `<div class="lotmap-options-list">${optsHtml}</div>` : ''}
+
+          <div class="lotmap-disclaimer">${escHtml(res.disclaimer)}</div>
+        </div>
+      `;
     }
 
     renderA11yList() {

@@ -526,6 +526,7 @@
   </style>
   <link rel="stylesheet" href="./public-theme.css">
   <link rel="stylesheet" href="./lot-map.css">
+  <script src="./lot-pricing-engine.js"></script>
   <script src="./lot-map-viewer.js"></script>
   <script src="./lot-map-editor.js"></script>
 </head>
@@ -1004,6 +1005,7 @@
     let lotMapInitialized = false;
     let initialDeepLinkHandled = false;
     let activePublishedCustomMap = null;
+    let activeCommercialTerms = null;
     let activeModalUnit = null;
 
     function getParam(key) {
@@ -1253,7 +1255,50 @@
         { id: 'unit-c14', development_id: 'deal-2', quadra: 'C', lote: '14', block: 'Quadra C', unit_number: 'Lote 14', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
         { id: 'unit-c15', development_id: 'deal-2', quadra: 'C', lote: '15', block: 'Quadra C', unit_number: 'Lote 15', category: 'lote', area_built: null, area_total: 270.0, base_price: 194400, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
         { id: 'unit-c16', development_id: 'deal-2', quadra: 'C', lote: '16', block: 'Quadra C', unit_number: 'Lote 16', category: 'lote', area_built: null, area_total: 320.0, base_price: 230400, price_per_meter: 720.0, status: 'vendida', allow_fractional: false }
-      ]
+      ],
+      commercial_terms: {
+        price_tables: [
+          {
+            id: 'pt-1',
+            development_id: 'deal-2',
+            name: 'Tabela Padrão Lotes Bosque Real 2026',
+            valid_from: '2026-01-01',
+            valid_to: '2026-12-31',
+            base_meter_price: 720.0,
+            down_payment_pct: 10,
+            down_payment_installments: 3,
+            default_term_months: 180,
+            cash_discount_pct: 5,
+            rate_profile_id: 'rate-3',
+            payment_conditions: 'Entrada de 10% (em até 3x) + saldo direto com a loteadora em até 180 meses (SACOQ2, Price ou SAC).',
+            active: true
+          }
+        ],
+        commercial_rules: [
+          {
+            id: 'cr-bosque-2026',
+            development_id: 'deal-2',
+            unit_id: null,
+            unit_category: 'lote',
+            name: 'Condição Especial de Lançamento',
+            scope: 'development',
+            discount_pct: 2,
+            discount_val: 0,
+            bonus_val: 0,
+            bonus_desc: 'ITBI e registro facilitados conforme regulamento da campanha.',
+            priority: 20,
+            valid_from: '2026-01-01',
+            valid_to: '2026-12-31',
+            rounding_mode: 'cents',
+            active: true
+          }
+        ],
+        rate_profiles: [
+          { id: 'rate-3', name: 'Direto Loteadora · SACOQ2', product_type: 'loteamento', method_code: 'SACOQ2', annual_rate_pct: 1.0, rate_basis: 'effective', index_name: 'IPCA', index_rate_pct: 4.5, correction_months: 12, min_entry_pct: 10, max_term_months: 180, monthly_insurance: 0, active: true },
+          { id: 'rate-price-lot', name: 'Parcelamento Fixo · Price', product_type: 'loteamento', method_code: 'PRICE', annual_rate_pct: 1.0, rate_basis: 'effective', index_name: 'IPCA', index_rate_pct: 4.5, correction_months: 12, min_entry_pct: 10, max_term_months: 180, monthly_insurance: 0, active: true },
+          { id: 'rate-sac-lot', name: 'Parcelas Decrescentes · SAC', product_type: 'loteamento', method_code: 'SAC', annual_rate_pct: 1.0, rate_basis: 'effective', index_name: 'IPCA', index_rate_pct: 4.5, correction_months: 12, min_entry_pct: 10, max_term_months: 180, monthly_insurance: 0, active: true }
+        ]
+      }
     };
 
     const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ''));
@@ -1595,6 +1640,51 @@
       }
     }
 
+    async function resolveCommercialTermsForCurrentDev() {
+      activeCommercialTerms = { price_tables: [], commercial_rules: [], rate_profiles: [] };
+      if (!currentDev) return;
+
+      // 1. Remoto (Supabase): RPC controlada get_public_development_commercial_terms (zero PII)
+      if (currentDataSource === 'remote' && typeof SUPA_URL !== 'undefined' && SUPA_URL && isUuid(currentDev.id)) {
+        try {
+          const r = await fetch(`${SUPA_URL}/rest/v1/rpc/get_public_development_commercial_terms`, {
+            method: 'POST',
+            headers: { apikey: SUPA_ANON, Authorization: `Bearer ${SUPA_ANON}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_dev_id: currentDev.id })
+          });
+          if (r.ok) {
+            const payload = await r.json();
+            if (payload) {
+              activeCommercialTerms = {
+                price_tables: payload.price_tables || [],
+                commercial_rules: payload.commercial_rules || [],
+                rate_profiles: payload.rate_profiles || []
+              };
+              return;
+            }
+          }
+        } catch {}
+      }
+
+      // 2. Local: lê tabelas, regras comerciais e perfis de taxa do ADMIN_STORE_KEY (sem dados pessoais)
+      try {
+        const raw = localStorage.getItem(ADMIN_STORE_KEY);
+        if (raw) {
+          const store = JSON.parse(raw);
+          const pts = (store.price_tables || []).filter(t => !t.development_id || String(t.development_id) === String(currentDev.id));
+          const crs = (store.commercial_rules || []).filter(r => r.scope === 'company' || String(r.development_id) === String(currentDev.id));
+          const rps = store.rates || store.rate_profiles || [];
+          activeCommercialTerms = { price_tables: pts, commercial_rules: crs, rate_profiles: rps };
+          return;
+        }
+      } catch {}
+
+      // 3. Fallback demonstrativo padrão (apenas para o empreendimento de exemplo deal-2)
+      if (String(currentDev.id) === String(DEFAULT_SEED_DATA.dev.id) && DEFAULT_SEED_DATA.commercial_terms) {
+        activeCommercialTerms = DEFAULT_SEED_DATA.commercial_terms;
+      }
+    }
+
     function renderFilteredUnits() {
       const filtered = getFilteredUnits();
       const mapContainer = document.getElementById('unitsMapContainer');
@@ -1651,7 +1741,8 @@
         window.__CALCULAR_LOT_MAP__.setData(currentDev, allUnits, filtered, {
           autoFocusSingle: hasTargetedSearch,
           deepLinkUnitId,
-          customMap: activePublishedCustomMap
+          customMap: activePublishedCustomMap,
+          commercialTerms: activeCommercialTerms
         });
         return;
       }
@@ -2906,6 +2997,7 @@
           currentDev = data.dev;
           currentDataSource = data.source;
           await resolvePublishedMapForCurrentDev();
+          await resolveCommercialTermsForCurrentDev();
           renderPage(data.dev, data.units, data.source);
         } else {
           document.getElementById('devName').textContent = 'Nenhum empreendimento selecionado';

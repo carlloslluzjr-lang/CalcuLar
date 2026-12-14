@@ -18,6 +18,7 @@
 <script src="./mortgage-projection-export.js"></script>
   <link rel="stylesheet" href="./lot-map.css">
   <link rel="stylesheet" href="./lot-map-editor.css">
+  <script src="./lot-pricing-engine.js"></script>
   <script src="./lot-map-viewer.js"></script>
   <script src="./lot-map-editor.js"></script>
   <style>
@@ -4793,6 +4794,11 @@ ______________________________________________
         dev,
         org,
         units: devUnits,
+        commercialTerms: {
+          price_tables: (currentPriceTables || []).filter(t => !t.development_id || String(t.development_id) === String(dev.id)),
+          commercial_rules: (currentCommercialRules || []).filter(r => r.scope === 'company' || String(r.development_id) === String(dev.id)),
+          rate_profiles: currentRates || []
+        },
         canEdit: ['owner', 'admin'].includes(org?.role),
         toast,
         onSaved: () => { try { paintDeals(currentDeals); } catch {} }

@@ -614,6 +614,7 @@
       this.dev = opts.dev;
       this.org = opts.org;
       this.units = opts.units || [];
+      this.commercialTerms = opts.commercialTerms || null;
       this.canEdit = Boolean(opts.canEdit);
       this.onSaved = opts.onSaved || (() => {});
       this.toast = opts.toast || ((m) => alert(m));
@@ -1755,7 +1756,8 @@
           openLightbox: () => {}
         });
         previewViewer.setData(this.dev, this.units, this.units, {
-          customMap: { ...this.state, base_image_url: this.baseImageUrl }
+          customMap: { ...this.state, base_image_url: this.baseImageUrl },
+          commercialTerms: this.commercialTerms
         });
       } else {
         document.getElementById('lmePreviewHost').innerHTML = '<div style="padding:20px;color:#475569">Motor de visualização carregando...</div>';
