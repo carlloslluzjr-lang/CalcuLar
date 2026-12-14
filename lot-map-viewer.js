@@ -317,16 +317,29 @@
     }
 
     setData(dev, allUnits, filteredUnits, opts = {}) {
-      const devChanged = !this.dev || String(this.dev.id) !== String(dev?.id) || this.allUnits.length !== (allUnits || []).length;
+      const customMap = opts.customMap || null;
+      const customKey = customMap ? `${customMap.id || 'draft'}:${customMap.version_number || 0}:${customMap.map_mode}:${(customMap.polygons || []).length}:${customMap.base_image_url ? 1 : 0}` : 'auto';
+      const devChanged = !this.dev || String(this.dev.id) !== String(dev?.id) || this.allUnits.length !== (allUnits || []).length || this.lastCustomKey !== customKey;
       this.dev = dev;
       this.allUnits = allUnits || [];
       this.filteredIds = new Set((filteredUnits || []).map((u) => String(u.id)));
+      this.customMap = customMap;
+      this.lastCustomKey = customKey;
 
       if (devChanged || !this.plan) {
-        this.plan = buildUrbanMasterplanGeometry(this.allUnits, this.dev, this.helpers);
+        if (customMap && Array.isArray(customMap.polygons) && customMap.polygons.length) {
+          this.plan = buildCustomPlanGeometry(customMap, this.allUnits, this.helpers);
+        } else {
+          this.plan = buildUrbanMasterplanGeometry(this.allUnits, this.dev, this.helpers);
+        }
       }
 
-      this.drawSvg();
+      if (customMap && customMap.map_mode === 'georeferenced' && customMap.polygons?.length) {
+        this.renderGeoreferencedOrFallback(devChanged);
+      } else {
+        this.teardownLeaflet();
+        this.drawSvg();
+      }
       this.renderA11yList();
 
       const emptyBanner = document.getElementById('lotMapEmptyFilter');
@@ -356,6 +369,83 @@
       if (opts.deepLinkUnitId) {
         this.focusUnit(opts.deepLinkUnitId, true);
       }
+    }
+
+    teardownLeaflet() {
+      const lfEl = document.getElementById('lotMapLeafletHost');
+      if (lfEl) lfEl.remove();
+      if (this.leafletMap) {
+        try { this.leafletMap.remove(); } catch {}
+        this.leafletMap = null;
+      }
+      const svg = document.getElementById('lotMapSvg');
+      if (svg) svg.style.display = 'block';
+    }
+
+    renderGeoreferencedOrFallback(devChanged) {
+      // Sempre renderiza o SVG projetado primeiro (funciona 100% offline/instantâneo e garante acessibilidade/testes)
+      this.drawSvg();
+      // Se estiver online e fora de ambiente bloqueado, tenta carregar Leaflet 1.9.4 (BSD-2-Clause, sem chave paga)
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      ensureLeafletLoaded().then((L) => {
+        if (!L || !this.customMap || this.customMap.map_mode !== 'georeferenced') return;
+        const vp = document.getElementById('lotMapViewport');
+        if (!vp) return;
+        let host = document.getElementById('lotMapLeafletHost');
+        if (!host) {
+          host = document.createElement('div');
+          host.id = 'lotMapLeafletHost';
+          host.style.cssText = 'position:absolute;inset:0;z-index:2;';
+          vp.appendChild(host);
+        }
+        const svg = document.getElementById('lotMapSvg');
+        if (svg) svg.style.display = 'none';
+
+        if (!this.leafletMap || devChanged) {
+          if (this.leafletMap) { try { this.leafletMap.remove(); } catch {} }
+          const lat = Number(this.customMap.geo_center_lat) || -22.9056;
+          const lng = Number(this.customMap.geo_center_lng) || -47.0608;
+          this.leafletMap = L.map(host, { zoomControl: false }).setView([lat, lng], Number(this.customMap.geo_zoom) || 17);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 20,
+            attribution: '© OpenStreetMap'
+          }).addTo(this.leafletMap);
+          this.leafletLayerGroup = L.layerGroup().addTo(this.leafletMap);
+        }
+
+        if (this.leafletLayerGroup) this.leafletLayerGroup.clearLayers();
+        const unitById = new Map(this.allUnits.map((u) => [String(u.id), u]));
+        const bounds = [];
+
+        (this.customMap.polygons || []).forEach((p) => {
+          if (!p.unit_id || !Array.isArray(p.coordinates) || p.coordinates.length < 3) return;
+          const u = unitById.get(String(p.unit_id));
+          if (!u) return;
+          const meta = getStatusMeta(u.status);
+          const isMatch = this.filteredIds.has(String(u.id));
+          const isSel = String(this.selectedUnitId) === String(u.id);
+          const latLngs = p.coordinates.map(([lng, lat]) => [lat, lng]);
+          latLngs.forEach((ll) => bounds.push(ll));
+
+          const poly = L.polygon(latLngs, {
+            color: isSel ? '#0f172a' : meta.stroke,
+            weight: isSel ? 3 : 1.8,
+            fillColor: meta.stroke,
+            fillOpacity: isMatch ? (isSel ? 0.55 : 0.34) : 0.08,
+            opacity: isMatch ? 1 : 0.25
+          }).addTo(this.leafletLayerGroup);
+
+          const disp = this.helpers.formatUnitDisplay(u, this.dev);
+          poly.bindTooltip(`<strong>${escHtml(disp.fullLabel)}</strong> · ${escHtml(meta.label)} · ${fmtCurrency(u.base_price)}`, { sticky: true });
+          poly.on('click', () => this.selectUnit(String(u.id)));
+        });
+
+        if (devChanged && bounds.length) {
+          this.leafletMap.fitBounds(bounds, { padding: [24, 24] });
+        }
+      }).catch(() => {
+        // Offline ou CDN indisponível: mantém fallback SVG vetorial impecável
+      });
     }
 
     drawSvg() {
@@ -397,14 +487,12 @@
         `;
       }).join('');
 
-      svg.innerHTML = `
-        <defs>
-          <pattern id="lotSoldHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="8" height="8" fill="#dbeafe"/>
-            <line x1="0" y1="0" x2="0" y2="8" stroke="#93c5fd" stroke-width="2.2"/>
-          </pattern>
-        </defs>
-        <g id="lotMapCamera">
+      const customBg = this.plan.isCustom
+        ? (this.plan.baseImageUrl
+            ? `<image href="${escHtml(this.plan.baseImageUrl)}" x="0" y="0" width="${width}" height="${height}" opacity="${this.plan.baseOpacity ?? 0.85}" transform="rotate(${this.plan.rotationDeg || 0} ${width / 2} ${height / 2})" preserveAspectRatio="xMidYMid meet"/>`
+            : `<rect x="16" y="16" width="${width - 32}" height="${height - 32}" rx="18" fill="${this.plan.isGeoFallback ? '#edf4fb' : '#f8fafc'}" stroke="#cbd5e1" stroke-width="1.8"/>
+               <text x="${width / 2}" y="42" text-anchor="middle" fill="#475569" font-family="Inter,sans-serif" font-size="11.5" font-weight="800" letter-spacing="0.06em">${this.plan.isGeoFallback ? '🌐 MAPA GEORREFERENCIADO (MODO VETORIAL)' : '🗺️ PLANTA DO EMPREENDIMENTO'} — ${escHtml(this.dev?.name || '').toUpperCase()}</text>`)
+        : `
           <!-- Terreno / Gleba do Empreendimento -->
           <rect x="20" y="20" width="${width - 40}" height="${height - 40}" rx="22" fill="#e2ecf5" stroke="#cbd5e1" stroke-width="2"/>
           <!-- Área verde / praça institucional ilustrativa -->
@@ -416,6 +504,17 @@
             <path d="M0 -8 L4 5 L0 2 L-4 5 Z" fill="#1468d4"/>
             <text x="0" y="-15" text-anchor="middle" fill="#334155" font-size="9" font-weight="800">N</text>
           </g>
+        `;
+
+      svg.innerHTML = `
+        <defs>
+          <pattern id="lotSoldHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="8" height="8" fill="#dbeafe"/>
+            <line x1="0" y1="0" x2="0" y2="8" stroke="#93c5fd" stroke-width="2.2"/>
+          </pattern>
+        </defs>
+        <g id="lotMapCamera">
+          ${customBg}
           <!-- Quadras e Lotes -->
           ${blocksBg}
           ${lotsMarkup}
@@ -670,5 +769,90 @@
     }
   }
 
+  // Constrói geometria a partir de um mapa cadastrado na Fase 2 (Planta Vetorial ou Georreferenciado)
+  function buildCustomPlanGeometry(customMap, units, helpers) {
+    const unitById = new Map((units || []).map((u) => [String(u.id), u]));
+    const isGeo = customMap.map_mode === 'georeferenced';
+    const width = Number(customMap.canvas_width) || 1200;
+    const height = Number(customMap.canvas_height) || 800;
+    const rawPolys = (customMap.polygons || []).filter((p) => p.unit_id && Array.isArray(p.coordinates) && p.coordinates.length >= 3);
+
+    let toCanvas = (pt) => pt;
+    if (isGeo && rawPolys.length) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of rawPolys) {
+        for (const [lng, lat] of p.coordinates) {
+          if (lng < minX) minX = lng;
+          if (lat < minY) minY = lat;
+          if (lng > maxX) maxX = lng;
+          if (lat > maxY) maxY = lat;
+        }
+      }
+      const spanX = Math.max(1e-7, maxX - minX);
+      const spanY = Math.max(1e-7, maxY - minY);
+      const sc = Math.min((width - 120) / spanX, (height - 120) / spanY);
+      const ox = (width - spanX * sc) / 2;
+      const oy = (height - spanY * sc) / 2;
+      toCanvas = ([lng, lat]) => [ox + (lng - minX) * sc, oy + (maxY - lat) * sc];
+    }
+
+    const polygons = rawPolys.map((p) => {
+      const u = unitById.get(String(p.unit_id));
+      const pts = p.coordinates.map((pt) => toCanvas(pt));
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, sx = 0, sy = 0;
+      for (const [x, y] of pts) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+        sx += x; sy += y;
+      }
+      return {
+        unitId: String(p.unit_id),
+        quadra: u ? helpers.extractQuadra(u) : '',
+        lote: u ? helpers.extractLote(u) : (p.label_override || ''),
+        points: pts,
+        cx: sx / pts.length,
+        cy: sy / pts.length,
+        w: Math.max(24, maxX - minX),
+        h: Math.max(20, maxY - minY)
+      };
+    });
+
+    return {
+      isCustom: true,
+      isGeoFallback: isGeo,
+      baseImageUrl: customMap.base_image_url || null,
+      baseOpacity: customMap.base_opacity ?? 0.85,
+      rotationDeg: customMap.rotation_deg || 0,
+      width,
+      height,
+      blocks: [],
+      polygons
+    };
+  }
+
+  // Loader preguiçoso de Leaflet 1.9.4 (licença BSD-2-Clause, sem chave de API paga)
+  let leafletLoadPromise = null;
+  function ensureLeafletLoaded() {
+    if (window.L) return Promise.resolve(window.L);
+    if (leafletLoadPromise) return leafletLoadPromise;
+    leafletLoadPromise = new Promise((resolve, reject) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      link.crossOrigin = '';
+      document.head.appendChild(link);
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      s.crossOrigin = '';
+      s.onload = () => resolve(window.L || null);
+      s.onerror = () => reject(new Error('Leaflet offline'));
+      document.head.appendChild(s);
+    });
+    return leafletLoadPromise;
+  }
+
+  window.__CALCULAR_LOT_MAP_CLASS__ = LotMapViewer;
   window.__CALCULAR_LOT_MAP__ = new LotMapViewer();
 })();

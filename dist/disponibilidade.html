@@ -527,6 +527,7 @@
   <link rel="stylesheet" href="./public-theme.css">
   <link rel="stylesheet" href="./lot-map.css">
   <script src="./lot-map-viewer.js"></script>
+  <script src="./lot-map-editor.js"></script>
 </head>
 <body>
 
@@ -1002,6 +1003,7 @@
     let currentViewMode = 'map';
     let lotMapInitialized = false;
     let initialDeepLinkHandled = false;
+    let activePublishedCustomMap = null;
     let activeModalUnit = null;
 
     function getParam(key) {
@@ -1554,6 +1556,45 @@
       });
     }
 
+    async function resolvePublishedMapForCurrentDev() {
+      activePublishedCustomMap = null;
+      if (!currentDev) return;
+      // 1. Tenta mapa publicado salvo no editor local (localStorage + IndexedDB)
+      if (window.__CALCULAR_MAP_EDITOR__) {
+        const hasCfg = window.__CALCULAR_MAP_EDITOR__.hasAnyDevMapConfig(currentDev.id);
+        const pub = window.__CALCULAR_MAP_EDITOR__.getPublishedDevMap(currentDev.id);
+        if (hasCfg && !pub) {
+          currentDev.map_published = false;
+          return;
+        }
+        if (pub) {
+          currentDev.map_published = true;
+          const baseUrl = pub.base_asset_key
+            ? await window.__CALCULAR_MAP_EDITOR__.loadAssetBlobUrl(pub.base_asset_key)
+            : null;
+          activePublishedCustomMap = { ...pub, base_image_url: baseUrl };
+          return;
+        }
+      }
+      // 2. Se conectado remotamente via Supabase, consulta RPC controlada get_public_development_map
+      if (currentDataSource === 'remote' && typeof SUPA_URL !== 'undefined' && SUPA_URL && isUuid(currentDev.id)) {
+        try {
+          const r = await fetch(`${SUPA_URL}/rest/v1/rpc/get_public_development_map`, {
+            method: 'POST',
+            headers: { apikey: SUPA_ANON, Authorization: `Bearer ${SUPA_ANON}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_dev_id: currentDev.id })
+          });
+          if (r.ok) {
+            const payload = await r.json();
+            if (payload && payload.has_published_map && payload.map) {
+              activePublishedCustomMap = { ...payload.map, polygons: payload.polygons || [] };
+              currentDev.map_published = true;
+            }
+          }
+        } catch {}
+      }
+    }
+
     function renderFilteredUnits() {
       const filtered = getFilteredUnits();
       const mapContainer = document.getElementById('unitsMapContainer');
@@ -1609,7 +1650,8 @@
         );
         window.__CALCULAR_LOT_MAP__.setData(currentDev, allUnits, filtered, {
           autoFocusSingle: hasTargetedSearch,
-          deepLinkUnitId
+          deepLinkUnitId,
+          customMap: activePublishedCustomMap
         });
         return;
       }
@@ -2861,6 +2903,9 @@
       try {
         const data = await fetchAvailabilityData();
         if (data && data.dev) {
+          currentDev = data.dev;
+          currentDataSource = data.source;
+          await resolvePublishedMapForCurrentDev();
           renderPage(data.dev, data.units, data.source);
         } else {
           document.getElementById('devName').textContent = 'Nenhum empreendimento selecionado';
@@ -2891,7 +2936,7 @@
 
     // Sincronização em tempo real entre abas locais quando uma solicitação ou aprovação ocorrer
     window.addEventListener('storage', (e) => {
-      if (e.key === ADMIN_STORE_KEY) loadAll(false);
+      if (e.key === ADMIN_STORE_KEY || e.key === 'calcular_dev_maps_v1') loadAll(false);
     });
 
     // Boot inicial
