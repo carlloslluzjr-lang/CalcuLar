@@ -145,7 +145,7 @@
       this.scale = 1;
       this.tx = 0;
       this.ty = 0;
-      this.minScale = 0.55;
+      this.minScale = 0.12;
       this.maxScale = 4.5;
 
       // Gestos (mouse drag + pinch touch)
@@ -191,6 +191,7 @@
             <div class="lotmap-viewport" id="lotMapViewport" role="region" aria-label="Mapa interativo do empreendimento">
               <svg class="lotmap-svg" id="lotMapSvg" xmlns="http://www.w3.org/2000/svg"></svg>
               <div class="lotmap-tooltip" id="lotMapTooltip" role="tooltip"></div>
+              <div class="lotmap-sr-only" id="lotMapSrStatus" role="status" aria-live="polite"></div>
               <div class="lotmap-empty-filter" id="lotMapEmptyFilter" role="status" aria-live="polite" style="display:none;position:absolute;top:14px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.92);color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:700;z-index:18;box-shadow:0 8px 20px rgba(0,0,0,.22)">Nenhum lote corresponde aos filtros atuais</div>
               <div class="lotmap-hint" id="lotMapHint">Arraste para mover · Roda do mouse ou pinça para zoom · Clique em um lote</div>
             </div>
@@ -222,9 +223,89 @@
         this.a11yListOpen = !this.a11yListOpen;
         a11yBtn.setAttribute('aria-expanded', String(this.a11yListOpen));
         document.getElementById('lotMapA11yList').classList.toggle('open', this.a11yListOpen);
+        if (this.a11yListOpen) {
+          this.a11yLimit = 150;
+          this.renderA11yList();
+        }
       };
 
       this.bindViewportInteractions();
+      this.bindDelegatedSvgEvents();
+    }
+
+    // Delegação única de eventos no SVG (5 listeners totais mesmo com 2.000+ lotes)
+    bindDelegatedSvgEvents() {
+      const svg = document.getElementById('lotMapSvg');
+      if (!svg || svg.dataset.delegatedBound) return;
+      svg.dataset.delegatedBound = '1';
+
+      const findLotGroup = (target) => target?.closest?.('[data-lot-unit-id]') || null;
+      const getUnit = (uid) => this.unitById?.get(String(uid)) || this.allUnits.find((x) => String(x.id) === String(uid));
+
+      svg.addEventListener('click', (e) => {
+        if (this.movedDuringDrag) return;
+        const g = findLotGroup(e.target);
+        if (!g) return;
+        e.stopPropagation();
+        this.selectUnit(g.dataset.lotUnitId);
+      });
+
+      svg.addEventListener('keydown', (e) => {
+        const g = findLotGroup(e.target);
+        if (!g) return;
+        const uid = g.dataset.lotUnitId;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          this.selectUnit(uid);
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.stepNeighbor(1, uid);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.stepNeighbor(-1, uid);
+        }
+      });
+
+      let hoveredUid = null;
+      svg.addEventListener('pointerover', (e) => {
+        if (e.pointerType === 'touch') return;
+        const g = findLotGroup(e.target);
+        const tooltip = document.getElementById('lotMapTooltip');
+        if (!g || !tooltip) return;
+        const uid = g.dataset.lotUnitId;
+        if (uid === hoveredUid) return;
+        hoveredUid = uid;
+        const u = getUnit(uid);
+        if (!u) return;
+        const disp = this.helpers.formatUnitDisplay(u, this.dev);
+        const meta = getStatusMeta(u.status);
+        const areaNum = Number(u.area_total || u.area_built || 0);
+        tooltip.innerHTML = `
+          <strong>${escHtml(disp.fullLabel)}</strong>
+          <div>${escHtml(meta.icon)} ${escHtml(meta.label)}${areaNum ? ` · ${areaNum.toFixed(0)} m²` : ''}</div>
+          <div class="tt-price">${fmtCurrency(u.base_price)}</div>
+        `;
+        tooltip.classList.add('show');
+      });
+
+      svg.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch' || !hoveredUid) return;
+        const tooltip = document.getElementById('lotMapTooltip');
+        const vp = document.getElementById('lotMapViewport');
+        if (!tooltip || !vp) return;
+        const rect = vp.getBoundingClientRect();
+        tooltip.style.left = `${Math.min(rect.width - 210, Math.max(8, e.clientX - rect.left))}px`;
+        tooltip.style.top = `${Math.max(36, e.clientY - rect.top)}px`;
+      });
+
+      svg.addEventListener('pointerout', (e) => {
+        const g = findLotGroup(e.target);
+        if (!g) return;
+        const related = findLotGroup(e.relatedTarget);
+        if (related === g) return;
+        hoveredUid = null;
+        document.getElementById('lotMapTooltip')?.classList.remove('show');
+      });
     }
 
     bindViewportInteractions() {
@@ -453,8 +534,10 @@
       const svg = document.getElementById('lotMapSvg');
       if (!svg || !this.plan) return;
       const unitById = new Map(this.allUnits.map((u) => [String(u.id), u]));
+      this.unitById = unitById;
       const { width, height, blocks, polygons } = this.plan;
       const showSub = this.scale >= 1.35;
+      const isLarge = polygons.length > 200;
 
       const blocksBg = blocks.map((b) => `
         <g class="map-block-bg">
@@ -475,17 +558,7 @@
         const areaNum = Number(u.area_total || u.area_built || 0);
         const aria = `${disp.fullLabel} — ${meta.label}${areaNum ? ` — ${areaNum} m²` : ''} — ${fmtCurrency(u.base_price)}`;
 
-        return `
-          <g class="lot-poly-group ${isMatch ? '' : 'dimmed'} ${isSel ? 'selected' : ''}"
-             data-lot-unit-id="${escHtml(poly.unitId)}"
-             tabindex="0"
-             role="button"
-             aria-label="${escHtml(aria)}">
-            <polygon class="lot-shape" points="${ptsStr}" fill="${meta.fill}" stroke="${meta.stroke}" stroke-width="1.5" stroke-linejoin="round"/>
-            <text class="lot-label-main" x="${poly.cx}" y="${poly.cy - (showSub ? 6 : -1)}" text-anchor="middle" dominant-baseline="middle" fill="${meta.text}" font-size="${poly.w < 60 ? 9 : 10.5}">${escHtml(meta.icon)} ${escHtml(shortTag)}</text>
-            <text class="lot-label-sub" x="${poly.cx}" y="${poly.cy + 10}" text-anchor="middle" dominant-baseline="middle" fill="${meta.text}" font-size="8.5" opacity="${showSub ? 0.9 : 0}">${areaNum ? `${Math.round(areaNum)}m² · ` : ''}${escHtml(fmtShortPrice(u.base_price))}</text>
-          </g>
-        `;
+        return `<g class="lot-poly-group ${isMatch ? '' : 'dimmed'} ${isSel ? 'selected' : ''}" data-lot-unit-id="${escHtml(poly.unitId)}" tabindex="0" role="button" aria-label="${escHtml(aria)}"><polygon class="lot-shape" points="${ptsStr}" fill="${meta.fill}" stroke="${meta.stroke}" stroke-width="${isLarge ? 1.1 : 1.5}" stroke-linejoin="round"/><text class="lot-label-main" x="${poly.cx}" y="${poly.cy - (showSub ? 6 : -1)}" text-anchor="middle" dominant-baseline="middle" fill="${meta.text}" font-size="${poly.w < 60 ? 9 : 10.5}">${escHtml(meta.icon)} ${escHtml(shortTag)}</text><text class="lot-label-sub" x="${poly.cx}" y="${poly.cy + 10}" text-anchor="middle" dominant-baseline="middle" fill="${meta.text}" font-size="8.5" opacity="${showSub ? 0.9 : 0}">${areaNum ? `${Math.round(areaNum)}m² · ` : ''}${escHtml(fmtShortPrice(u.base_price))}</text></g>`;
       }).join('');
 
       const customBg = this.plan.isCustom
@@ -494,12 +567,9 @@
             : `<rect x="16" y="16" width="${width - 32}" height="${height - 32}" rx="18" fill="${this.plan.isGeoFallback ? '#edf4fb' : '#f8fafc'}" stroke="#cbd5e1" stroke-width="1.8"/>
                <text x="${width / 2}" y="42" text-anchor="middle" fill="#475569" font-family="Inter,sans-serif" font-size="11.5" font-weight="800" letter-spacing="0.06em">${this.plan.isGeoFallback ? '🌐 MAPA GEORREFERENCIADO (MODO VETORIAL)' : '🗺️ PLANTA DO EMPREENDIMENTO'} — ${escHtml(this.dev?.name || '').toUpperCase()}</text>`)
         : `
-          <!-- Terreno / Gleba do Empreendimento -->
           <rect x="20" y="20" width="${width - 40}" height="${height - 40}" rx="22" fill="#e2ecf5" stroke="#cbd5e1" stroke-width="2"/>
-          <!-- Área verde / praça institucional ilustrativa -->
           <rect x="42" y="34" width="${width - 84}" height="38" rx="12" fill="#dcfce7" stroke="#86efac" stroke-width="1.2"/>
           <text x="${width / 2}" y="57" text-anchor="middle" fill="#166534" font-family="Inter,sans-serif" font-size="11.5" font-weight="800" letter-spacing="0.08em">🌳 ${escHtml(this.dev?.name || 'EMPREENDIMENTO').toUpperCase()} — AVENIDA PRINCIPAL &amp; ÁREA VERDE</text>
-          <!-- Bússola Norte -->
           <g transform="translate(${width - 62}, 53)">
             <circle r="13" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
             <path d="M0 -8 L4 5 L0 2 L-4 5 Z" fill="#1468d4"/>
@@ -516,77 +586,35 @@
         </defs>
         <g id="lotMapCamera">
           ${customBg}
-          <!-- Quadras e Lotes -->
           ${blocksBg}
           ${lotsMarkup}
         </g>
       `;
-
-      // Bindings de clique, hover e teclado nos lotes
-      const tooltip = document.getElementById('lotMapTooltip');
-      const vp = document.getElementById('lotMapViewport');
-
-      svg.querySelectorAll('[data-lot-unit-id]').forEach((g) => {
-        const uid = g.dataset.lotUnitId;
-        const u = unitById.get(uid);
-        if (!u) return;
-
-        g.addEventListener('click', (e) => {
-          if (this.movedDuringDrag) return;
-          e.stopPropagation();
-          this.selectUnit(uid);
-        });
-
-        g.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            this.selectUnit(uid);
-          } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-            e.preventDefault();
-            this.stepNeighbor(1, uid);
-          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-            e.preventDefault();
-            this.stepNeighbor(-1, uid);
-          }
-        });
-
-        g.addEventListener('pointerenter', (e) => {
-          if (e.pointerType === 'touch' || !tooltip) return;
-          const disp = this.helpers.formatUnitDisplay(u, this.dev);
-          const meta = getStatusMeta(u.status);
-          const areaNum = Number(u.area_total || u.area_built || 0);
-          tooltip.innerHTML = `
-            <strong>${escHtml(disp.fullLabel)}</strong>
-            <div>${escHtml(meta.icon)} ${escHtml(meta.label)}${areaNum ? ` · ${areaNum.toFixed(0)} m²` : ''}</div>
-            <div class="tt-price">${fmtCurrency(u.base_price)}</div>
-          `;
-          tooltip.classList.add('show');
-        });
-
-        g.addEventListener('pointermove', (e) => {
-          if (e.pointerType === 'touch' || !tooltip || !vp) return;
-          const rect = vp.getBoundingClientRect();
-          tooltip.style.left = `${Math.min(rect.width - 210, Math.max(8, e.clientX - rect.left))}px`;
-          tooltip.style.top = `${Math.max(36, e.clientY - rect.top)}px`;
-        });
-
-        g.addEventListener('pointerleave', () => {
-          tooltip?.classList.remove('show');
-        });
-      });
+      this.lastLodTier = null;
+      this.bindDelegatedSvgEvents();
     }
 
     applyTransform() {
       const cam = document.getElementById('lotMapCamera');
-      if (cam) cam.setAttribute('transform', `translate(${this.tx.toFixed(1)}, ${this.ty.toFixed(1)}) scale(${this.scale.toFixed(4)})`);
+      if (cam) {
+        cam.style.transform = `translate3d(${this.tx.toFixed(1)}px, ${this.ty.toFixed(1)}px, 0) scale(${this.scale.toFixed(4)})`;
+      }
       const badge = document.getElementById('mapZoomBadge');
       if (badge) badge.textContent = `${Math.round(this.scale * 100)}%`;
 
-      // LOD dinâmico dos rótulos secundários conforme zoom
-      const showSub = this.scale >= 1.35;
-      document.querySelectorAll('#lotMapSvg .lot-label-sub').forEach((el) => {
-        el.setAttribute('opacity', showSub ? '0.9' : '0');
-      });
+      // LOD por classe CSS (O(1) em 2.000+ lotes) + sincronização de atributo apenas quando cruza o limiar em mapas compactos
+      const svg = document.getElementById('lotMapSvg');
+      const count = this.plan?.polygons?.length || 0;
+      const tier = this.scale >= 1.35 ? 'close' : (count > 200 && this.scale < 0.55 ? 'far' : 'mid');
+      if (svg && tier !== this.lastLodTier) {
+        svg.classList.remove('lod-far', 'lod-mid', 'lod-close');
+        svg.classList.add(`lod-${tier}`);
+        if (count <= 200) {
+          const op = tier === 'close' ? '0.9' : '0';
+          svg.querySelectorAll('.lot-label-sub').forEach((el) => el.setAttribute('opacity', op));
+        }
+        this.lastLodTier = tier;
+      }
     }
 
     fitToView() {
@@ -629,24 +657,34 @@
     }
 
     selectUnit(unitId) {
-      const u = this.allUnits.find((x) => String(x.id) === String(unitId));
+      const u = this.unitById?.get(String(unitId)) || this.allUnits.find((x) => String(x.id) === String(unitId));
       if (!u) return;
       this.selectedUnitId = String(u.id);
-      document.querySelectorAll('#lotMapSvg .lot-poly-group').forEach((g) => {
-        g.classList.toggle('selected', g.dataset.lotUnitId === this.selectedUnitId);
-      });
+      const svg = document.getElementById('lotMapSvg');
+      svg?.querySelector('.lot-poly-group.selected')?.classList.remove('selected');
+      svg?.querySelector(`[data-lot-unit-id="${CSS.escape(this.selectedUnitId)}"]`)?.classList.add('selected');
       this.renderDrawerContent(u);
       const drawer = document.getElementById('lotMapDrawer');
       drawer?.classList.add('open');
       drawer?.setAttribute('aria-hidden', 'false');
+      const sr = document.getElementById('lotMapSrStatus');
+      if (sr) {
+        const disp = this.helpers.formatUnitDisplay(u, this.dev);
+        sr.textContent = `Painel aberto para ${disp.fullLabel}, situação ${getStatusMeta(u.status).label}.`;
+      }
     }
 
     closeDrawer() {
+      const prevId = this.selectedUnitId;
       this.selectedUnitId = null;
-      document.querySelectorAll('#lotMapSvg .lot-poly-group.selected').forEach((g) => g.classList.remove('selected'));
+      document.querySelector('#lotMapSvg .lot-poly-group.selected')?.classList.remove('selected');
       const drawer = document.getElementById('lotMapDrawer');
       drawer?.classList.remove('open');
       drawer?.setAttribute('aria-hidden', 'true');
+      if (prevId) {
+        const g = document.querySelector(`#lotMapSvg [data-lot-unit-id="${CSS.escape(String(prevId))}"]`);
+        g?.focus?.({ preventScroll: true });
+      }
     }
 
     stepNeighbor(delta, fromId = null) {
@@ -840,12 +878,21 @@
     renderA11yList() {
       const box = document.getElementById('lotMapA11yList');
       if (!box) return;
+      if (!this.a11yListOpen) {
+        box.innerHTML = '';
+        return;
+      }
       const units = this.allUnits.filter((u) => this.filteredIds.has(String(u.id)));
       if (!units.length) {
         box.innerHTML = '<div style="padding:12px;color:#64748b;font-size:13px">Nenhum lote correspondente aos filtros atuais.</div>';
         return;
       }
-      box.innerHTML = units.map((u) => {
+      const limit = this.a11yLimit || 150;
+      const slice = units.slice(0, limit);
+      const moreBtn = units.length > limit
+        ? `<button type="button" class="lotmap-btn" id="btnA11yLoadMore" style="width:100%;margin-top:8px;justify-content:center">Carregar mais (${units.length - limit} restantes)</button>`
+        : '';
+      box.innerHTML = slice.map((u) => {
         const disp = this.helpers.formatUnitDisplay(u, this.dev);
         const meta = getStatusMeta(u.status);
         return `
@@ -854,10 +901,14 @@
             <strong>${fmtCurrency(u.base_price)}</strong>
           </button>
         `;
-      }).join('');
+      }).join('') + moreBtn;
 
       box.querySelectorAll('[data-a11y-lot]').forEach((btn) => {
         btn.onclick = () => this.focusUnit(btn.dataset.a11yLot, true);
+      });
+      document.getElementById('btnA11yLoadMore')?.addEventListener('click', () => {
+        this.a11yLimit = limit + 200;
+        this.renderA11yList();
       });
     }
   }

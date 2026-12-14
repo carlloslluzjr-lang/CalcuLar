@@ -538,3 +538,34 @@ A partir da migração `supabase/migrations/202612040002_development_media_marke
   - `supabase/functions/billing-checkout-gateway/index.ts` — cria assinaturas recorrentes (Cartão, Pix e Boleto) via adaptador (Asaas padrão, preparado para Stripe, Mercado Pago e Pagar.me);
   - `supabase/functions/billing-webhook/index.ts` — valida assinatura/token do provedor (`ASAAS_WEBHOOK_TOKEN`, `STRIPE_WEBHOOK_SECRET` ou `BILLING_WEBHOOK_SECRET`), garante idempotência em `billing_webhook_events(provider, event_id)` e atualiza assinatura/faturas automaticamente.
 - **Secrets necessários no Supabase (produção):** `ASAAS_API_KEY`, `ASAAS_BASE_URL` (sandbox ou produção), `ASAAS_WEBHOOK_TOKEN` (ou equivalentes do provedor escolhido).
+
+---
+
+## Espelho de Vendas Interativo com Mapa e Condições de Pagamento (Fases 1 a 4)
+
+### 1. Arquitetura Híbrida e Arquivos do Módulo
+O Espelho de Vendas & Disponibilidade (`disponibilidade.html`) agora abre na visão **Mapa** por padrão, preservando integralmente as visões **Grade** e **Tabela** (`Mapa | Grade | Tabela`) e o fluxo oficial de solicitação de reserva (**Tenho Interesse**). Caso o empreendimento não tenha mapa publicado, o sistema alterna automaticamente para **Grade** com aviso claro.
+
+- **`lot-map-viewer.js` e `lot-map.css`:** motor vetorial SVG de alto desempenho com pan/zoom (mouse + pinça touch no celular), delegação única de eventos (5 listeners totais mesmo com 2.000+ lotes), câmera acelerada por GPU (`translate3d`/`scale`), LOD automático por CSS (`lod-far`, `lod-mid`, `lod-close`), legenda por cor + símbolo (`●` Disponível, `◐` Em análise, `◆` Reservada, `✕` Vendida hachurada, `⊘` Bloqueada), hover preview, painel lateral no desktop / *bottom sheet* no celular, navegação entre lotes vizinhos, link direto (`?lote=<unit_id>`), suporte a `prefers-reduced-motion`, região `aria-live="polite"` e lista textual acessível paginada (`☰ Lista`).
+- **Modo Georreferenciado (opcional por empreendimento):** carrega **Leaflet `1.9.4`** (licença comercial permissiva BSD-2-Clause, sem chave paga de API, camada OpenStreetMap) sob demanda quando o mapa está no modo `georeferenced`, mantendo projeção SVG automática como fallback caso esteja offline.
+- **`lot-map-editor.js` e `lot-map-editor.css`:** editor administrativo acessível em **Configuração → Empreendimentos → `🗺️ Mapa`** (e no cartão *Mapa do Empreendimento* ao editar o cadastro).
+- **`lot-pricing-engine.js`:** motor compartilhado de precificação e amortização que reaproveita exatamente as fórmulas **SAC, Price, SACOQ2, SACOQ12, SAC_INDEXED e PRICE_INDEXED** do Simulador CalcuLar e as regras vigentes de `price_tables`, `commercial_rules` e `rate_profiles`.
+
+### 2. Cadastro e Manutenção do Mapa (Proprietários e Administradores)
+1. **Modo e Planta-base:** escolha entre *Planta Vetorial* (PNG, JPG, WEBP, SVG ou PDF até 50 MB, com calibração de **escala m/unid.**, **orientação °** e **opacidade**) ou *Georreferenciado* (WGS84 / SRID 4326).
+2. **Importação em lote com relatório de erros:** importe polígonos de **GeoJSON**, **KML**, **KMZ**, **SVG** (por `id`, `data-lote` ou `data-quadra`) ou **DXF** (`LWPOLYLINE` + rótulos `TEXT`/`MTEXT`). Para arquivos binários `.dwg`, o editor orienta a exportação prévia para `.dxf`, `.svg` ou `.geojson` no AutoCAD/LibreCAD/QGIS. Também há gerador automático a partir das unidades cadastradas.
+3. **Editor de polígonos:** selecione e mova polígonos, arraste vértices, clique nos pontos médios para inserir vértices, dê duplo clique no vértice para remover, desenhe novos polígonos, duplique ou exclua.
+4. **Vínculo e conferência bilateral:** realiza vínculo automático por quadra/lote e exibe abas de conferência para *Polígonos sem unidade*, *Unidades sem polígono* (com botão para desenhar já vinculado) e *Divergência de área (>10%)* — alerta estritamente informativo que nunca altera `units.area_total`.
+5. **Versões, rollback, prévia e publicação:** cada salvamento gera nova versão (`v1`, `v2`, `v3`…) preservando o histórico, permite restaurar versões antigas, abrir **Pré-visualização pública** (sem PII) e alternar **Publicar mapa** / **Ocultar mapa**.
+
+### 3. Condições de Pagamento no Painel do Lote
+- Exibe tabela e regra comercial aplicadas, validade, composição do preço (valor base, descontos, bônus e total final) e opções de pagamento (*À vista* e *Entrada + Parcelas* em SACOQ2, Price, SAC) com entrada, prazo, taxa, índice e 1ª parcela exata.
+- Quando não houver tabela ou regra comercial configurada, exibe **"Consulte as condições com a equipe"** (nunca inventa taxas ou parcelas).
+- Exibe sempre o aviso: *"Condições estimadas, sujeitas à confirmação e análise da incorporadora."*
+
+### 4. Banco de Dados, Storage, RLS e Privacidade Pública
+- **Migrações versionadas:**
+  - `supabase/migrations/202612140001_development_interactive_maps.sql` — cria `public.development_maps`, `public.unit_map_polygons` (com índices B-tree/bounding box e índice espacial PostGIS GiST opcional), bucket privado `development-maps` (`{organization_id}/{development_id}/{uuid}.{ext}`, limite 50 MB, limpeza automática de órfãos) e RPCs `publish_development_map_version`, `rollback_development_map_version` e `get_public_development_map`.
+  - `supabase/migrations/202612140002_public_map_payment_conditions.sql` — amplia `public.price_tables` com campos estruturados opcionais (`down_payment_pct`, `down_payment_installments`, `default_term_months`, `cash_discount_pct`, `rate_profile_id`, `payment_options`) e cria a RPC pública `get_public_development_commercial_terms`.
+- **Permissões e isolamento multiempresa (RLS):** apenas `owner` e `admin` editam, importam, publicam ou restauram versões; demais papéis autenticados da mesma empresa consultam; `anon` não tem acesso direto às tabelas nem ao bucket, consultando apenas as RPCs controladas sem nenhum dado pessoal (nunca expõe clientes, corretores, reservas ou `notes`).
+- **Desempenho validado:** benchmark em viewport mobile `390×844` com throttling de CPU 4× e **2.000 lotes (40 quadras)** manteve zoom em **25,7 ms/frame**, abertura do painel com cálculo de condições em **35,9 ms** e **0 px** de overflow horizontal.

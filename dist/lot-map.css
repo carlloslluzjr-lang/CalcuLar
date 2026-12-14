@@ -167,6 +167,44 @@
   user-select: none;
 }
 
+#lotMapCamera {
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* LOD por CSS para fluidez com milhares de lotes (60 FPS no celular) */
+.lotmap-svg.lod-far .lot-label-main,
+.lotmap-svg.lod-far .lot-label-sub {
+  display: none;
+}
+.lotmap-svg.lod-mid .lot-label-sub {
+  display: none;
+}
+.lotmap-svg.lod-close .lot-label-sub {
+  display: block;
+  opacity: 0.9;
+}
+
+.lotmap-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.lotmap-btn:focus-visible,
+.lotmap-drawer-close:focus-visible,
+.lotmap-nav-neighbors button:focus-visible,
+.lotmap-a11y-item:focus-visible {
+  outline: 3px solid #1468d4;
+  outline-offset: 2px;
+}
+
 /* Tooltip flutuante no hover (desktop) */
 .lotmap-tooltip {
   position: absolute;
