@@ -525,6 +525,8 @@
     }
   </style>
   <link rel="stylesheet" href="./public-theme.css">
+  <link rel="stylesheet" href="./lot-map.css">
+  <script src="./lot-map-viewer.js"></script>
 </head>
 <body>
 
@@ -657,9 +659,10 @@
           <option value="area_asc">Menor área</option>
           <option value="area_desc">Maior área</option>
         </select>
-        <div class="view-toggle">
-          <button class="view-btn active" id="btnViewGrid" title="Visualização em Grade">🔲 Grade</button>
-          <button class="view-btn" id="btnViewTable" title="Visualização em Tabela">📋 Tabela</button>
+        <div class="view-toggle" role="tablist" aria-label="Modo de visualização do espelho">
+          <button class="view-btn active" id="btnViewMap" role="tab" aria-selected="true" title="Visualização em Mapa Interativo">🗺️ Mapa</button>
+          <button class="view-btn" id="btnViewGrid" role="tab" aria-selected="false" title="Visualização em Grade">🔲 Grade</button>
+          <button class="view-btn" id="btnViewTable" role="tab" aria-selected="false" title="Visualização em Tabela">📋 Tabela</button>
         </div>
       </div>
 
@@ -673,7 +676,11 @@
     </div>
 
     <!-- UNITS CONTAINER -->
-    <div id="unitsGridContainer" class="units-grid"></div>
+    <div id="noMapFallbackBanner" class="state-banner" style="display:none;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;margin-bottom:14px">
+      <span>🗺️ Este empreendimento ainda não tem mapa publicado — exibindo automaticamente a visão em Grade.</span>
+    </div>
+    <div id="unitsMapContainer"></div>
+    <div id="unitsGridContainer" class="units-grid" style="display: none"></div>
 
     <div id="unitsTableContainer" class="table-card" style="display: none">
       <div class="table-wrap">
@@ -992,7 +999,9 @@
     let currentDev = null;
     let currentDataSource = 'local'; // 'remote' | 'local'
     let selectedStatusFilter = '';
-    let currentViewMode = 'grid';
+    let currentViewMode = 'map';
+    let lotMapInitialized = false;
+    let initialDeepLinkHandled = false;
     let activeModalUnit = null;
 
     function getParam(key) {
@@ -1206,7 +1215,7 @@
         city: 'Campinas',
         state: 'SP',
         description: 'Loteamento planejado com infraestrutura completa, áreas verdes preservadas e reserva online.',
-        units_count: 4,
+        units_count: 24,
         reference_value: 180000,
         reservation_duration_hours: 24,
         block_label: 'Quadra',
@@ -1215,10 +1224,33 @@
         brand_color: '#1468d4'
       },
       units: [
+        // Quadra A (01–08)
+        { id: 'unit-a01', development_id: 'deal-2', quadra: 'A', lote: '01', block: 'Quadra A', unit_number: 'Lote 01', category: 'lote', area_built: null, area_total: 310.0, base_price: 229400, price_per_meter: 740.0, status: 'vendida', allow_fractional: false },
+        { id: 'unit-a02', development_id: 'deal-2', quadra: 'A', lote: '02', block: 'Quadra A', unit_number: 'Lote 02', category: 'lote', area_built: null, area_total: 250.0, base_price: 185000, price_per_meter: 740.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-a03', development_id: 'deal-2', quadra: 'A', lote: '03', block: 'Quadra A', unit_number: 'Lote 03', category: 'lote', area_built: null, area_total: 250.0, base_price: 185000, price_per_meter: 740.0, status: 'em_analise', reserved_until: new Date(Date.now() + 18 * 3600 * 1000).toISOString(), allow_fractional: false },
+        { id: 'unit-a04', development_id: 'deal-2', quadra: 'A', lote: '04', block: 'Quadra A', unit_number: 'Lote 04', category: 'lote', area_built: null, area_total: 260.0, base_price: 192400, price_per_meter: 740.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-a05', development_id: 'deal-2', quadra: 'A', lote: '05', block: 'Quadra A', unit_number: 'Lote 05', category: 'lote', area_built: null, area_total: 250.0, base_price: 185000, price_per_meter: 740.0, status: 'reservada', reserved_until: new Date(Date.now() + 21 * 3600 * 1000).toISOString(), allow_fractional: false },
+        { id: 'unit-a06', development_id: 'deal-2', quadra: 'A', lote: '06', block: 'Quadra A', unit_number: 'Lote 06', category: 'lote', area_built: null, area_total: 250.0, base_price: 185000, price_per_meter: 740.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-a07', development_id: 'deal-2', quadra: 'A', lote: '07', block: 'Quadra A', unit_number: 'Lote 07', category: 'lote', area_built: null, area_total: 275.0, base_price: 203500, price_per_meter: 740.0, status: 'vendida', allow_fractional: false },
+        { id: 'unit-a08', development_id: 'deal-2', quadra: 'A', lote: '08', block: 'Quadra A', unit_number: 'Lote 08', category: 'lote', area_built: null, area_total: 300.0, base_price: 222000, price_per_meter: 740.0, status: 'disponivel', allow_fractional: true, min_fractional_area: 150.0 },
+        // Quadra B (09–16, preservando IDs unit-3 e unit-4 existentes)
+        { id: 'unit-b09', development_id: 'deal-2', quadra: 'B', lote: '09', block: 'Quadra B', unit_number: 'Lote 09', category: 'lote', area_built: null, area_total: 280.0, base_price: 201600, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-b10', development_id: 'deal-2', quadra: 'B', lote: '10', block: 'Quadra B', unit_number: 'Lote 10', category: 'lote', area_built: null, area_total: 250.0, base_price: 180000, price_per_meter: 720.0, status: 'vendida', allow_fractional: false },
+        { id: 'unit-b11', development_id: 'deal-2', quadra: 'B', lote: '11', block: 'Quadra B', unit_number: 'Lote 11', category: 'lote', area_built: null, area_total: 250.0, base_price: 180000, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-b12', development_id: 'deal-2', quadra: 'B', lote: '12', block: 'Quadra B', unit_number: 'Lote 12', category: 'lote', area_built: null, area_total: 250.0, base_price: 180000, price_per_meter: 720.0, status: 'em_analise', reserved_until: new Date(Date.now() + 14 * 3600 * 1000).toISOString(), allow_fractional: false },
+        { id: 'unit-b13', development_id: 'deal-2', quadra: 'B', lote: '13', block: 'Quadra B', unit_number: 'Lote 13', category: 'lote', area_built: null, area_total: 250.0, base_price: 180000, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
         { id: 'unit-3', development_id: 'deal-2', quadra: 'B', lote: '14', block: 'Quadra B', unit_number: 'Lote 14', category: 'lote', area_built: null, area_total: 250.0, base_price: 180000, price_per_meter: 720.0, status: 'disponivel', allow_fractional: true, min_fractional_area: 125.0 },
         { id: 'unit-4', development_id: 'deal-2', quadra: 'B', lote: '15', block: 'Quadra B', unit_number: 'Lote 15', category: 'lote', area_built: null, area_total: 300.0, base_price: 216000, price_per_meter: 720.0, status: 'vendida', allow_fractional: false },
-        { id: 'unit-seed-5', development_id: 'deal-2', quadra: '3', lote: '12', block: 'Quadra 3', unit_number: 'Lote 12', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
-        { id: 'unit-seed-6', development_id: 'deal-2', quadra: '3', lote: '13', block: 'Quadra 3', unit_number: 'Lote 13', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'reservada', reserved_until: new Date(Date.now() + 20 * 3600 * 1000).toISOString(), allow_fractional: false }
+        { id: 'unit-b16', development_id: 'deal-2', quadra: 'B', lote: '16', block: 'Quadra B', unit_number: 'Lote 16', category: 'lote', area_built: null, area_total: 315.0, base_price: 226800, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
+        // Quadra C (09–16, preservando IDs unit-seed-5 e unit-seed-6)
+        { id: 'unit-c09', development_id: 'deal-2', quadra: 'C', lote: '09', block: 'Quadra C', unit_number: 'Lote 09', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-c10', development_id: 'deal-2', quadra: 'C', lote: '10', block: 'Quadra C', unit_number: 'Lote 10', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'vendida', allow_fractional: false },
+        { id: 'unit-c11', development_id: 'deal-2', quadra: 'C', lote: '11', block: 'Quadra C', unit_number: 'Lote 11', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-seed-5', development_id: 'deal-2', quadra: 'C', lote: '12', block: 'Quadra C', unit_number: 'Lote 12', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-seed-6', development_id: 'deal-2', quadra: 'C', lote: '13', block: 'Quadra C', unit_number: 'Lote 13', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'reservada', reserved_until: new Date(Date.now() + 20 * 3600 * 1000).toISOString(), allow_fractional: false },
+        { id: 'unit-c14', development_id: 'deal-2', quadra: 'C', lote: '14', block: 'Quadra C', unit_number: 'Lote 14', category: 'lote', area_built: null, area_total: 260.0, base_price: 187200, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-c15', development_id: 'deal-2', quadra: 'C', lote: '15', block: 'Quadra C', unit_number: 'Lote 15', category: 'lote', area_built: null, area_total: 270.0, base_price: 194400, price_per_meter: 720.0, status: 'disponivel', allow_fractional: false },
+        { id: 'unit-c16', development_id: 'deal-2', quadra: 'C', lote: '16', block: 'Quadra C', unit_number: 'Lote 16', category: 'lote', area_built: null, area_total: 320.0, base_price: 230400, price_per_meter: 720.0, status: 'vendida', allow_fractional: false }
       ]
     };
 
@@ -1507,15 +1539,86 @@
       });
     }
 
+    function syncViewButtons() {
+      const modes = [
+        { id: 'btnViewMap', mode: 'map' },
+        { id: 'btnViewGrid', mode: 'grid' },
+        { id: 'btnViewTable', mode: 'table' }
+      ];
+      modes.forEach(({ id, mode }) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const active = currentViewMode === mode;
+        el.classList.toggle('active', active);
+        el.setAttribute('aria-selected', String(active));
+      });
+    }
+
     function renderFilteredUnits() {
       const filtered = getFilteredUnits();
+      const mapContainer = document.getElementById('unitsMapContainer');
       const gridContainer = document.getElementById('unitsGridContainer');
+      const tableContainer = document.getElementById('unitsTableContainer');
       const tableBody = document.getElementById('unitsTableBody');
       const emptyState = document.getElementById('emptyState');
+      const noMapBanner = document.getElementById('noMapFallbackBanner');
+
+      // Fallback automático para Grade caso o empreendimento desabilite o mapa
+      const mapDisabled = currentDev && currentDev.map_published === false;
+      if (noMapBanner) noMapBanner.style.display = mapDisabled ? 'flex' : 'none';
+      if (mapDisabled && currentViewMode === 'map') {
+        currentViewMode = 'grid';
+        syncViewButtons();
+      }
+
+      if (currentViewMode === 'map' && window.__CALCULAR_LOT_MAP__) {
+        gridContainer.style.display = 'none';
+        tableContainer.style.display = 'none';
+        if (!allUnits.length) {
+          mapContainer.style.display = 'none';
+          emptyState.style.display = 'block';
+          return;
+        }
+        emptyState.style.display = 'none';
+        mapContainer.style.display = 'block';
+        if (!lotMapInitialized) {
+          window.__CALCULAR_LOT_MAP__.init(mapContainer, {
+            extractQuadra,
+            extractLote,
+            prefixLabel,
+            getDevLabels,
+            formatUnitDisplay,
+            formatRemainingTime,
+            labelCategory,
+            openInterestModal,
+            openLightbox
+          });
+          lotMapInitialized = true;
+        }
+        let deepLinkUnitId = null;
+        if (!initialDeepLinkHandled) {
+          const reqLot = getParam('lote') || getParam('unit');
+          if (reqLot && allUnits.some(u => String(u.id) === String(reqLot))) {
+            deepLinkUnitId = reqLot;
+          }
+          initialDeepLinkHandled = true;
+        }
+        const hasTargetedSearch = Boolean(
+          (document.getElementById('searchInput')?.value || '').trim() ||
+          document.getElementById('filterLote')?.value
+        );
+        window.__CALCULAR_LOT_MAP__.setData(currentDev, allUnits, filtered, {
+          autoFocusSingle: hasTargetedSearch,
+          deepLinkUnitId
+        });
+        return;
+      }
+
+      if (mapContainer) mapContainer.style.display = 'none';
 
       if (!filtered.length) {
         gridContainer.style.display = 'none';
-        document.getElementById('unitsTableContainer').style.display = 'none';
+        tableContainer.style.display = 'none';
         emptyState.style.display = 'block';
         return;
       }
@@ -1524,7 +1627,7 @@
 
       if (currentViewMode === 'grid') {
         gridContainer.style.display = 'grid';
-        document.getElementById('unitsTableContainer').style.display = 'none';
+        tableContainer.style.display = 'none';
 
         gridContainer.innerHTML = filtered.map(u => {
           const disp = formatUnitDisplay(u, currentDev);
@@ -2664,16 +2767,19 @@
       };
     });
 
+    document.getElementById('btnViewMap').onclick = () => {
+      currentViewMode = 'map';
+      syncViewButtons();
+      renderFilteredUnits();
+    };
     document.getElementById('btnViewGrid').onclick = () => {
       currentViewMode = 'grid';
-      document.getElementById('btnViewGrid').classList.add('active');
-      document.getElementById('btnViewTable').classList.remove('active');
+      syncViewButtons();
       renderFilteredUnits();
     };
     document.getElementById('btnViewTable').onclick = () => {
       currentViewMode = 'table';
-      document.getElementById('btnViewTable').classList.add('active');
-      document.getElementById('btnViewGrid').classList.remove('active');
+      syncViewButtons();
       renderFilteredUnits();
     };
 
