@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
+const { handleLocalAiGateway } = require('./ai-local-gateway');
 
 const PORT = process.env.PORT || 8787;
 const BASE_DIR = __dirname;
@@ -123,6 +124,11 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && pathname === '/api/map-import/analyze-raster') {
     handleLocalRasterOcrApi(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/ai-gateway') {
+    handleLocalAiGateway(req, res);
     return;
   }
 
