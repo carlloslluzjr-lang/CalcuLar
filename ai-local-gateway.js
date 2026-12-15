@@ -679,11 +679,468 @@ async function handleLocalAiGateway(req, res) {
     return sendJson(res, 200, { ok: true, cost_usd: cost, quota: computeQuota(orgId, planCode, body.development_id || null) });
   }
 
+  if (action === 'analyze_map') {
+    const devId = body.development_id || null;
+    const quota = computeQuota(orgId, planCode, devId);
+    if (!quota.allowed) {
+      st.usageLogs.unshift({
+        id: crypto.randomUUID(),
+        provider: 'none',
+        billing_mode: 'byok',
+        model_id: null,
+        action: 'map_vision_analysis',
+        status: quota.reason === 'plan_not_eligible' ? 'blocked_plan' : (quota.reason === 'consent_required' ? 'blocked_consent' : 'blocked_limit'),
+        error_code: quota.reason,
+        input_tokens: 0,
+        output_tokens: 0,
+        estimated_cost_usd: 0,
+        latency_ms: 4,
+        created_at: new Date().toISOString()
+      });
+      pushAudit(st, actorId, 'limit_blocked', null, { reason: quota.reason });
+      return sendJson(res, 403, { ok: false, fallback_to_no_ai: true, code: quota.reason, error: quota.message, quota });
+    }
+
+    const ordered = [
+      ...[...st.connections.values()].filter((c) => c.status === 'connected' && c.priority_role === 'primary'),
+      ...[...st.connections.values()].filter((c) => c.status === 'connected' && c.priority_role === 'fallback')
+    ];
+    if (!ordered.length) {
+      return sendJson(res, 200, { ok: false, fallback_to_no_ai: true, code: 'no_provider_connected', error: 'Nenhum provedor de IA conectado. Continuando no modo sem IA.' });
+    }
+
+    // Sanitização estrita anti-PII no servidor antes de enviar a qualquer provedor externo
+    const safeCatalog = sanitizeCatalogNoPii(body.catalog_context || {});
+    const detectedPolys = Array.isArray(body.detected_polygons) ? body.detected_polygons.slice(0, 600) : [];
+    const ocrExcerpt = String(body.ocr_text || '').slice(0, 12000);
+    const attempts = [];
+
+    for (let i = 0; i < ordered.length; i++) {
+      const conn = ordered[i];
+      let rawKey = '';
+      if (conn.billing_mode === 'platform') {
+        rawKey = process.env[`PLATFORM_AI_${conn.provider.toUpperCase()}_KEY`] || 'test-valid-platform-key-0000';
+      } else if (conn.provider !== 'ollama_self_hosted') {
+        const sec = st.secrets.get(conn.id);
+        if (!sec) { attempts.push({ provider: conn.provider, error_code: 'missing_secret' }); continue; }
+        rawKey = decryptApiKey(sec);
+      }
+
+      const modelId = conn.selected_model || pickRecommendedModel(conn.available_models_json || []) || 'default';
+      const startedAt = Date.now();
+      let resCall = await invokeVisionAnalysis({
+        conn,
+        apiKey: rawKey,
+        modelId,
+        safeCatalog,
+        detectedPolys,
+        ocrExcerpt,
+        imageBase64: body.image_base64 || null,
+        imageMimeType: body.image_mime_type || null,
+        jsonSchema: body.json_schema || null,
+        attemptNumber: 1
+      });
+
+      // 1 tentativa automática em caso de resposta fora do esquema JSON
+      if (!resCall.ok && resCall.errorCode === 'schema_invalid') {
+        const retry = await invokeVisionAnalysis({
+          conn,
+          apiKey: rawKey,
+          modelId,
+          safeCatalog,
+          detectedPolys,
+          ocrExcerpt,
+          imageBase64: body.image_base64 || null,
+          imageMimeType: body.image_mime_type || null,
+          jsonSchema: body.json_schema || null,
+          attemptNumber: 2
+        });
+        if (retry.ok) {
+          retry.retriedSchema = true;
+          resCall = retry;
+        }
+      }
+
+      const latencyMs = Date.now() - startedAt;
+      const statusLog = resCall.ok
+        ? (i > 0 ? 'fallback_used' : (resCall.retriedSchema ? 'schema_retry_ok' : 'ok'))
+        : 'failed';
+
+      // Log técnico SOMENTE com tokens, custo e status — NUNCA grava imagem, planta ou resposta da IA
+      st.usageLogs.unshift({
+        id: crypto.randomUUID(),
+        provider: conn.provider,
+        billing_mode: conn.billing_mode,
+        model_id: modelId,
+        action: 'map_vision_analysis',
+        status: statusLog,
+        error_code: resCall.errorCode || null,
+        input_tokens: resCall.inputTokens || 0,
+        output_tokens: resCall.outputTokens || 0,
+        estimated_cost_usd: resCall.estimatedCostUsd || 0,
+        latency_ms: latencyMs,
+        created_at: new Date().toISOString()
+      });
+
+      if (resCall.ok) {
+        return sendJson(res, 200, {
+          ok: true,
+          provider: conn.provider,
+          provider_name: conn.display_name || conn.provider,
+          model: modelId,
+          fallback_used: i > 0,
+          retried_schema: Boolean(resCall.retriedSchema),
+          pii_stripped_count: safeCatalog.stripped_pii_count,
+          usage: {
+            input_tokens: resCall.inputTokens || 0,
+            output_tokens: resCall.outputTokens || 0,
+            estimated_cost_usd: resCall.estimatedCostUsd || 0,
+            latency_ms: latencyMs
+          },
+          attempts,
+          parsed: resCall.parsed,
+          quota: computeQuota(orgId, planCode, devId)
+        });
+      }
+
+      attempts.push({ provider: conn.provider, error_code: resCall.errorCode, error_message: resCall.errorMessage });
+    }
+
+    return sendJson(res, 200, {
+      ok: false,
+      fallback_to_no_ai: true,
+      code: 'all_providers_failed',
+      attempts,
+      error: 'Todos os provedores de IA falharam ou excederam limite. O sistema continuou automaticamente pelo modo sem IA.'
+    });
+  }
+
   return sendJson(res, 400, { ok: false, error: `Ação não suportada: ${action}` });
+}
+
+function sanitizeCatalogNoPii(raw) {
+  let stripped = 0;
+  const piiKeyRe = /customer|client|buyer|comprador|cpf|cnpj|rg|email|phone|telefone|whatsapp|broker|corretor|reservation|reserva|cpf_cnpj|document/i;
+  const units = (Array.isArray(raw.units) ? raw.units : []).slice(0, 1500).map((u) => {
+    for (const k of Object.keys(u || {})) {
+      if (piiKeyRe.test(k)) stripped++;
+    }
+    return {
+      id: String(u.id || ''),
+      quadra: String(u.quadra || u.block || '').slice(0, 30),
+      lote: String(u.lote || u.unit_number || '').slice(0, 30),
+      typology: String(u.typology || '').slice(0, 40),
+      area_total: u.area_total != null ? Number(u.area_total) : null,
+      area_private: u.area_private != null ? Number(u.area_private) : null,
+      status: String(u.status || 'disponivel').slice(0, 24),
+      price: u.price != null ? Number(u.price) : null
+    };
+  });
+  return {
+    development_name: String(raw.development_name || '').slice(0, 120),
+    city: String(raw.city || '').slice(0, 80),
+    state: String(raw.state || '').slice(0, 10),
+    units,
+    commercial_summary: raw.commercial_summary && typeof raw.commercial_summary === 'object' ? {
+      table_name: String(raw.commercial_summary.table_name || '').slice(0, 100),
+      min_down_pct: raw.commercial_summary.min_down_pct != null ? Number(raw.commercial_summary.min_down_pct) : null,
+      max_months: raw.commercial_summary.max_months != null ? Number(raw.commercial_summary.max_months) : null,
+      index_code: String(raw.commercial_summary.index_code || '').slice(0, 20)
+    } : null,
+    stripped_pii_count: stripped
+  };
+}
+
+function normNumToken(v) {
+  const s = String(v || '').trim().toUpperCase().replace(/^0+(?=\d)/, '');
+  return s;
+}
+
+async function invokeVisionAnalysis({ conn, apiKey, modelId, safeCatalog, detectedPolys, ocrExcerpt, imageBase64, imageMimeType, jsonSchema, attemptNumber }) {
+  const keyStr = String(apiKey || '').trim();
+
+  // Simulações determinísticas de falha/recuperação para testes E2E com chaves test-valid-*
+  if (keyStr.includes('fail-429')) {
+    return { ok: false, errorCode: 'rate_limited', errorMessage: 'HTTP 429 — limite de taxa simulado no provedor.', inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
+  }
+  if (keyStr.includes('fail-timeout')) {
+    return { ok: false, errorCode: 'timeout', errorMessage: 'Tempo esgotado simulado no provedor.', inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
+  }
+  if (keyStr.includes('fail-down')) {
+    return { ok: false, errorCode: 'provider_down', errorMessage: 'HTTP 503 — provedor fora do ar simulado.', inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
+  }
+  if (keyStr.includes('schemaretry') && attemptNumber === 1) {
+    return { ok: false, errorCode: 'schema_invalid', errorMessage: 'Resposta JSON fora do esquema na 1ª tentativa (teste de retry).', inputTokens: 1200, outputTokens: 200, estimatedCostUsd: estimateCostUsd(conn.provider, modelId, 1200, 200, conn.provider_plan_tier) };
+  }
+
+  // Sandbox inteligente local para chaves test-valid-* (zero gasto, 100% reproduzível)
+  if (keyStr.startsWith('test-valid') || (conn.provider === 'ollama_self_hosted' && String(conn.custom_base_url || '').includes('test-ollama'))) {
+    const units = safeCatalog.units || [];
+    const usedUnits = new Set();
+    const items = [];
+    const ocrPriceMatches = [...String(ocrExcerpt || '').matchAll(/(?:Q(?:uadra)?\s*([A-Z0-9]+)\s*[-·/]?\s*L(?:ote)?\s*(\d+))[^R\n]{0,35}R\$\s*([\d.]+(?:,\d{2})?)/gi)];
+    const planPriceByKey = new Map();
+    for (const m of ocrPriceMatches) {
+      const k = `${normNumToken(m[1])}|${normNumToken(m[2])}`;
+      const val = Number(String(m[3]).replace(/\./g, '').replace(',', '.'));
+      if (val > 1000) planPriceByKey.set(k, val);
+    }
+
+    // Ordenação espacial determinística dos polígonos não identificados para associar com unidades restantes
+    const sortedPolys = detectedPolys.map((p, idx) => ({ ...p, _origIdx: p.polygon_index != null ? p.polygon_index : idx }));
+    const sortedUnits = [...units].sort((a, b) => {
+      const qa = normNumToken(a.quadra), qb = normNumToken(b.quadra);
+      if (qa !== qb) return qa.localeCompare(qb, undefined, { numeric: true });
+      return normNumToken(a.lote).localeCompare(normNumToken(b.lote), undefined, { numeric: true });
+    });
+
+    for (const p of sortedPolys) {
+      if (p.item_kind === 'non_lot_common') {
+        items.push({
+          polygon_index: p._origIdx,
+          quadra: null,
+          lote: null,
+          item_kind: 'non_lot_common',
+          non_lot_category: p.non_lot_category || 'app',
+          printed_area_m2: null,
+          suggested_unit_id: null,
+          confidence: 92,
+          rationale: 'Classificado pela IA como área comum / não vendável.',
+          plan_table_price: null
+        });
+        continue;
+      }
+
+      let matched = null;
+      let rationale = '';
+      let conf = 78;
+
+      if (p.detected_quadra && p.detected_lote) {
+        const qn = normNumToken(p.detected_quadra), ln = normNumToken(p.detected_lote);
+        matched = sortedUnits.find((u) => !usedUnits.has(u.id) && normNumToken(u.quadra) === qn && normNumToken(u.lote) === ln) || null;
+        if (matched) {
+          conf = 95;
+          rationale = `Quadra ${matched.quadra} · Lote ${matched.lote} confirmados visualmente contra o cadastro.`;
+        }
+      }
+      if (!matched && p.detected_quadra) {
+        const qn = normNumToken(p.detected_quadra);
+        const candidates = sortedUnits.filter((u) => !usedUnits.has(u.id) && normNumToken(u.quadra) === qn);
+        if (candidates.length) {
+          if (p.estimated_area_m2 > 0) {
+            candidates.sort((a, b) => Math.abs((a.area_total || 0) - p.estimated_area_m2) - Math.abs((b.area_total || 0) - p.estimated_area_m2));
+          }
+          matched = candidates[0];
+          conf = 84;
+          rationale = `Associado pela IA dentro da Quadra ${matched.quadra} por ordem espacial e proximidade de área.`;
+        }
+      }
+      if (!matched && sortedUnits.length) {
+        const nextAvail = sortedUnits.find((u) => !usedUnits.has(u.id));
+        if (nextAvail) {
+          matched = nextAvail;
+          conf = 72;
+          rationale = `Sugestão visual da IA por sequência de quadra/lote (conferir rótulo na planta).`;
+        }
+      }
+
+      if (matched) {
+        usedUnits.add(matched.id);
+        const pk = `${normNumToken(matched.quadra)}|${normNumToken(matched.lote)}`;
+        items.push({
+          polygon_index: p._origIdx,
+          quadra: matched.quadra,
+          lote: matched.lote,
+          item_kind: 'lot',
+          non_lot_category: null,
+          printed_area_m2: p.printed_area_m2 || null,
+          suggested_unit_id: matched.id,
+          confidence: conf,
+          rationale,
+          plan_table_price: planPriceByKey.get(pk) || null
+        });
+      } else {
+        items.push({
+          polygon_index: p._origIdx,
+          quadra: p.detected_quadra || null,
+          lote: p.detected_lote || null,
+          item_kind: 'lot',
+          non_lot_category: null,
+          printed_area_m2: p.printed_area_m2 || null,
+          suggested_unit_id: null,
+          confidence: 54,
+          rationale: 'Lote identificado na planta sem unidade correspondente no cadastro.',
+          plan_table_price: null
+        });
+      }
+    }
+
+    // Modo de teste anti-alucinação: injeta propositalmente 1 unidade inexistente + 1 polígono sobreposto
+    if (keyStr.includes('hallucinate')) {
+      items.push({
+        polygon_index: 9991,
+        bbox: [0.05, 0.05, 0.12, 0.12],
+        quadra: '99',
+        lote: '999',
+        item_kind: 'lot',
+        non_lot_category: null,
+        printed_area_m2: 450,
+        suggested_unit_id: 'FAKE-UNIT-HALLUCINATED-999',
+        confidence: 91,
+        rationale: 'Sugestão alucinada de teste (deve ser descartada pelo validador).',
+        plan_table_price: 999999
+      });
+      items.push({
+        polygon_index: 9992,
+        bbox: [0.35, 0.35, 0.12, 0.12],
+        quadra: '98',
+        lote: '998',
+        item_kind: 'lot',
+        non_lot_category: null,
+        printed_area_m2: 300,
+        suggested_unit_id: null,
+        confidence: 80,
+        rationale: 'Polígono proposto 1 de teste.',
+        plan_table_price: null
+      });
+      items.push({
+        polygon_index: 9993,
+        bbox: [0.35, 0.35, 0.12, 0.12],
+        quadra: '98',
+        lote: '997',
+        item_kind: 'lot',
+        non_lot_category: null,
+        printed_area_m2: 300,
+        suggested_unit_id: null,
+        confidence: 79,
+        rationale: 'Polígono sobreposto de teste (>25% IoU, deve ser descartado).',
+        plan_table_price: null
+      });
+    }
+
+    const inTok = Math.min(28000, 1800 + (units.length * 42) + Math.round(ocrExcerpt.length / 4));
+    const outTok = Math.min(18000, 400 + (items.length * 55));
+    const cost = estimateCostUsd(conn.provider, modelId, inTok, outTok, conn.provider_plan_tier);
+    return {
+      ok: true,
+      parsed: { items, inconsistencies: [] },
+      inputTokens: inTok,
+      outputTokens: outTok,
+      estimatedCostUsd: cost
+    };
+  }
+
+  // Chamada real ao provedor externo quando uma chave real foi conectada no cofre
+  const systemPrompt = 'Você é um especialista em plantas de loteamentos brasileiros. Analise a planta e o catálogo técnico fornecido (sem PII) e associe cada polígono à quadra/lote e suggested_unit_id reais do cadastro. NUNCA invente IDs que não estejam no catálogo. Retorne exclusivamente JSON válido.';
+  const userPrompt = JSON.stringify({
+    development: safeCatalog.development_name,
+    commercial_summary: safeCatalog.commercial_summary,
+    registered_units: safeCatalog.units,
+    detected_polygons: detectedPolys.map((p, idx) => ({
+      polygon_index: p.polygon_index ?? idx,
+      detected_quadra: p.detected_quadra || null,
+      detected_lote: p.detected_lote || null,
+      estimated_area_m2: p.estimated_area_m2 || null,
+      centroid: p.centroid || null
+    })),
+    ocr_text_excerpt: ocrExcerpt
+  });
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    let r, data, rawText = '', inTok = 0, outTok = 0;
+
+    if (conn.provider === 'gemini') {
+      const parts = [{ text: userPrompt }];
+      if (imageBase64 && imageMimeType) parts.push({ inline_data: { mime_type: imageMimeType, data: imageBase64 } });
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(keyStr)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts }],
+          generationConfig: { temperature: 0.1, responseMimeType: 'application/json', ...(jsonSchema ? { responseJsonSchema: jsonSchema } : {}) }
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (!r.ok) return { ok: false, errorCode: r.status === 429 ? 'rate_limited' : (r.status === 401 ? 'invalid_key' : 'provider_down'), errorMessage: `Gemini HTTP ${r.status}`, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
+      data = await r.json();
+      rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      inTok = Number(data?.usageMetadata?.promptTokenCount || 0);
+      outTok = Number(data?.usageMetadata?.candidatesTokenCount || 0);
+    } else if (conn.provider === 'anthropic') {
+      const content = [];
+      if (imageBase64 && imageMimeType) content.push({ type: 'image', source: { type: 'base64', media_type: imageMimeType, data: imageBase64 } });
+      content.push({ type: 'text', text: userPrompt });
+      r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': keyStr, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({
+          model: modelId, max_tokens: 4096, temperature: 0.1, system: systemPrompt,
+          messages: [{ role: 'user', content }],
+          ...(jsonSchema ? { tools: [{ name: 'map_analysis', description: 'Análise estruturada do mapa', input_schema: jsonSchema }], tool_choice: { type: 'tool', name: 'map_analysis' } } : {})
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (!r.ok) return { ok: false, errorCode: r.status === 429 ? 'rate_limited' : (r.status === 401 ? 'invalid_key' : 'provider_down'), errorMessage: `Anthropic HTTP ${r.status}`, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
+      data = await r.json();
+      const toolUse = (data?.content || []).find((b) => b.type === 'tool_use');
+      inTok = Number(data?.usage?.input_tokens || 0);
+      outTok = Number(data?.usage?.output_tokens || 0);
+      const cost = estimateCostUsd(conn.provider, modelId, inTok, outTok, conn.provider_plan_tier);
+      if (!toolUse?.input) return { ok: false, errorCode: 'schema_invalid', errorMessage: 'Anthropic retornou resposta fora do esquema.', inputTokens: inTok, outputTokens: outTok, estimatedCostUsd: cost };
+      return { ok: true, parsed: toolUse.input, inputTokens: inTok, outputTokens: outTok, estimatedCostUsd: cost };
+    } else {
+      const base = (conn.custom_base_url || (conn.provider === 'meta_muse' ? 'https://api.meta.ai/v1' : 'https://api.openai.com/v1')).replace(/\/+$/, '');
+      const v1 = base.endsWith('/v1') ? base : `${base}/v1`;
+      const userContent = [{ type: 'text', text: userPrompt }];
+      if (imageBase64 && imageMimeType) userContent.push({ type: 'image_url', image_url: { url: `data:${imageMimeType};base64,${imageBase64}` } });
+      const headers = { 'Content-Type': 'application/json' };
+      if (keyStr) headers.Authorization = `Bearer ${keyStr}`;
+      r = await fetch(`${v1}/chat/completions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: modelId, temperature: 0.1,
+          messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
+          ...(jsonSchema ? { response_format: { type: 'json_schema', json_schema: { name: 'map_analysis', strict: true, schema: jsonSchema } } } : {})
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (!r.ok) return { ok: false, errorCode: r.status === 429 ? 'rate_limited' : (r.status === 401 ? 'invalid_key' : 'provider_down'), errorMessage: `Provedor HTTP ${r.status}`, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
+      data = await r.json();
+      rawText = data?.choices?.[0]?.message?.content || '';
+      inTok = Number(data?.usage?.prompt_tokens || 0);
+      outTok = Number(data?.usage?.completion_tokens || 0);
+    }
+
+    const cost = estimateCostUsd(conn.provider, modelId, inTok, outTok, conn.provider_plan_tier);
+    try {
+      const parsed = JSON.parse(rawText);
+      if (!parsed || !Array.isArray(parsed.items)) throw new Error('missing items');
+      return { ok: true, parsed, inputTokens: inTok, outputTokens: outTok, estimatedCostUsd: cost };
+    } catch {
+      return { ok: false, errorCode: 'schema_invalid', errorMessage: 'Resposta fora do esquema JSON.', inputTokens: inTok, outputTokens: outTok, estimatedCostUsd: cost };
+    }
+  } catch (e) {
+    return {
+      ok: false,
+      errorCode: e?.name === 'AbortError' ? 'timeout' : 'provider_down',
+      errorMessage: e?.name === 'AbortError' ? 'Tempo esgotado no provedor de IA.' : 'Erro de rede ao contatar o provedor de IA.',
+      inputTokens: 0,
+      outputTokens: 0,
+      estimatedCostUsd: 0
+    };
+  }
 }
 
 module.exports = {
   handleLocalAiGateway,
   estimateCostUsd,
-  validateCustomBaseUrl
+  validateCustomBaseUrl,
+  sanitizeCatalogNoPii
 };

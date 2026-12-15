@@ -148,6 +148,17 @@
                 </div>
               </div>
 
+              <div id="lmrAiOptionBox" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid rgba(37,99,235,0.28);border-radius:12px;background:rgba(239,246,255,0.55)">
+                <div style="flex:1;min-width:240px">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:700">
+                    <input type="checkbox" id="lmrUseAiChk" disabled>
+                    <span>✨ Usar Inteligência Artificial na identificação do mapa</span>
+                  </label>
+                  <div id="lmrAiOptionStatus" style="font-size:11.5px;color:#475569;margin-top:3px">Verificando provedor de IA conectado e consentimento LGPD...</div>
+                </div>
+                <button type="button" class="lmr-btn" id="lmrBtnOpenAiConfig">⚙ Configurar IA</button>
+              </div>
+
               <div class="lmr-progress-box" id="lmrProgressBox" role="status" aria-live="polite">
                 <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:#1e40af">
                   <span id="lmrProgressText">Iniciando...</span>
@@ -199,6 +210,7 @@
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="diff" id="lmrBtnFilterDiff" style="display:none">🔀 Diferenças</button>
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="common">Áreas comuns</button>
                   </div>
+                  <div id="lmrAiReportBanner" style="display:none;padding:8px 10px;border-radius:8px;background:#f5f3ff;border:1px solid #c4b5fd;color:#4c1d95;font-size:11.5px;line-height:1.45"></div>
                   <div id="lmrDiffBanner" style="display:none;padding:7px 9px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:11px;line-height:1.4"></div>
                   <div id="lmrPendenciesBanner" style="display:none;padding:7px 9px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:11px;line-height:1.4"></div>
                 </div>
@@ -258,6 +270,11 @@
 
       document.getElementById('lmrBtnStartAnalyze').onclick = () => this.runAnalysis();
       document.getElementById('lmrBtnBatchApprove').onclick = () => this.batchApproveHighConfidence();
+      document.getElementById('lmrBtnOpenAiConfig')?.addEventListener('click', () => {
+        this.close();
+        window.__CALCULAR_AI_INTEGRATIONS__?.openAiTab?.();
+      });
+      this.refreshAiAvailability();
       document.getElementById('lmrBtnDiscard').onclick = () => this.discardImport();
       document.getElementById('lmrBtnBackUpload').onclick = () => this.showUploadView();
       document.getElementById('lmrBtnConfirmPublish').onclick = () => this.confirmAndPublish();
@@ -420,6 +437,89 @@
       document.getElementById('lmrReviewStage').classList.remove('show');
     }
 
+    async refreshAiAvailability() {
+      const chk = document.getElementById('lmrUseAiChk');
+      const statusEl = document.getElementById('lmrAiOptionStatus');
+      if (!chk || !statusEl) return;
+      if (!window.__CALCULAR_AI_INTEGRATIONS__?.callAiGateway) {
+        chk.disabled = true;
+        chk.checked = false;
+        statusEl.textContent = 'Módulo de IA indisponível neste modo. A importação seguirá pelo modo sem IA.';
+        return;
+      }
+      try {
+        const st = await window.__CALCULAR_AI_INTEGRATIONS__.callAiGateway('get_state', { development_id: this.dev?.id });
+        if (!st?.ok) {
+          chk.disabled = true;
+          chk.checked = false;
+          statusEl.textContent = 'Servidor de IA indisponível — a importação seguirá normalmente no modo sem IA.';
+          return;
+        }
+        const conns = Array.isArray(st.connections) ? st.connections : [];
+        const primary = conns.find((c) => c.status === 'connected' && c.priority_role === 'primary');
+        const fallback = conns.find((c) => c.status === 'connected' && c.priority_role === 'fallback');
+        const quota = st.quota || {};
+
+        if (quota.reason === 'plan_not_eligible') {
+          chk.disabled = true;
+          chk.checked = false;
+          statusEl.textContent = 'Disponível a partir do plano Imobiliárias, Incorporadoras e Loteadoras. O modo sem IA continua ativo.';
+          return;
+        }
+        if (quota.reason === 'development_disabled') {
+          chk.disabled = true;
+          chk.checked = false;
+          statusEl.textContent = 'IA desativada para este empreendimento nas configurações. Usando modo sem IA.';
+          return;
+        }
+        if (quota.reason === 'consent_required') {
+          chk.disabled = true;
+          chk.checked = false;
+          statusEl.textContent = 'Consentimento LGPD pendente — clique em "Configurar IA" para aceitar antes de usar. O modo sem IA funciona normalmente.';
+          return;
+        }
+        if (!primary) {
+          chk.disabled = true;
+          chk.checked = false;
+          statusEl.textContent = 'Nenhum provedor de IA conectado ainda. Conecte em "Configurar IA" ou importe no modo sem IA.';
+          return;
+        }
+        if (!quota.allowed) {
+          chk.disabled = true;
+          chk.checked = false;
+          statusEl.textContent = `${quota.message || 'Limite mensal de IA atingido.'} A importação continuará pelo modo sem IA.`;
+          return;
+        }
+        chk.disabled = false;
+        chk.checked = true;
+        statusEl.innerHTML = `Pronto: <b>1º ${esc(primary.display_name || primary.provider)}</b> (${esc(primary.selected_model || 'auto')})${fallback ? ` → <b>2º ${esc(fallback.display_name || fallback.provider)}</b>` : ''} → <b>3º Modo sem IA</b>. Envia apenas planta e cadastro técnico (zero PII).`;
+      } catch {
+        chk.disabled = true;
+        chk.checked = false;
+        statusEl.textContent = 'Não foi possível verificar a IA agora. Modo sem IA permanece disponível.';
+      }
+    }
+
+    async readImageBase64ForAi(file, baseProposal) {
+      try {
+        if (baseProposal?.base_image_data_url && String(baseProposal.base_image_data_url).startsWith('data:image/')) {
+          const [meta, b64] = String(baseProposal.base_image_data_url).split(',');
+          const mime = (meta.match(/data:(image\/[a-z+]+);base64/i) || [])[1] || 'image/jpeg';
+          return { base64: b64, mime };
+        }
+        if (file && /^image\/(png|jpeg|jpg|webp)$/i.test(file.type || '')) {
+          const buf = await file.arrayBuffer();
+          if (buf.byteLength <= 10 * 1024 * 1024) {
+            let bin = '';
+            const bytes = new Uint8Array(buf);
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return { base64: btoa(bin), mime: file.type === 'image/jpg' ? 'image/jpeg' : file.type };
+          }
+        }
+      } catch {}
+      return { base64: null, mime: null };
+    }
+
     async runAnalysis() {
       if (!this.selectedMapFile || !window.__CALCULAR_MAP_AUTO_IMPORT__) return;
       const errBox = document.getElementById('lmrUploadError');
@@ -427,8 +527,16 @@
       errBox.style.display = 'none';
       progBox.classList.add('show');
 
+      const setProg = (pct, text) => {
+        document.getElementById('lmrProgressPct').textContent = `${pct}%`;
+        document.getElementById('lmrProgressFill').style.width = `${pct}%`;
+        document.getElementById('lmrProgressText').textContent = text;
+      };
+
       try {
         const refAreaVal = parseFloat(document.getElementById('lmrRefAreaInput')?.value || '0');
+        const useAi = Boolean(document.getElementById('lmrUseAiChk')?.checked && !document.getElementById('lmrUseAiChk')?.disabled);
+
         const res = await window.__CALCULAR_MAP_AUTO_IMPORT__.analyzeMapImport({
           file: this.selectedMapFile,
           spreadsheetFile: this.selectedSheetFile,
@@ -437,17 +545,83 @@
           units: this.units,
           commercialTerms: this.commercialTerms,
           referenceLotAreaM2: isFinite(refAreaVal) && refAreaVal >= 20 ? refAreaVal : null,
-          onProgress: (pct, text) => {
-            document.getElementById('lmrProgressPct').textContent = `${pct}%`;
-            document.getElementById('lmrProgressFill').style.width = `${pct}%`;
-            document.getElementById('lmrProgressText').textContent = text;
-          }
+          onProgress: (pct, text) => setProg(useAi ? Math.min(75, Math.round(pct * 0.75)) : pct, text)
         });
 
         if (!res.ok) {
           errBox.textContent = res.error || 'Falha ao analisar o arquivo.';
           errBox.style.display = 'block';
           return;
+        }
+
+        // Enriquecimento de condições comerciais e origens mesmo no modo sem IA
+        const matcher = window.__CALCULAR_MAP_AI_MATCHER__;
+        if (matcher) {
+          const unitById = new Map((this.units || []).map((u) => [String(u.id), u]));
+          for (const it of (res.items || [])) {
+            if (!it.data_origins) {
+              it.data_origins = {
+                label: it.raw_label ? 'planta (OCR)' : (it.suggested_unit_id ? 'cadastro' : 'planta (OCR)'),
+                area: it.printed_area_m2 ? 'planta (OCR)' : (it.suggested_unit_id ? 'cadastro' : 'planta (OCR)'),
+                price: (it.price_source === 'unidade_cadastrada' || it.price_source === 'tabela_regras')
+                  ? 'cadastro'
+                  : (it.price_source === 'quadro_planta_sugestao' ? 'planta (OCR)' : (it.price_source === 'planilha' ? 'planilha' : 'sem_valor'))
+              };
+            }
+            const linked = it.suggested_unit_id ? unitById.get(String(it.suggested_unit_id)) : null;
+            if (linked && !it.payment_conditions_snippet) {
+              it.payment_conditions_snippet = matcher.computePaymentConditionsSnippet(linked, this.dev, this.commercialTerms, this.org);
+            }
+          }
+        }
+
+        // Camada opcional de IA no servidor + validação determinística anti-alucinação
+        if (useAi && matcher && window.__CALCULAR_AI_INTEGRATIONS__?.callAiGateway) {
+          setProg(82, 'Enviando planta e contexto técnico (sem PII) ao provedor de IA...');
+          const safeCatalog = matcher.buildZeroPiiCatalogPayload(this.dev, this.units, this.commercialTerms);
+          const imgPayload = await this.readImageBase64ForAi(this.selectedMapFile, res);
+          const detectedPolys = (res.items || []).map((it, idx) => ({
+            polygon_index: idx,
+            item_kind: it.item_kind,
+            non_lot_category: it.non_lot_category || null,
+            detected_quadra: it.detected_quadra || null,
+            detected_lote: it.detected_lote || null,
+            estimated_area_m2: it.estimated_area_m2 || null,
+            printed_area_m2: it.printed_area_m2 || null,
+            centroid: [it.centroid_x || 0, it.centroid_y || 0]
+          }));
+
+          const aiResp = await window.__CALCULAR_AI_INTEGRATIONS__.callAiGateway('analyze_map', {
+            development_id: this.dev?.id,
+            catalog_context: safeCatalog,
+            detected_polygons: detectedPolys,
+            ocr_text: res.ocr_full_text || '',
+            image_base64: imgPayload.base64,
+            image_mime_type: imgPayload.mime,
+            json_schema: matcher.getMapVisionJsonSchema()
+          });
+
+          if (aiResp?.ok && aiResp.parsed) {
+            setProg(95, 'Validando sugestões da IA contra o cadastro (anti-alucinação)...');
+            matcher.validateAndMergeAiSuggestions({
+              baseProposal: res,
+              aiParsed: aiResp.parsed,
+              units: this.units,
+              dev: this.dev,
+              org: this.org,
+              commercialTerms: this.commercialTerms,
+              aiMeta: aiResp
+            });
+          } else {
+            // Fallback seguro: NUNCA trava a importação quando a IA falha ou estoura limite
+            res.ai_report = {
+              used: false,
+              fallback_to_no_ai: true,
+              fallback_reason: aiResp?.error || 'Provedor de IA indisponível no momento.',
+              attempts: aiResp?.attempts || []
+            };
+          }
+          setProg(100, 'Proposta pronta para revisão obrigatória.');
         }
 
         this.loadProposalIntoReview(res);
@@ -492,6 +666,45 @@
       const pubMap = this.getPublishedMapForDev();
       const diff = window.__CALCULAR_MAP_AUTO_IMPORT__.computeDiffAgainstPublished(this.proposal.items, pubMap);
       this.proposal.diff_vs_published = diff;
+
+      const aiBanner = document.getElementById('lmrAiReportBanner');
+      if (aiBanner) {
+        const rep = this.proposal.ai_report;
+        if (rep?.used) {
+          const costStr = 'US$ ' + Number(rep.usage?.estimated_cost_usd || 0).toFixed(4).replace('.', ',');
+          const discList = (rep.discarded_items || []).map((d) => `<li>🚫 ${esc(d.message)}</li>`).join('');
+          const incList = (rep.inconsistencies || []).map((inc) => `<li>⚠️ ${esc(inc.description)}</li>`).join('');
+          aiBanner.style.background = '#f5f3ff';
+          aiBanner.style.borderColor = '#c4b5fd';
+          aiBanner.style.color = '#4c1d95';
+          aiBanner.innerHTML = `
+            <div>
+              ✨ <strong>IA (${esc(rep.provider_name)} · ${esc(rep.model)})</strong>:
+              <b>${rep.validated_count}</b> sugestão(ões) validada(s) ·
+              <b>${rep.rejected_hallucinations}</b> alucinação(ões) descartada(s) ·
+              <b>${rep.rejected_overlaps}</b> sobreposição(ões) descartada(s) ·
+              Custo est.: <b>${costStr}</b>
+              ${rep.fallback_used ? ' · <span class="lmr-badge warn">Fallback p/ IA alternativa</span>' : ''}
+              ${rep.retried_schema ? ' · <span class="lmr-badge src">Retry JSON OK</span>' : ''}
+            </div>
+            ${(discList || incList) ? `
+              <details style="margin-top:5px">
+                <summary style="cursor:pointer;font-weight:700">Ver validações, descartes e inconsistências (${(rep.discarded_items?.length || 0) + (rep.inconsistencies?.length || 0)})</summary>
+                <ul style="margin:4px 0 0;padding-left:16px">${discList}${incList}</ul>
+              </details>
+            ` : ''}
+          `;
+          aiBanner.style.display = 'block';
+        } else if (rep?.fallback_to_no_ai) {
+          aiBanner.style.background = '#fffbeb';
+          aiBanner.style.borderColor = '#fcd34d';
+          aiBanner.style.color = '#92400e';
+          aiBanner.innerHTML = `⚠️ <strong>Fallback automático para Modo sem IA:</strong> ${esc(rep.fallback_reason || 'IA indisponível')}. A leitura determinística (vetorial/OCR) concluiu normalmente sem travar a importação.`;
+          aiBanner.style.display = 'block';
+        } else {
+          aiBanner.style.display = 'none';
+        }
+      }
 
       const diffPill = document.getElementById('lmrBtnFilterDiff');
       const diffBanner = document.getElementById('lmrDiffBanner');
@@ -652,6 +865,22 @@
           ? `<strong>${fmtCurrency(it.resolved_price)}</strong> <span class="lmr-badge src">${esc(it.price_source_detail)}</span>`
           : (!planDiffHtml ? `<span style="color:#64748b">Sem valor definido</span>` : '')) + planDiffHtml;
 
+        const orig = it.data_origins || {};
+        const originBadgesHtml = !isCommon ? `
+          <div style="display:flex;gap:4px;flex-wrap:wrap;font-size:10px">
+            ${orig.label ? `<span class="lmr-badge origin-${esc(orig.label.includes('IA') ? 'ai' : (orig.label.includes('OCR') ? 'ocr' : 'cad'))}">Rótulo: ${esc(orig.label)}</span>` : ''}
+            ${orig.price && orig.price !== 'sem_valor' ? `<span class="lmr-badge origin-${esc(orig.price.includes('IA') ? 'ai' : (orig.price.includes('OCR') ? 'ocr' : 'cad'))}">Valor: ${esc(orig.price)}</span>` : ''}
+          </div>
+        ` : '';
+
+        const condHtml = it.payment_conditions_snippet?.summary_text
+          ? `<div style="font-size:11px;color:#0f766e">💳 <b>Condições (cadastro):</b> ${esc(it.payment_conditions_snippet.summary_text)}</div>`
+          : '';
+
+        const aiRationaleHtml = it.ai_rationale
+          ? `<div style="font-size:11px;color:#5b21b6;background:#f5f3ff;border-radius:6px;padding:4px 7px">✨ <b>IA (sugestão):</b> ${esc(it.ai_rationale)}</div>`
+          : '';
+
         const unitOptions = this.units.map((u) => {
           const taken = usedUnitIds.has(String(u.id)) && String(it.suggested_unit_id) !== String(u.id);
           const q = u.quadra || u.block || '';
@@ -685,6 +914,9 @@
                 <span>Área: <b>${areaDisp ? `${areaDisp.toFixed(1)} m²` : '—'}</b>${unitArea ? ` · Cadastro: <b>${unitArea.toFixed(1)} m²</b>` : ''}${it.area_divergence_pct != null && Math.abs(it.area_divergence_pct) > 10 ? ` <b style="color:#b45309">(${it.area_divergence_pct > 0 ? '+' : ''}${it.area_divergence_pct}%)</b>` : ''}</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px">${priceBlock}</div>
+              ${condHtml}
+              ${originBadgesHtml}
+              ${aiRationaleHtml}
               ${!it.suggested_unit_id ? `
                 <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:#0f172a;cursor:pointer">
                   <input type="checkbox" data-toggle-draft="${esc(it.id)}" ${it.create_draft_unit ? 'checked' : ''}> Criar unidade em <b>rascunho</b> ao publicar

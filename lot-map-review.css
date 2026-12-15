@@ -343,6 +343,9 @@
 .lmr-badge.sem_vinculo { background: #f1f5f9; color: #334155; }
 .lmr-badge.src { background: #eff6ff; color: #1e40af; }
 .lmr-badge.warn { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; }
+.lmr-badge.origin-cad { background: #dcfce7; color: #166534; }
+.lmr-badge.origin-ocr { background: #e0f2fe; color: #075985; }
+.lmr-badge.origin-ai { background: #f3e8ff; color: #6b21a8; }
 
 .lmr-inline-row {
   display: grid;
