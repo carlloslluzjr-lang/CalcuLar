@@ -107,10 +107,18 @@
                 <div style="font-size:32px;margin-bottom:6px">🗺️</div>
                 <strong style="font-size:15px">Arraste o arquivo do mapa aqui ou clique para escolher</strong>
                 <div style="font-size:12.5px;color:#64748b;margin-top:6px">
-                  Vetoriais com detecção automática (Fase 2): <b>SVG, GeoJSON, KML, KMZ (incl. AutoCAD), Shapefile (.zip), DXF e PDF vetorial</b> · até 50 MB
+                  Formatos suportados: <b>Imagem (JPG, PNG, WEBP), SVG, GeoJSON, KML, KMZ (incl. AutoCAD), Shapefile (.zip), DXF e PDF vetorial</b> · até 50 MB
                 </div>
                 <input type="file" id="lmrMapFileInput" style="display:none" accept=".svg,.geojson,.json,.kml,.kmz,.zip,.dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp">
                 <div id="lmrChosenMapLabel" style="margin-top:10px;font-size:12.5px;font-weight:700;color:#1468d4"></div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 220px;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--surface-2,#f8fafc)">
+                <div>
+                  <strong style="font-size:13px">📐 Medida de referência para imagens sem escala (opcional)</strong>
+                  <div style="font-size:11.5px;color:#64748b;margin-top:2px">Para plantas em JPG/PNG/WEBP, informe a área típica de 1 lote (m²) — ex.: <b>1000</b> ou <b>250</b> — para estimar a área de todos os polígonos segmentados.</div>
+                </div>
+                <input type="number" id="lmrRefAreaInput" min="20" max="50000" step="1" placeholder="Ex.: 1000 m²" style="height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
               </div>
 
               <div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--surface-2,#f8fafc)">
@@ -264,12 +272,15 @@
       progBox.classList.add('show');
 
       try {
+        const refAreaVal = parseFloat(document.getElementById('lmrRefAreaInput')?.value || '0');
         const res = await window.__CALCULAR_MAP_AUTO_IMPORT__.analyzeMapImport({
           file: this.selectedMapFile,
           spreadsheetFile: this.selectedSheetFile,
           dev: this.dev,
+          org: this.org,
           units: this.units,
           commercialTerms: this.commercialTerms,
+          referenceLotAreaM2: isFinite(refAreaVal) && refAreaVal >= 20 ? refAreaVal : null,
           onProgress: (pct, text) => {
             document.getElementById('lmrProgressPct').textContent = `${pct}%`;
             document.getElementById('lmrProgressFill').style.width = `${pct}%`;
@@ -340,6 +351,9 @@
       if (summary.area_divergent_count > 0) pendLines.push(`${summary.area_divergent_count} divergência(s) de área (>10%)`);
       if (summary.pending_plan_price_suggestions > 0) pendLines.push(`${summary.pending_plan_price_suggestions} sugestão(ões) de preço da planta aguardando confirmação`);
       if (this.proposal.duplicates?.length) pendLines.push(`${this.proposal.duplicates.length} número(s) duplicado(s)`);
+      if (this.proposal.notices?.length) {
+        for (const n of this.proposal.notices) pendLines.push(n);
+      }
 
       const pendEl = document.getElementById('lmrPendenciesBanner');
       if (pendLines.length) {
@@ -370,14 +384,24 @@
         }
       }
       const isGeo = this.proposal.map_mode === 'georeferenced';
-      const w = 900, h = 580, pad = 34;
-      const spanX = Math.max(1e-7, maxX - minX), spanY = Math.max(1e-7, maxY - minY);
-      const sc = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
-      const ox = (w - spanX * sc) / 2, oy = (h - spanY * sc) / 2;
-      const proj = ([x, y]) => [ox + (x - minX) * sc, isGeo ? oy + (maxY - y) * sc : oy + (y - minY) * sc];
+      const hasRasterBg = Boolean(this.proposal.base_image_url);
+      let w = 900, h = 580, proj;
+      let bgMarkup = '';
+      if (hasRasterBg) {
+        w = this.proposal.canvas_width || 1600;
+        h = this.proposal.canvas_height || 900;
+        proj = ([x, y]) => [x, y];
+        bgMarkup = `<image href="${esc(this.proposal.base_image_url)}" x="0" y="0" width="${w}" height="${h}" opacity="0.72" preserveAspectRatio="xMidYMid meet"/>`;
+      } else {
+        const pad = 34;
+        const spanX = Math.max(1e-7, maxX - minX), spanY = Math.max(1e-7, maxY - minY);
+        const sc = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
+        const ox = (w - spanX * sc) / 2, oy = (h - spanY * sc) / 2;
+        proj = ([x, y]) => [ox + (x - minX) * sc, isGeo ? oy + (maxY - y) * sc : oy + (y - minY) * sc];
+      }
 
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      svg.innerHTML = items.map((it) => {
+      svg.innerHTML = bgMarkup + items.map((it) => {
         if (it.review_status === 'excluido') return '';
         const isCommon = it.item_kind === 'non_lot_common';
         const sty = isCommon ? CONF_COLORS.non_lot_common : (CONF_COLORS[it.confidence_level] || CONF_COLORS.sem_vinculo);
@@ -757,6 +781,26 @@
           area_divergence_pct: x.area_divergence_pct
         }));
 
+      let baseAssetKey = null;
+      if (this.proposal.source_file_blob && typeof indexedDB !== 'undefined') {
+        try {
+          const ext = (this.proposal.source_filename.split('.').pop() || 'jpg').toLowerCase();
+          baseAssetKey = `${this.org?.id || 'local'}/${this.dev.id}/${uuid()}.${ext}`;
+          const db = await new Promise((res, rej) => {
+            const rq = indexedDB.open('calcular_dev_maps_assets_v1', 1);
+            rq.onupgradeneeded = () => { if (!rq.result.objectStoreNames.contains('assets')) rq.result.createObjectStore('assets'); };
+            rq.onsuccess = () => res(rq.result);
+            rq.onerror = () => rej(rq.error);
+          });
+          await new Promise((res, rej) => {
+            const tx = db.transaction('assets', 'readwrite');
+            tx.objectStore('assets').put(this.proposal.source_file_blob, baseAssetKey);
+            tx.oncomplete = () => res(true);
+            tx.onerror = () => rej(tx.error);
+          });
+        } catch {}
+      }
+
       const newMapVer = {
         id: uuid(),
         organization_id: this.org?.id || null,
@@ -772,6 +816,8 @@
         scale_meters_per_unit: this.proposal.scale_meters_per_unit || null,
         rotation_deg: 0,
         base_opacity: 0.85,
+        base_asset_key: baseAssetKey,
+        base_original_filename: baseAssetKey ? this.proposal.source_filename : null,
         polygons: mapPolys,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()

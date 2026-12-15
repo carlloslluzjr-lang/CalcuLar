@@ -1255,7 +1255,7 @@
   // ---------------------------------------------------------------------------
   // 6. PIPELINE COMPLETO DE ANÁLISE (COM PROGRESSO POR ETAPA)
   // ---------------------------------------------------------------------------
-  async function analyzeMapImport({ file, spreadsheetFile = null, dev, units = [], commercialTerms = {}, onProgress = () => {} }) {
+  async function analyzeMapImport({ file, spreadsheetFile = null, dev, org = null, units = [], commercialTerms = {}, referenceLotAreaM2 = null, scaleMetersPerUnit = null, onProgress = () => {} }) {
     const t0 = performance.now();
     onProgress(10, 'Validando segurança e tipo real do arquivo...');
     const val = await validateUntrustedFile(file);
@@ -1283,18 +1283,44 @@
     } else if (val.format === 'pdf') {
       parsed = await parsePdfVectorAuto(val.buf);
       if (parsed.isScannedPdf) {
-        return { ok: false, isScannedPdf: true, format: 'pdf_scanned', error: parsed.errors[0] };
+        return {
+          ok: false,
+          isScannedPdf: true,
+          format: 'pdf_scanned',
+          error: 'PDF escaneado detectado (sem camada vetorial/texto). Exporte a página em imagem PNG/JPG de alta resolução ou envie pela Edge Function map-import-raster-api com OCR do servidor habilitado.'
+        };
       }
     } else if (val.format === 'image') {
-      return {
-        ok: false,
-        isRasterImage: true,
-        format: 'image',
-        error: 'Imagem raster (PNG/JPG/WEBP) detectada. A segmentação automática e OCR de imagens via API no servidor será ativada na Fase 3 (você ainda pode carregar esta imagem como planta-base no editor manual).'
-      };
+      if (typeof window !== 'undefined' && window.__CALCULAR_MAP_RASTER__) {
+        const rOut = await window.__CALCULAR_MAP_RASTER__.analyzeRasterPlan({
+          file,
+          dev,
+          org,
+          referenceLotAreaM2,
+          scaleMetersPerUnit,
+          onProgress
+        });
+        parsed = {
+          items: rOut.items || [],
+          errors: [],
+          notices: rOut.notices || [],
+          isGeo: false,
+          width: rOut.width || 1200,
+          height: rOut.height || 800,
+          scale_meters_per_unit: rOut.scaleMetersPerUnit || null,
+          base_image_url: rOut.baseImageUrl || null,
+          orientation_deg: rOut.orientationDeg || 0,
+          quadra_badges_count: (rOut.quadraBadges || []).length,
+          ocr_provider: rOut.ocrProvider || 'unconfigured',
+          ocr_words_count: rOut.ocrWordsCount || 0,
+          strategy: rOut.strategy
+        };
+      } else {
+        return { ok: false, isRasterImage: true, format: 'image', error: 'Motor de segmentação raster não carregado.' };
+      }
     }
 
-    onProgress(74, 'Cruzando lotes detectados com o cadastro e calculando valores...');
+    onProgress(84, 'Cruzando lotes detectados com o cadastro e calculando valores...');
     const matched = matchAndPriceProposal({
       parsedItems: parsed.items || [],
       units,
@@ -1315,12 +1341,19 @@
       source_format: val.format === 'pdf' ? 'pdf_vector' : val.format,
       source_filename: file.name,
       source_size_bytes: file.size,
+      source_file_blob: val.format === 'image' ? file : null,
       spreadsheet_filename: spreadsheetFile?.name || null,
       strategy_used: parsed.strategy,
       map_mode: parsed.isGeo ? 'georeferenced' : 'vector_plan',
       canvas_width: parsed.width || 1200,
       canvas_height: parsed.height || 800,
       scale_meters_per_unit: parsed.scale_meters_per_unit || null,
+      base_image_url: parsed.base_image_url || null,
+      orientation_deg: parsed.orientation_deg || 0,
+      quadra_badges_count: parsed.quadra_badges_count || 0,
+      ocr_provider: parsed.ocr_provider || null,
+      ocr_words_count: parsed.ocr_words_count || 0,
+      notices: parsed.notices || [],
       errors: parsed.errors || [],
       items: matched.items,
       duplicates: matched.duplicates,
