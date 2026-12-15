@@ -1,0 +1,824 @@
+/* ============================================================================
+ * CalcuLar — Fase 2: Tela de Importação Automática e Revisão por Confiança
+ *   - Upload drag-and-drop de mapa + planilha opcional de valores (desktop e mobile)
+ *   - Barra de progresso por etapa (validação -> extração -> vínculo -> valores)
+ *   - Mapa de revisão colorido por confiança (alta/média/baixa/sem vínculo/comum)
+ *   - Edição rápida in loco, aprovação em massa, split/merge, exclusão de áreas comuns
+ *   - Criação opcional de unidades faltantes em RASCUNHO sob confirmação explícita
+ *   - Publicação versionada sem sobrescrever versões anteriores e Descartar seguro
+ * ============================================================================ */
+(function () {
+  'use strict';
+
+  const IMPORTS_KEY = 'calcular_dev_map_imports_v1';
+  const MAPS_KEY = 'calcular_dev_maps_v1';
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function fmtCurrency(v) {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v) || 0);
+  }
+
+  function uuid() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    return 'rev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function readImports() {
+    try { const r = JSON.parse(localStorage.getItem(IMPORTS_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch { return []; }
+  }
+
+  function writeImports(list) {
+    localStorage.setItem(IMPORTS_KEY, JSON.stringify(list));
+  }
+
+  const CONF_COLORS = {
+    alta: { fill: '#dcfce7', stroke: '#16a34a', text: '#14532d', label: 'Alta' },
+    media: { fill: '#fef3c7', stroke: '#d97706', text: '#78350f', label: 'Média' },
+    baixa: { fill: '#fee2e2', stroke: '#dc2626', text: '#7f1d1d', label: 'Baixa' },
+    sem_vinculo: { fill: '#f1f5f9', stroke: '#64748b', text: '#334155', label: 'Sem vínculo' },
+    non_lot_common: { fill: '#e0f2fe', stroke: '#0284c7', text: '#075985', label: 'Área comum' }
+  };
+
+  class MapAutoImportReviewModal {
+    constructor(opts) {
+      this.dev = opts.dev;
+      this.org = opts.org;
+      this.user = opts.user || null;
+      this.units = opts.units || [];
+      this.commercialTerms = opts.commercialTerms || {};
+      this.canEdit = Boolean(opts.canEdit);
+      this.onPublished = opts.onPublished || (() => {});
+      this.onCreateDraftUnits = opts.onCreateDraftUnits || null;
+      this.onOpenManualEditor = opts.onOpenManualEditor || null;
+      this.toast = opts.toast || ((m) => alert(m));
+
+      this.proposal = null;
+      this.selectedItemId = null;
+      this.mergeSourceId = null;
+      this.activeFilter = 'all'; // 'all' | 'attention' | 'alta' | 'divergences' | 'common'
+      this.reviewStartedAt = null;
+      this.selectedMapFile = null;
+      this.selectedSheetFile = null;
+      this.overlayEl = null;
+    }
+
+    open() {
+      this.mount();
+    }
+
+    close() {
+      if (this.overlayEl) this.overlayEl.remove();
+      this.overlayEl = null;
+    }
+
+    mount() {
+      document.getElementById('lmrReviewOverlay')?.remove();
+      const ov = document.createElement('div');
+      ov.className = 'lmr-overlay';
+      ov.id = 'lmrReviewOverlay';
+      ov.innerHTML = `
+        <div class="lmr-modal" role="dialog" aria-modal="true" aria-label="Importação Automática e Revisão do Mapa">
+          <div class="lmr-header">
+            <div>
+              <h2>⚡ Importação Automática de Mapa — ${esc(this.dev.name)}</h2>
+              <p id="lmrHeaderSub">Envie o arquivo vetorial da planta (e planilha opcional) para detectar quadras, lotes, áreas e valores automaticamente.</p>
+            </div>
+            <div class="lmr-head-actions">
+              ${this.onOpenManualEditor ? '<button type="button" class="lmr-btn" id="lmrBtnOpenManual">✎ Editor manual de polígonos</button>' : ''}
+              <button type="button" class="lmr-btn" id="lmrBtnClose">✕ Fechar</button>
+            </div>
+          </div>
+
+          <!-- ETAPA 1: UPLOAD E ANDAMENTO -->
+          <div class="lmr-upload-stage" id="lmrUploadStage">
+            <div class="lmr-mobile-tip">
+              📱 No celular, a importação e a revisão rápida funcionam normalmente. Para ajustes finos de vértices de polígonos, prefira o computador.
+            </div>
+
+            ${!this.canEdit ? `
+              <div style="padding:14px;border-radius:10px;background:#fef3c7;border:1px solid #fcd34d;color:#78350f;font-size:13px">
+                🔒 Apenas proprietários e administradores podem importar, revisar e publicar mapas do empreendimento.
+              </div>
+            ` : `
+              <div class="lmr-dropzone" id="lmrDropzone" tabindex="0" role="button" aria-label="Selecionar ou arrastar arquivo do mapa">
+                <div style="font-size:32px;margin-bottom:6px">🗺️</div>
+                <strong style="font-size:15px">Arraste o arquivo do mapa aqui ou clique para escolher</strong>
+                <div style="font-size:12.5px;color:#64748b;margin-top:6px">
+                  Vetoriais com detecção automática (Fase 2): <b>SVG, GeoJSON, KML, KMZ (incl. AutoCAD), Shapefile (.zip), DXF e PDF vetorial</b> · até 50 MB
+                </div>
+                <input type="file" id="lmrMapFileInput" style="display:none" accept=".svg,.geojson,.json,.kml,.kmz,.zip,.dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp">
+                <div id="lmrChosenMapLabel" style="margin-top:10px;font-size:12.5px;font-weight:700;color:#1468d4"></div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--surface-2,#f8fafc)">
+                <div>
+                  <strong style="font-size:13px">📊 Planilha complementar de valores / áreas (opcional)</strong>
+                  <div style="font-size:11.5px;color:#64748b;margin-top:2px">Excel (.xlsx, .xls) ou CSV com colunas Quadra, Lote, Área e Valor. Aplicada somente quando o lote ainda não tiver valor no cadastro ou na tabela comercial.</div>
+                  <div id="lmrChosenSheetLabel" style="font-size:11.5px;font-weight:700;color:#15803d;margin-top:4px"></div>
+                </div>
+                <div>
+                  <input type="file" id="lmrSheetFileInput" style="display:none" accept=".xlsx,.xls,.csv,.txt">
+                  <button type="button" class="lmr-btn" id="lmrBtnPickSheet">📎 Anexar planilha</button>
+                </div>
+              </div>
+
+              <div class="lmr-progress-box" id="lmrProgressBox" role="status" aria-live="polite">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:#1e40af">
+                  <span id="lmrProgressText">Iniciando...</span>
+                  <span id="lmrProgressPct">0%</span>
+                </div>
+                <div class="lmr-progress-track"><div class="lmr-progress-fill" id="lmrProgressFill"></div></div>
+              </div>
+
+              <div id="lmrUploadError" style="display:none;padding:12px 14px;border-radius:10px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:12.5px;line-height:1.45"></div>
+
+              <div style="display:flex;justify-content:flex-end;gap:10px">
+                <button type="button" class="lmr-btn primary" id="lmrBtnStartAnalyze" disabled>⚡ Analisar mapa e gerar proposta</button>
+              </div>
+            `}
+          </div>
+
+          <!-- ETAPA 2: TELA DE REVISÃO OBRIGATÓRIA ANTES DE PUBLICAR -->
+          <div class="lmr-review-stage" id="lmrReviewStage">
+            <div class="lmr-kpi-bar" id="lmrKpiBar"></div>
+
+            <div class="lmr-review-grid">
+              <div class="lmr-map-pane">
+                <div class="lmr-map-bar">
+                  <div class="lmr-conf-legend">
+                    <span><i class="lmr-dot alta"></i>Alta</span>
+                    <span><i class="lmr-dot media"></i>Média</span>
+                    <span><i class="lmr-dot baixa"></i>Baixa</span>
+                    <span><i class="lmr-dot sem"></i>Sem vínculo</span>
+                    <span><i class="lmr-dot comum"></i>Área comum</span>
+                  </div>
+                  <div style="font-size:11.5px;color:#475569;font-weight:700" id="lmrStrategyBadge"></div>
+                </div>
+                <div class="lmr-svg-wrap">
+                  <svg class="lmr-svg" id="lmrReviewSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+                </div>
+              </div>
+
+              <div class="lmr-list-pane">
+                <div class="lmr-list-head">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                    <strong style="font-size:13px">Itens detectados na planta</strong>
+                    <button type="button" class="lmr-btn success" style="height:28px;font-size:11.5px;padding:0 9px" id="lmrBtnBatchApprove">✓ Aprovar alta confiança</button>
+                  </div>
+                  <div class="lmr-filter-pills" id="lmrFilterPills">
+                    <button type="button" class="lmr-pill-btn active" data-lmr-filter="all">Todos</button>
+                    <button type="button" class="lmr-pill-btn" data-lmr-filter="attention">Pedem atenção</button>
+                    <button type="button" class="lmr-pill-btn" data-lmr-filter="alta">Alta</button>
+                    <button type="button" class="lmr-pill-btn" data-lmr-filter="divergences">Divergências</button>
+                    <button type="button" class="lmr-pill-btn" data-lmr-filter="common">Áreas comuns</button>
+                  </div>
+                  <div id="lmrPendenciesBanner" style="display:none;padding:7px 9px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:11px;line-height:1.4"></div>
+                </div>
+                <div class="lmr-items-scroll" id="lmrItemsList"></div>
+              </div>
+            </div>
+
+            <div class="lmr-footer">
+              <div id="lmrAuditStamp" style="color:#475569"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="lmr-btn danger" id="lmrBtnDiscard">🗑 Descartar importação</button>
+                <button type="button" class="lmr-btn" id="lmrBtnBackUpload">← Trocar arquivo</button>
+                <button type="button" class="lmr-btn success" id="lmrBtnConfirmPublish">🚀 Confirmar e Publicar Mapa</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      this.overlayEl = ov;
+      this.bindEvents();
+    }
+
+    bindEvents() {
+      document.getElementById('lmrBtnClose').onclick = () => this.close();
+      document.getElementById('lmrBtnOpenManual')?.addEventListener('click', () => {
+        this.close();
+        if (this.onOpenManualEditor) this.onOpenManualEditor();
+      });
+
+      if (!this.canEdit) return;
+
+      const dz = document.getElementById('lmrDropzone');
+      const mapInp = document.getElementById('lmrMapFileInput');
+      const sheetInp = document.getElementById('lmrSheetFileInput');
+
+      dz.onclick = () => mapInp.click();
+      dz.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mapInp.click(); } };
+      dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('dragover'); };
+      dz.ondragleave = () => dz.classList.remove('dragover');
+      dz.ondrop = (e) => {
+        e.preventDefault();
+        dz.classList.remove('dragover');
+        if (e.dataTransfer?.files?.[0]) this.setSelectedMapFile(e.dataTransfer.files[0]);
+      };
+
+      mapInp.onchange = (e) => { if (e.target.files?.[0]) this.setSelectedMapFile(e.target.files[0]); };
+      document.getElementById('lmrBtnPickSheet').onclick = () => sheetInp.click();
+      sheetInp.onchange = (e) => {
+        if (e.target.files?.[0]) {
+          this.selectedSheetFile = e.target.files[0];
+          document.getElementById('lmrChosenSheetLabel').textContent = `✓ Planilha: ${this.selectedSheetFile.name}`;
+        }
+      };
+
+      document.getElementById('lmrBtnStartAnalyze').onclick = () => this.runAnalysis();
+      document.getElementById('lmrBtnBatchApprove').onclick = () => this.batchApproveHighConfidence();
+      document.getElementById('lmrBtnDiscard').onclick = () => this.discardImport();
+      document.getElementById('lmrBtnBackUpload').onclick = () => this.showUploadView();
+      document.getElementById('lmrBtnConfirmPublish').onclick = () => this.confirmAndPublish();
+
+      this.overlayEl.querySelectorAll('[data-lmr-filter]').forEach((btn) => {
+        btn.onclick = () => {
+          this.activeFilter = btn.dataset.lmrFilter;
+          this.overlayEl.querySelectorAll('[data-lmr-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+          this.renderReview();
+        };
+      });
+    }
+
+    setSelectedMapFile(file) {
+      this.selectedMapFile = file;
+      document.getElementById('lmrChosenMapLabel').textContent = `📄 Arquivo selecionado: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      document.getElementById('lmrBtnStartAnalyze').disabled = false;
+      document.getElementById('lmrUploadError').style.display = 'none';
+    }
+
+    showUploadView() {
+      document.getElementById('lmrUploadStage').style.display = 'flex';
+      document.getElementById('lmrReviewStage').classList.remove('show');
+    }
+
+    async runAnalysis() {
+      if (!this.selectedMapFile || !window.__CALCULAR_MAP_AUTO_IMPORT__) return;
+      const errBox = document.getElementById('lmrUploadError');
+      const progBox = document.getElementById('lmrProgressBox');
+      errBox.style.display = 'none';
+      progBox.classList.add('show');
+
+      try {
+        const res = await window.__CALCULAR_MAP_AUTO_IMPORT__.analyzeMapImport({
+          file: this.selectedMapFile,
+          spreadsheetFile: this.selectedSheetFile,
+          dev: this.dev,
+          units: this.units,
+          commercialTerms: this.commercialTerms,
+          onProgress: (pct, text) => {
+            document.getElementById('lmrProgressPct').textContent = `${pct}%`;
+            document.getElementById('lmrProgressFill').style.width = `${pct}%`;
+            document.getElementById('lmrProgressText').textContent = text;
+          }
+        });
+
+        if (!res.ok) {
+          errBox.textContent = res.error || 'Falha ao analisar o arquivo.';
+          errBox.style.display = 'block';
+          return;
+        }
+
+        this.loadProposalIntoReview(res);
+      } catch (err) {
+        errBox.textContent = err?.message || 'Erro inesperado na validação/leitura do arquivo.';
+        errBox.style.display = 'block';
+      }
+    }
+
+    // Permite injetar proposta diretamente (ex.: testes ou reabertura de revisão)
+    loadProposalIntoReview(proposal) {
+      this.proposal = proposal;
+      this.selectedItemId = null;
+      this.mergeSourceId = null;
+      this.reviewStartedAt = Date.now();
+      document.getElementById('lmrUploadStage').style.display = 'none';
+      document.getElementById('lmrReviewStage').classList.add('show');
+      document.getElementById('lmrHeaderSub').textContent = `Revisão obrigatória — ${proposal.source_filename} (${proposal.processing_ms || 0} ms). Nada é publicado sem sua confirmação.`;
+      document.getElementById('lmrStrategyBadge').textContent = proposal.strategy_used || '';
+      this.renderReview();
+    }
+
+    getFilteredItems() {
+      const items = this.proposal?.items || [];
+      if (this.activeFilter === 'common') return items.filter((x) => x.item_kind === 'non_lot_common' || x.review_status === 'excluido');
+      const lots = items.filter((x) => x.item_kind === 'lot' && x.review_status !== 'excluido');
+      if (this.activeFilter === 'alta') return lots.filter((x) => x.confidence_level === 'alta');
+      if (this.activeFilter === 'attention') return lots.filter((x) => x.confidence_level !== 'alta');
+      if (this.activeFilter === 'divergences') {
+        return lots.filter((x) => !x.suggested_unit_id || (x.area_divergence_pct != null && Math.abs(x.area_divergence_pct) > 10) || (x.suggested_plan_price && !x.price_confirmed));
+      }
+      return lots;
+    }
+
+    renderReview() {
+      if (!this.proposal) return;
+      const summary = window.__CALCULAR_MAP_AUTO_IMPORT__.computeImportSummary(this.proposal.items, this.units);
+      this.proposal.summary = summary;
+
+      // KPIs
+      document.getElementById('lmrKpiBar').innerHTML = `
+        <div class="lmr-kpi"><span>Lotes detectados</span><strong>${summary.total_lots}</strong></div>
+        <div class="lmr-kpi"><span>Vinculados</span><strong style="color:#15803d">${summary.linked_count}/${summary.total_lots}</strong></div>
+        <div class="lmr-kpi"><span>Com valor</span><strong>${summary.with_price_count} (${summary.without_price_count} s/ valor)</strong></div>
+        <div class="lmr-kpi"><span>Soma das áreas</span><strong>${summary.area_sum_m2.toLocaleString('pt-BR')} m²</strong></div>
+        <div class="lmr-kpi"><span>VGV de tabela</span><strong style="color:#1468d4">${fmtCurrency(summary.vgv_total)}</strong></div>
+        <div class="lmr-kpi"><span>Pendências</span><strong style="color:${summary.attention_count ? '#d97706' : '#15803d'}">${summary.attention_count} aten. · ${summary.units_without_polygon_count} s/ pol.</strong></div>
+      `;
+
+      const batchBtn = document.getElementById('lmrBtnBatchApprove');
+      if (batchBtn) batchBtn.textContent = `✓ Aprovar alta confiança (${summary.high_confidence_count})`;
+
+      // Pendências / Divergências
+      const pendLines = [];
+      if (summary.units_without_polygon_count > 0) pendLines.push(`${summary.units_without_polygon_count} unidade(s) cadastrada(s) sem polígono`);
+      if (summary.unlinked_count > 0) pendLines.push(`${summary.unlinked_count} polígono(s) sem unidade vinculada (${summary.draft_units_to_create} p/ criar em rascunho)`);
+      if (summary.area_divergent_count > 0) pendLines.push(`${summary.area_divergent_count} divergência(s) de área (>10%)`);
+      if (summary.pending_plan_price_suggestions > 0) pendLines.push(`${summary.pending_plan_price_suggestions} sugestão(ões) de preço da planta aguardando confirmação`);
+      if (this.proposal.duplicates?.length) pendLines.push(`${this.proposal.duplicates.length} número(s) duplicado(s)`);
+
+      const pendEl = document.getElementById('lmrPendenciesBanner');
+      if (pendLines.length) {
+        pendEl.innerHTML = `⚠️ <strong>Pendências para revisão:</strong> ${esc(pendLines.join(' · '))}`;
+        pendEl.style.display = 'block';
+      } else {
+        pendEl.style.display = 'none';
+      }
+
+      const actor = this.user?.email || this.user?.name || 'Administrador';
+      document.getElementById('lmrAuditStamp').textContent = `Importado por ${actor} · ${new Date().toLocaleString('pt-BR')} · ${summary.approved_count}/${summary.total_lots} revisados (${summary.total_non_lots} áreas comuns descartadas)`;
+
+      this.renderReviewSvg();
+      this.renderReviewList();
+    }
+
+    renderReviewSvg() {
+      const svg = document.getElementById('lmrReviewSvg');
+      if (!svg || !this.proposal) return;
+      const items = this.proposal.items || [];
+      if (!items.length) { svg.innerHTML = ''; return; }
+
+      const visibleIds = new Set(this.getFilteredItems().map((x) => x.id));
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const it of items) {
+        for (const [x, y] of it.coordinates || []) {
+          if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+        }
+      }
+      const isGeo = this.proposal.map_mode === 'georeferenced';
+      const w = 900, h = 580, pad = 34;
+      const spanX = Math.max(1e-7, maxX - minX), spanY = Math.max(1e-7, maxY - minY);
+      const sc = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
+      const ox = (w - spanX * sc) / 2, oy = (h - spanY * sc) / 2;
+      const proj = ([x, y]) => [ox + (x - minX) * sc, isGeo ? oy + (maxY - y) * sc : oy + (y - minY) * sc];
+
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      svg.innerHTML = items.map((it) => {
+        if (it.review_status === 'excluido') return '';
+        const isCommon = it.item_kind === 'non_lot_common';
+        const sty = isCommon ? CONF_COLORS.non_lot_common : (CONF_COLORS[it.confidence_level] || CONF_COLORS.sem_vinculo);
+        const pts = it.coordinates.map(proj);
+        const ptsStr = pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+        const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+        const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+        const isSel = it.id === this.selectedItemId;
+        const isVis = visibleIds.has(it.id);
+        const lbl = isCommon ? (it.non_lot_category || 'comum') : `Q${it.detected_quadra || '?'}·L${it.detected_lote || '?'}`;
+        return `
+          <g class="lmr-poly ${isSel ? 'selected' : ''} ${isVis ? '' : 'dimmed'}" data-lmr-poly="${esc(it.id)}">
+            <polygon points="${ptsStr}" fill="${sty.fill}" stroke="${sty.stroke}" stroke-width="${isSel ? 3 : 1.4}" ${it.confidence_level === 'sem_vinculo' || isCommon ? 'stroke-dasharray="4 3"' : ''}/>
+            ${items.length <= 160 ? `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${sty.text}" font-size="9.5" font-weight="800" pointer-events="none">${esc(lbl)}</text>` : ''}
+          </g>
+        `;
+      }).join('');
+
+      svg.querySelectorAll('[data-lmr-poly]').forEach((g) => {
+        g.onclick = () => {
+          this.selectedItemId = g.dataset.lmrPoly;
+          this.renderReview();
+          const card = document.querySelector(`[data-lmr-card="${CSS.escape(this.selectedItemId)}"]`);
+          card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+      });
+    }
+
+    renderReviewList() {
+      const box = document.getElementById('lmrItemsList');
+      if (!box) return;
+      const list = this.getFilteredItems();
+      if (!list.length) {
+        box.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;font-size:12.5px">Nenhum item neste filtro.</div>';
+        return;
+      }
+
+      const usedUnitIds = new Set(
+        (this.proposal.items || [])
+          .filter((x) => x.item_kind === 'lot' && x.review_status !== 'excluido' && x.suggested_unit_id)
+          .map((x) => String(x.suggested_unit_id))
+      );
+      const unitById = new Map(this.units.map((u) => [String(u.id), u]));
+
+      box.innerHTML = list.slice(0, 120).map((it) => {
+        const isCommon = it.item_kind === 'non_lot_common';
+        const linkedUnit = it.suggested_unit_id ? unitById.get(String(it.suggested_unit_id)) : null;
+        const confMeta = isCommon ? CONF_COLORS.non_lot_common : (CONF_COLORS[it.confidence_level] || CONF_COLORS.sem_vinculo);
+        const areaDisp = it.printed_area_m2 || it.estimated_area_m2;
+        const unitArea = linkedUnit ? Number(linkedUnit.area_total || linkedUnit.area_built || 0) : null;
+
+        const planDiffHtml = (it.suggested_plan_price > 0 && !it.price_confirmed)
+          ? (() => {
+              const delta = it.resolved_price > 0 ? (it.suggested_plan_price - it.resolved_price) : null;
+              const deltaTxt = delta !== null && Math.abs(delta) >= 1
+                ? ` (${delta > 0 ? '+' : '−'}${fmtCurrency(Math.abs(delta))} vs ${it.price_source_detail})`
+                : '';
+              return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px"><span class="lmr-badge warn">Sugestão da planta: ${fmtCurrency(it.suggested_plan_price)}${esc(deltaTxt)}</span> <button type="button" class="lmr-mini-btn ok" data-confirm-price="${esc(it.id)}">✓ Confirmar valor</button></div>`;
+            })()
+          : '';
+
+        const priceBlock = (it.resolved_price > 0
+          ? `<strong>${fmtCurrency(it.resolved_price)}</strong> <span class="lmr-badge src">${esc(it.price_source_detail)}</span>`
+          : (!planDiffHtml ? `<span style="color:#64748b">Sem valor definido</span>` : '')) + planDiffHtml;
+
+        const unitOptions = this.units.map((u) => {
+          const taken = usedUnitIds.has(String(u.id)) && String(it.suggested_unit_id) !== String(u.id);
+          const q = u.quadra || u.block || '';
+          const l = u.lote || u.unit_number || '';
+          return `<option value="${esc(u.id)}" ${String(it.suggested_unit_id) === String(u.id) ? 'selected' : ''} ${taken ? 'disabled' : ''}>${esc(`Q${q}·L${l} (${u.area_total || '—'}m²)`)}${taken ? ' [em uso]' : ''}</option>`;
+        }).join('');
+
+        return `
+          <div class="lmr-item-card conf-${esc(it.confidence_level)} ${it.id === this.selectedItemId ? 'selected' : ''}" data-lmr-card="${esc(it.id)}">
+            <div class="lmr-item-top">
+              <div>
+                <strong>${isCommon ? `Área comum (${esc(it.non_lot_category || 'comum')})` : `Quadra ${esc(it.detected_quadra || '?')} · Lote ${esc(it.detected_lote || '?')}`}</strong>
+                <span class="lmr-badge ${esc(it.confidence_level)}">${esc(confMeta.label)} (${Math.round(it.confidence_score)}%)</span>
+              </div>
+              <span style="font-size:11px;font-weight:700;color:${it.review_status === 'aprovado' || it.review_status === 'editado' ? '#15803d' : '#64748b'}">
+                ${it.review_status === 'aprovado' ? '✓ Aprovado' : (it.review_status === 'editado' ? '✎ Editado' : 'Pendente')}
+              </span>
+            </div>
+
+            ${!isCommon ? `
+              <div class="lmr-inline-row">
+                <input data-edit-q="${esc(it.id)}" value="${esc(it.detected_quadra || '')}" placeholder="Quadra" aria-label="Quadra">
+                <input data-edit-l="${esc(it.id)}" value="${esc(it.detected_lote || '')}" placeholder="Lote" aria-label="Lote">
+                <select data-edit-unit="${esc(it.id)}" aria-label="Vincular unidade">
+                  <option value="">— Sem vínculo —</option>
+                  ${unitOptions}
+                </select>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#475569">
+                <span>Área: <b>${areaDisp ? `${areaDisp.toFixed(1)} m²` : '—'}</b>${unitArea ? ` · Cadastro: <b>${unitArea.toFixed(1)} m²</b>` : ''}${it.area_divergence_pct != null && Math.abs(it.area_divergence_pct) > 10 ? ` <b style="color:#b45309">(${it.area_divergence_pct > 0 ? '+' : ''}${it.area_divergence_pct}%)</b>` : ''}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px">${priceBlock}</div>
+              ${!it.suggested_unit_id ? `
+                <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:#0f172a;cursor:pointer">
+                  <input type="checkbox" data-toggle-draft="${esc(it.id)}" ${it.create_draft_unit ? 'checked' : ''}> Criar unidade em <b>rascunho</b> ao publicar
+                </label>
+              ` : ''}
+            ` : ''}
+
+            ${it.confidence_reasons?.length ? `<div style="font-size:10.5px;color:#64748b">${esc(it.confidence_reasons.join(' · '))}</div>` : ''}
+
+            <div class="lmr-item-actions">
+              ${!isCommon ? `
+                <button type="button" class="lmr-mini-btn ok" data-approve-item="${esc(it.id)}">✓ Aprovar</button>
+                <button type="button" class="lmr-mini-btn" data-split-item="${esc(it.id)}" title="Dividir este polígono em dois">✂ Dividir</button>
+                <button type="button" class="lmr-mini-btn" data-merge-item="${esc(it.id)}" title="Unir este polígono com outro">${this.mergeSourceId === it.id ? '🔗 Selecione o 2º...' : '⊕ Unir'}</button>
+                <button type="button" class="lmr-mini-btn del" data-mark-common="${esc(it.id)}">✕ Não é lote</button>
+              ` : `
+                <button type="button" class="lmr-mini-btn" data-restore-lot="${esc(it.id)}">↩ Promover a lote</button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      this.bindListItemEvents(box);
+    }
+
+    bindListItemEvents(box) {
+      const findItem = (id) => (this.proposal.items || []).find((x) => x.id === id);
+
+      box.querySelectorAll('[data-lmr-card]').forEach((card) => {
+        card.onclick = (e) => {
+          if (['INPUT', 'SELECT', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return;
+          this.selectedItemId = card.dataset.lmrCard;
+          this.renderReviewSvg();
+          box.querySelectorAll('.lmr-item-card.selected').forEach((c) => c.classList.remove('selected'));
+          card.classList.add('selected');
+        };
+      });
+
+      box.querySelectorAll('[data-edit-q]').forEach((inp) => {
+        inp.onchange = () => {
+          const it = findItem(inp.dataset.editQ);
+          if (!it) return;
+          it.detected_quadra = inp.value.trim();
+          it.edited_by_reviewer = true;
+          it.review_status = 'editado';
+          this.renderReview();
+        };
+      });
+      box.querySelectorAll('[data-edit-l]').forEach((inp) => {
+        inp.onchange = () => {
+          const it = findItem(inp.dataset.editL);
+          if (!it) return;
+          it.detected_lote = inp.value.trim();
+          it.edited_by_reviewer = true;
+          it.review_status = 'editado';
+          this.renderReview();
+        };
+      });
+      box.querySelectorAll('[data-edit-unit]').forEach((sel) => {
+        sel.onchange = () => {
+          const it = findItem(sel.dataset.editUnit);
+          if (!it) return;
+          it.suggested_unit_id = sel.value || null;
+          it.edited_by_reviewer = true;
+          it.review_status = 'editado';
+          if (it.suggested_unit_id) {
+            it.create_draft_unit = false;
+            it.confidence_level = 'alta';
+            it.confidence_score = 95;
+            const u = this.units.find((x) => String(x.id) === String(it.suggested_unit_id));
+            if (u && Number(u.base_price) > 0) {
+              it.resolved_price = Number(u.base_price);
+              it.price_source = 'unidade_cadastrada';
+              it.price_source_detail = 'Cadastro da unidade';
+            }
+          } else {
+            it.confidence_level = 'sem_vinculo';
+          }
+          this.renderReview();
+        };
+      });
+      box.querySelectorAll('[data-toggle-draft]').forEach((chk) => {
+        chk.onchange = () => {
+          const it = findItem(chk.dataset.toggleDraft);
+          if (it) { it.create_draft_unit = chk.checked; this.renderReview(); }
+        };
+      });
+      box.querySelectorAll('[data-confirm-price]').forEach((btn) => {
+        btn.onclick = () => {
+          const it = findItem(btn.dataset.confirmPrice);
+          if (!it) return;
+          it.resolved_price = Number(it.suggested_plan_price);
+          it.price_confirmed = true;
+          it.price_source_detail = 'Sugestão da planta (confirmada)';
+          it.edited_by_reviewer = true;
+          it.review_status = 'editado';
+          this.renderReview();
+        };
+      });
+      box.querySelectorAll('[data-approve-item]').forEach((btn) => {
+        btn.onclick = () => {
+          const it = findItem(btn.dataset.approveItem);
+          if (it) { it.review_status = 'aprovado'; this.renderReview(); }
+        };
+      });
+      box.querySelectorAll('[data-mark-common]').forEach((btn) => {
+        btn.onclick = () => {
+          const it = findItem(btn.dataset.markCommon);
+          if (!it) return;
+          it.item_kind = 'non_lot_common';
+          it.non_lot_category = 'outro';
+          it.suggested_unit_id = null;
+          it.create_draft_unit = false;
+          it.edited_by_reviewer = true;
+          this.renderReview();
+        };
+      });
+      box.querySelectorAll('[data-restore-lot]').forEach((btn) => {
+        btn.onclick = () => {
+          const it = findItem(btn.dataset.restoreLot);
+          if (!it) return;
+          it.item_kind = 'lot';
+          it.non_lot_category = null;
+          it.confidence_level = 'sem_vinculo';
+          it.review_status = 'pendente';
+          it.edited_by_reviewer = true;
+          this.renderReview();
+        };
+      });
+      box.querySelectorAll('[data-split-item]').forEach((btn) => {
+        btn.onclick = () => this.splitPolygonItem(btn.dataset.splitItem);
+      });
+      box.querySelectorAll('[data-merge-item]').forEach((btn) => {
+        btn.onclick = () => this.mergePolygonItem(btn.dataset.mergeItem);
+      });
+    }
+
+    splitPolygonItem(itemId) {
+      const idx = this.proposal.items.findIndex((x) => x.id === itemId);
+      if (idx < 0) return;
+      const it = this.proposal.items[idx];
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const [x, y] of it.coordinates) {
+        if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+      }
+      const midX = (minX + maxX) / 2;
+      const leftCoords = [[minX, minY], [midX, minY], [midX, maxY], [minX, maxY]];
+      const rightCoords = [[midX, minY], [maxX, minY], [maxX, maxY], [midX, maxY]];
+      it.coordinates = leftCoords;
+      it.edited_by_reviewer = true;
+      it.review_status = 'editado';
+      const clone = {
+        ...JSON.parse(JSON.stringify(it)),
+        id: uuid(),
+        detected_lote: `${it.detected_lote || ''}B`,
+        suggested_unit_id: null,
+        confidence_level: 'sem_vinculo',
+        coordinates: rightCoords,
+        review_status: 'pendente'
+      };
+      this.proposal.items.splice(idx + 1, 0, clone);
+      this.toast('Polígono dividido em 2 lotes editáveis.');
+      this.renderReview();
+    }
+
+    mergePolygonItem(itemId) {
+      if (!this.mergeSourceId) {
+        this.mergeSourceId = itemId;
+        this.toast('Agora clique em "⊕ Unir" no segundo polígono que deseja juntar.');
+        this.renderReviewList();
+        return;
+      }
+      if (this.mergeSourceId === itemId) {
+        this.mergeSourceId = null;
+        this.renderReviewList();
+        return;
+      }
+      const a = this.proposal.items.find((x) => x.id === this.mergeSourceId);
+      const b = this.proposal.items.find((x) => x.id === itemId);
+      this.mergeSourceId = null;
+      if (!a || !b) return;
+      const allPts = [...a.coordinates, ...b.coordinates];
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const [x, y] of allPts) {
+        if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+      }
+      a.coordinates = [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]];
+      a.edited_by_reviewer = true;
+      a.review_status = 'editado';
+      b.review_status = 'excluido';
+      this.toast('Polígonos unidos com sucesso.');
+      this.renderReview();
+    }
+
+    batchApproveHighConfidence() {
+      let count = 0;
+      for (const it of this.proposal.items || []) {
+        if (it.item_kind === 'lot' && it.confidence_level === 'alta' && it.review_status === 'pendente') {
+          it.review_status = 'aprovado';
+          count++;
+        }
+      }
+      this.toast(count > 0 ? `${count} item(ns) de alta confiança aprovados em massa.` : 'Todos os itens de alta confiança já estão aprovados.');
+      this.renderReview();
+    }
+
+    discardImport() {
+      if (!confirm('Descartar esta importação? O mapa atualmente publicado no Espelho de Vendas não será afetado.')) return;
+      const imports = readImports();
+      imports.unshift({
+        id: this.proposal.import_id,
+        organization_id: this.org?.id || null,
+        development_id: this.dev.id,
+        status: 'descartada',
+        source_format: this.proposal.source_format,
+        source_filename: this.proposal.source_filename,
+        retention_expires_at: new Date(Date.now() + 7 * 86400 * 1000).toISOString(),
+        discarded_at: new Date().toISOString()
+      });
+      writeImports(imports);
+      this.toast('Importação descartada. O mapa publicado permanece intacto.');
+      this.close();
+    }
+
+    async confirmAndPublish() {
+      if (!this.proposal || !this.canEdit) return;
+      const summary = window.__CALCULAR_MAP_AUTO_IMPORT__.computeImportSummary(this.proposal.items, this.units);
+      const lots = this.proposal.items.filter((x) => x.item_kind === 'lot' && x.review_status !== 'excluido');
+      const toCreateDrafts = lots.filter((x) => !x.suggested_unit_id && x.create_draft_unit);
+      const linkedLots = lots.filter((x) => Boolean(x.suggested_unit_id));
+
+      if (!linkedLots.length && !toCreateDrafts.length) {
+        this.toast('Vincule pelo menos 1 lote ou marque unidades para criação em rascunho antes de publicar.');
+        return;
+      }
+
+      const msg = [
+        `Confirmar publicação do mapa para "${this.dev.name}"?`,
+        `• ${linkedLots.length} lote(s) vinculado(s) a unidades existentes (nenhuma unidade existente será alterada sem sua edição explícita)`,
+        toCreateDrafts.length ? `• ${toCreateDrafts.length} nova(s) unidade(s) criada(s) em RASCUNHO (não disponíveis ao público até ativação)` : null,
+        `• VGV total de tabela estimado: ${fmtCurrency(summary.vgv_total)}`,
+        `• Será criada uma nova versão do mapa sem sobrescrever versões anteriores.`
+      ].filter(Boolean).join('\n');
+
+      if (!confirm(msg)) return;
+
+      // 1. Cria unidades faltantes em RASCUNHO (somente as marcadas explicitamente pelo revisor)
+      if (toCreateDrafts.length && typeof this.onCreateDraftUnits === 'function') {
+        const createdMap = await this.onCreateDraftUnits(toCreateDrafts);
+        for (const it of toCreateDrafts) {
+          if (createdMap && createdMap[it.id]) {
+            it.suggested_unit_id = createdMap[it.id];
+          }
+        }
+      }
+
+      // 2. Salva como NOVA VERSÃO publicada em calcular_dev_maps_v1 (sem sobrescrever versões anteriores)
+      let allMaps = [];
+      try { allMaps = JSON.parse(localStorage.getItem(MAPS_KEY) || '[]'); } catch { allMaps = []; }
+      const devVers = allMaps.filter((m) => String(m.development_id) === String(this.dev.id));
+      const nextVer = devVers.reduce((mx, v) => Math.max(mx, v.version_number || 0), 0) + 1;
+      for (const m of allMaps) {
+        if (String(m.development_id) === String(this.dev.id)) {
+          m.is_current = false;
+          m.is_published = false;
+        }
+      }
+
+      const mapPolys = lots
+        .filter((x) => x.suggested_unit_id)
+        .map((x) => ({
+          id: uuid(),
+          unit_id: x.suggested_unit_id,
+          source_identifier: `Q${x.detected_quadra}-L${x.detected_lote}`,
+          coordinates: x.coordinates,
+          centroid_x: x.centroid_x,
+          centroid_y: x.centroid_y,
+          calculated_area_m2: x.estimated_area_m2,
+          area_divergence_pct: x.area_divergence_pct
+        }));
+
+      const newMapVer = {
+        id: uuid(),
+        organization_id: this.org?.id || null,
+        development_id: this.dev.id,
+        version_number: nextVer,
+        version_label: `Auto-importação (${this.proposal.source_filename})`,
+        map_mode: this.proposal.map_mode || 'vector_plan',
+        is_current: true,
+        is_published: true,
+        published_at: new Date().toISOString(),
+        canvas_width: this.proposal.canvas_width || 1200,
+        canvas_height: this.proposal.canvas_height || 800,
+        scale_meters_per_unit: this.proposal.scale_meters_per_unit || null,
+        rotation_deg: 0,
+        base_opacity: 0.85,
+        polygons: mapPolys,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+      allMaps.push(newMapVer);
+      localStorage.setItem(MAPS_KEY, JSON.stringify(allMaps));
+
+      // 3. Registra indicadores de qualidade e auditoria da importação
+      const reviewDurationSec = this.reviewStartedAt ? Math.round((Date.now() - this.reviewStartedAt) / 1000) : 0;
+      const imports = readImports();
+      imports.unshift({
+        id: this.proposal.import_id,
+        organization_id: this.org?.id || null,
+        development_id: this.dev.id,
+        published_map_id: newMapVer.id,
+        status: 'publicada',
+        source_format: this.proposal.source_format,
+        source_filename: this.proposal.source_filename,
+        spreadsheet_filename: this.proposal.spreadsheet_filename,
+        strategy_used: this.proposal.strategy_used,
+        processing_ms: this.proposal.processing_ms,
+        quality_metrics: {
+          ...summary,
+          review_duration_sec: reviewDurationSec,
+          draft_units_created: toCreateDrafts.length
+        },
+        imported_by: this.user?.email || 'admin',
+        reviewed_by: this.user?.email || 'admin',
+        published_by: this.user?.email || 'admin',
+        published_at: new Date().toISOString()
+      });
+      writeImports(imports);
+
+      this.toast(`Mapa v${nextVer} publicado com ${mapPolys.length} lotes${toCreateDrafts.length ? ` (+${toCreateDrafts.length} em rascunho)` : ''}!`);
+      this.onPublished(newMapVer);
+      this.close();
+    }
+  }
+
+  window.__CALCULAR_MAP_REVIEW__ = {
+    open(opts) {
+      const m = new MapAutoImportReviewModal(opts);
+      m.open();
+      return m;
+    },
+    getImportsHistory(devId) {
+      return readImports().filter((i) => !devId || String(i.development_id) === String(devId));
+    }
+  };
+})();

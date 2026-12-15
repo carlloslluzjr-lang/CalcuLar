@@ -1379,7 +1379,7 @@
     // -------------------------------------------------------------------------
     function renderPage(dev, units, source) {
       currentDev = dev;
-      allUnits = units || [];
+      allUnits = (units || []).filter(u => u.status !== 'rascunho' && u.active !== false);
       currentDataSource = source || 'local';
 
       const labels = getDevLabels(dev);
