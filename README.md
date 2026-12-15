@@ -569,3 +569,49 @@ O Espelho de Vendas & Disponibilidade (`disponibilidade.html`) agora abre na vis
   - `supabase/migrations/202612140002_public_map_payment_conditions.sql` — amplia `public.price_tables` com campos estruturados opcionais (`down_payment_pct`, `down_payment_installments`, `default_term_months`, `cash_discount_pct`, `rate_profile_id`, `payment_options`) e cria a RPC pública `get_public_development_commercial_terms`.
 - **Permissões e isolamento multiempresa (RLS):** apenas `owner` e `admin` editam, importam, publicam ou restauram versões; demais papéis autenticados da mesma empresa consultam; `anon` não tem acesso direto às tabelas nem ao bucket, consultando apenas as RPCs controladas sem nenhum dado pessoal (nunca expõe clientes, corretores, reservas ou `notes`).
 - **Desempenho validado:** benchmark em viewport mobile `390×844` com throttling de CPU 4× e **2.000 lotes (40 quadras)** manteve zoom em **25,7 ms/frame**, abertura do painel com cálculo de condições em **35,9 ms** e **0 px** de overflow horizontal.
+
+---
+
+## Importação Automática Inteligente de Mapas (Fases 1 a 4)
+
+Em **Configuração → Empreendimentos → `🗺️ Mapa`**, proprietários e administradores contam com o pipeline de detecção automática de quadras, lotes, áreas e valores, seguido de **revisão humana obrigatória** antes da publicação (preservando acesso direto ao editor manual de polígonos).
+
+### 1. Formatos Aceitos e Estratégia de Leitura por Formato
+- **Arquivos:** `lot-map-auto-import.js`, `lot-map-raster.js`, `lot-map-review.js`, `lot-map-review.css`, `supabase/functions/map-import-raster-api/index.ts` e rota local `POST /api/map-import/analyze-raster` em `server.js`.
+- **Segurança de entrada:** validação de *magic bytes* reais, limite de **50 MB**, proteção contra ZIP bomb, bloqueio de executáveis, bloqueio de `<script>` em SVG, limite de **10 páginas** em PDF e rejeição de PDFs com conteúdo ativo (`/JavaScript`, `/OpenAction`, `/AA`, `/Launch`, `/EmbeddedFile`).
+
+| Formato | Estratégia de leitura | Bibliotecas / APIs (versão e licença) |
+|---|---|---|
+| **KML / KMZ** | Lê `<Polygon>` **e costura `<MultiGeometry><LineString>` do AutoCAD Civil 3D**, descarta áreas comuns e agrupa quadras espacialmente quando não houver texto | Parser nativo CalcuLar + `DecompressionStream` (nativo) |
+| **SVG / GeoJSON** | Polígonos + atributos e textos posicionados associados por ponto-no-polígono (ignora cotas `20.00`/`50.00` e palavras-chave de área comum) | Parser nativo CalcuLar |
+| **Shapefile (`.zip`)** | Conversão de `.shp` + `.dbf` + `.prj` para GeoJSON | `shpjs@6.2.0` (**MIT**) + fallback binário ESRI nativo |
+| **DXF (CAD)** | `LWPOLYLINE`/`POLYLINE` fechadas + `TEXT`/`MTEXT` filtrando camadas `COTA`/`DIM` | `dxf-parser@1.1.2` (**MIT**) + parser nativo |
+| **PDF Vetorial** | Caminhos vetoriais + texto posicionado + quadros de áreas/preços (inclusive em páginas separadas) | `pdfjs-dist@4.10.38` (**Apache-2.0**) + leitor nativo de streams |
+| **Imagem (JPG, PNG, WEBP) e PDF Escaneado** | Segmentação adaptativa de contornos (*flood-fill* + *Moore-Neighbor* + *Ramer–Douglas–Peucker*), detecção de inclinação e marcadores de quadra, calibração por área de referência + **OCR via API no servidor** (**sem Gemini API**) | Edge Function `map-import-raster-api` com **Google Cloud Vision API** (`GOOGLE_VISION_API_KEY`, 1.000 págs/mês grátis) ou **servidor OCR próprio** (`CUSTOM_OCR_ENDPOINT`) |
+| **Planilha de valores** | `.xlsx`, `.xls` ou `.csv` opcional enviada junto com o mapa | `xlsx.full.min.js` (Apache-2.0) |
+| **DWG (CAD binário)** | Não improvisado (`LibreDWG` é GPL-3.0). Orienta exportar **DXF** ou **PDF vetorial**; conversão paga via Autodesk APS Model Derivative registrada como pendência opcional. | — |
+
+### 2. Ordem de Prioridade das Fontes de Valor
+1. **Preço já cadastrado na unidade** (`unidade_cadastrada`);
+2. **Tabela de preços e regras comerciais vigentes** (`tabela_regras`, via `lot-pricing-engine.js` sem reescrever fórmulas);
+3. **Planilha Excel/CSV enviada junto com o mapa** (`planilha`);
+4. **Quadro de preços lido da planta** (`quadro_planta_sugestao`) — **nunca aplicado automaticamente**; exibido como sugestão destacada com a diferença em relação ao valor cadastrado, exigindo confirmação explícita;
+5. **Sem valor definido** (`sem_valor`) — o sistema nunca inventa preços.
+
+### 3. Tela de Revisão, Diff de Reimportação, Versões e Qualidade
+- **Confiança e vínculo:** cada lote recebe pontuação (`alta`, `media`, `baixa`, `sem_vinculo`) combinando identificador normalizado `(Quadra, Lote)` + área como segunda evidência. Lotes sem unidade podem ser criados em **rascunho** (`status: 'rascunho', active: false`, ocultos no espelho público até ativação) somente após confirmação.
+- **Revisão in loco:** filtros por confiança, aprovação em massa de alta confiança, edição de quadra/lote/vínculo, **Dividir**, **Unir**, **Não é lote** e resumo pré-publicação com **VGV total** e pendências.
+- **Reimportação com Diff:** ao reimportar sobre uma versão publicada, destaca automaticamente `+ Novos`, `~ Alterados`, `− Ausentes` e permite filtrar somente as diferenças sem duplicar unidades.
+- **Histórico, rollback e qualidade:** o painel **📊 Histórico & Qualidade** exibe todas as versões salvas (com restauração em 1 clique sem sobrescrever histórico) e indicadores por importação (`% vínculo`, `% confirmados sem ajuste`, tempo de revisão, autoria e descartes sem afetar o mapa publicado).
+- **Migração SQL:** `supabase/migrations/202612150001_map_auto_imports_and_review.sql` (`development_map_imports`, `development_map_import_items`, `development_map_import_audit_logs`, status `rascunho` em `units`, RLS multiempresa e retenção para descartes).
+
+### 4. Benchmark Real Medido e Como Preparar uma Boa Planta
+- **Resultados medidos no conjunto real (*Villa Natura Reserve* — 54 lotes, 6 quadras, 12 áreas comuns):**
+  - **KML AutoCAD (`PROJETO_URBANISTICO_R01.kml`):** **54/54 lotes (100%)**, **12/12 áreas comuns descartadas (100%)**, **6/6 quadras agrupadas (100%)**, área geodésica 55.288 m² em **368 ms**;
+  - **Masterplan JPEG (`Masterplan FINAL.jpeg`, 1600×891):** **51/54 lotes segmentados (94,4%)**, **0 falsos positivos** em mata/ruas/lago/vizinhança, inclinação 18,4° e área calibrada 54.990 m² (**99,46%** vs KML) em **1,27 s**;
+  - **Revisão em escala (1.500 lotes GeoJSON):** parse + vínculo + diff + render em **1,70 s** com paginação lazy (80 cartões/vez) e delegação única de eventos.
+- **Como preparar a melhor planta para importação:**
+  1. **Prefira formatos vetoriais** (KML/KMZ, GeoJSON, Shapefile `.zip`, DXF com `LWPOLYLINE` fechadas ou SVG/PDF vetorial) sempre que a loteadora fornecer o projeto urbanístico — entrega precisão próxima de 100%;
+  2. **Em DXF/SVG**, mantenha os lotes em uma camada dedicada (`LOTES`) com polígonos fechados e cotas em camada separada (`COTA`/`DIM`);
+  3. **Em imagens (JPG/PNG/WEBP)**, use resolução nítida (mínimo 1.400 px de largura), contraste claro nas divisas entre lotes, informe a **área típica de referência (m²)** e configure `GOOGLE_VISION_API_KEY` (ou `CUSTOM_OCR_ENDPOINT`) nos Secrets do servidor para leitura automática dos números de quadra e lote;
+  4. **Envie a planilha Excel/CSV de preços** junto com a planta quando os valores ainda não estiverem cadastrados nas unidades ou tabelas do CalcuLar.

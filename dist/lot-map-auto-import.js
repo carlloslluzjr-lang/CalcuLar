@@ -1362,6 +1362,68 @@
     };
   }
 
+  // Compara proposta de reimportação com a versão atualmente publicada (mostra somente diferenças)
+  function computeDiffAgainstPublished(items, publishedMap) {
+    if (!publishedMap || !Array.isArray(publishedMap.polygons) || !publishedMap.polygons.length) {
+      return { has_published: false, published_version: null, added: [], removed: [], geometry_changed: [], unchanged: [] };
+    }
+    const pubByUnit = new Map();
+    for (const p of publishedMap.polygons) {
+      if (p.unit_id) pubByUnit.set(String(p.unit_id), p);
+    }
+
+    const added = [];
+    const geometryChanged = [];
+    const unchanged = [];
+    const seenPubUnits = new Set();
+
+    const lots = (items || []).filter((x) => x.item_kind === 'lot' && x.review_status !== 'excluido');
+    for (const it of lots) {
+      const uid = it.suggested_unit_id ? String(it.suggested_unit_id) : null;
+      if (!uid || !pubByUnit.has(uid)) {
+        it._diff_status = 'added';
+        added.push(it.id);
+        continue;
+      }
+      seenPubUnits.add(uid);
+      const prev = pubByUnit.get(uid);
+      const prevArea = Number(prev.calculated_area_m2 || 0);
+      const curArea = Number(it.estimated_area_m2 || 0);
+      const areaDeltaPct = prevArea > 0 && curArea > 0 ? Math.abs((curArea - prevArea) / prevArea) * 100 : 0;
+      const prevPts = prev.coordinates || [];
+      const curPts = it.coordinates || [];
+      const vertChanged = prevPts.length !== curPts.length;
+      const dx = Math.abs((Number(prev.centroid_x) || 0) - (Number(it.centroid_x) || 0));
+      const dy = Math.abs((Number(prev.centroid_y) || 0) - (Number(it.centroid_y) || 0));
+      const isGeo = publishedMap.map_mode === 'georeferenced';
+      const moved = isGeo ? (dx > 0.00002 || dy > 0.00002) : (dx > 6 || dy > 6);
+
+      if (areaDeltaPct > 3 || vertChanged || moved) {
+        it._diff_status = 'geometry_changed';
+        geometryChanged.push(it.id);
+      } else {
+        it._diff_status = 'unchanged';
+        unchanged.push(it.id);
+      }
+    }
+
+    const removed = [];
+    for (const [uid, p] of pubByUnit.entries()) {
+      if (!seenPubUnits.has(uid)) {
+        removed.push({ unit_id: uid, source_identifier: p.source_identifier || uid });
+      }
+    }
+
+    return {
+      has_published: true,
+      published_version: publishedMap.version_number || 1,
+      added,
+      removed,
+      geometry_changed: geometryChanged,
+      unchanged
+    };
+  }
+
   window.__CALCULAR_MAP_AUTO_IMPORT__ = {
     analyzeMapImport,
     validateUntrustedFile,
@@ -1376,6 +1438,7 @@
     parseSpreadsheetRows,
     matchAndPriceProposal,
     computeImportSummary,
+    computeDiffAgainstPublished,
     parseQuadraLote,
     pointInPolygon
   };

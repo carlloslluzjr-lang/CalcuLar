@@ -58,7 +58,9 @@
       this.proposal = null;
       this.selectedItemId = null;
       this.mergeSourceId = null;
-      this.activeFilter = 'all'; // 'all' | 'attention' | 'alta' | 'divergences' | 'common'
+      this.activeFilter = 'all'; // 'all' | 'attention' | 'alta' | 'divergences' | 'diff' | 'common'
+      this.listLimit = 80;
+      this.historyOpen = false;
       this.reviewStartedAt = null;
       this.selectedMapFile = null;
       this.selectedSheetFile = null;
@@ -87,9 +89,22 @@
               <p id="lmrHeaderSub">Envie o arquivo vetorial da planta (e planilha opcional) para detectar quadras, lotes, áreas e valores automaticamente.</p>
             </div>
             <div class="lmr-head-actions">
+              <button type="button" class="lmr-btn" id="lmrBtnHistory">📊 Histórico &amp; Qualidade</button>
               ${this.onOpenManualEditor ? '<button type="button" class="lmr-btn" id="lmrBtnOpenManual">✎ Editor manual de polígonos</button>' : ''}
               <button type="button" class="lmr-btn" id="lmrBtnClose">✕ Fechar</button>
             </div>
+          </div>
+
+          <!-- PAINEL DE HISTÓRICO, VERSÕES E INDICADORES DE QUALIDADE -->
+          <div class="lmr-upload-stage" id="lmrHistoryStage" style="display:none;max-width:1120px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div>
+                <h3 style="margin:0;font-size:16px">📊 Histórico de Importações, Versões e Indicadores de Qualidade</h3>
+                <p style="margin:3px 0 0;font-size:12px;color:#64748b">Acompanhe precisão por formato, percentual confirmado sem correção, tempo de revisão e restaure qualquer versão anterior do mapa.</p>
+              </div>
+              <button type="button" class="lmr-btn" id="lmrBtnBackFromHistory">← Voltar para importação</button>
+            </div>
+            <div id="lmrHistoryContent" style="display:flex;flex-direction:column;gap:14px"></div>
           </div>
 
           <!-- ETAPA 1: UPLOAD E ANDAMENTO -->
@@ -181,8 +196,10 @@
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="attention">Pedem atenção</button>
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="alta">Alta</button>
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="divergences">Divergências</button>
+                    <button type="button" class="lmr-pill-btn" data-lmr-filter="diff" id="lmrBtnFilterDiff" style="display:none">🔀 Diferenças</button>
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="common">Áreas comuns</button>
                   </div>
+                  <div id="lmrDiffBanner" style="display:none;padding:7px 9px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:11px;line-height:1.4"></div>
                   <div id="lmrPendenciesBanner" style="display:none;padding:7px 9px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:11px;line-height:1.4"></div>
                 </div>
                 <div class="lmr-items-scroll" id="lmrItemsList"></div>
@@ -207,6 +224,8 @@
 
     bindEvents() {
       document.getElementById('lmrBtnClose').onclick = () => this.close();
+      document.getElementById('lmrBtnHistory')?.addEventListener('click', () => this.toggleHistoryPanel(true));
+      document.getElementById('lmrBtnBackFromHistory')?.addEventListener('click', () => this.toggleHistoryPanel(false));
       document.getElementById('lmrBtnOpenManual')?.addEventListener('click', () => {
         this.close();
         if (this.onOpenManualEditor) this.onOpenManualEditor();
@@ -246,10 +265,147 @@
       this.overlayEl.querySelectorAll('[data-lmr-filter]').forEach((btn) => {
         btn.onclick = () => {
           this.activeFilter = btn.dataset.lmrFilter;
+          this.listLimit = 80;
           this.overlayEl.querySelectorAll('[data-lmr-filter]').forEach((b) => b.classList.toggle('active', b === btn));
           this.renderReview();
         };
       });
+    }
+
+    getPublishedMapForDev() {
+      try {
+        const all = JSON.parse(localStorage.getItem(MAPS_KEY) || '[]');
+        return all.filter((m) => String(m.development_id) === String(this.dev.id)).find((m) => m.is_published) || null;
+      } catch { return null; }
+    }
+
+    toggleHistoryPanel(open) {
+      this.historyOpen = Boolean(open);
+      const hist = document.getElementById('lmrHistoryStage');
+      const up = document.getElementById('lmrUploadStage');
+      const rev = document.getElementById('lmrReviewStage');
+      if (this.historyOpen) {
+        if (up) up.style.display = 'none';
+        if (rev) rev.classList.remove('show');
+        if (hist) hist.style.display = 'flex';
+        this.renderHistoryAndQuality();
+      } else {
+        if (hist) hist.style.display = 'none';
+        if (this.proposal) rev?.classList.add('show');
+        else if (up) up.style.display = 'flex';
+      }
+    }
+
+    renderHistoryAndQuality() {
+      const box = document.getElementById('lmrHistoryContent');
+      if (!box) return;
+      const imports = readImports().filter((i) => String(i.development_id) === String(this.dev.id));
+      let versions = [];
+      try {
+        versions = JSON.parse(localStorage.getItem(MAPS_KEY) || '[]')
+          .filter((m) => String(m.development_id) === String(this.dev.id))
+          .sort((a, b) => (b.version_number || 0) - (a.version_number || 0));
+      } catch {}
+
+      const pubImports = imports.filter((i) => i.status === 'publicada' && i.quality_metrics);
+      const avgNoEdit = pubImports.length
+        ? Math.round((pubImports.reduce((s, i) => s + Number(i.quality_metrics.confirmed_without_edit_pct || 0), 0) / pubImports.length) * 10) / 10
+        : null;
+      const avgRevSec = pubImports.length
+        ? Math.round(pubImports.reduce((s, i) => s + Number(i.quality_metrics.review_duration_sec || 0), 0) / pubImports.length)
+        : null;
+      const avgLinkedPct = pubImports.length
+        ? Math.round((pubImports.reduce((s, i) => s + ((Number(i.quality_metrics.linked_count) || 0) / Math.max(1, Number(i.quality_metrics.total_lots) || 1)) * 100, 0) / pubImports.length) * 10) / 10
+        : null;
+
+      box.innerHTML = `
+        <div class="lmr-kpi-bar" style="border:1px solid #e2e8f0;border-radius:12px">
+          <div class="lmr-kpi"><span>Importações registradas</span><strong>${imports.length}</strong></div>
+          <div class="lmr-kpi"><span>Versões do mapa</span><strong>${versions.length}</strong></div>
+          <div class="lmr-kpi"><span>Vínculo médio</span><strong>${avgLinkedPct !== null ? `${avgLinkedPct}%` : '—'}</strong></div>
+          <div class="lmr-kpi"><span>Confirmados s/ ajuste</span><strong>${avgNoEdit !== null ? `${avgNoEdit}%` : '—'}</strong></div>
+          <div class="lmr-kpi"><span>Tempo médio revisão</span><strong>${avgRevSec !== null ? `${avgRevSec}s` : '—'}</strong></div>
+          <div class="lmr-kpi"><span>Versão publicada</span><strong>${versions.find((v) => v.is_published) ? `v${versions.find((v) => v.is_published).version_number}` : 'Nenhuma'}</strong></div>
+        </div>
+
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px">
+          <strong style="font-size:13px;display:block;margin-bottom:8px">🗂 Versões salvas do mapa (rollback sem perda de histórico)</strong>
+          ${versions.length ? versions.map((v) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:6px;background:${v.is_published ? '#f0fdf4' : '#f8fafc'}">
+              <div style="font-size:12px">
+                <strong>v${v.version_number}</strong> ${v.is_published ? '<span class="lmr-badge alta">● Publicada</span>' : ''}
+                — ${esc(v.version_label || 'Versão do mapa')} · ${(v.polygons || []).length} lotes · ${v.created_at ? new Date(v.created_at).toLocaleString('pt-BR') : ''}
+              </div>
+              ${this.canEdit && !v.is_published ? `<button type="button" class="lmr-mini-btn ok" data-lmr-rollback="${esc(v.id)}">↩ Restaurar e publicar v${v.version_number}</button>` : ''}
+            </div>
+          `).join('') : '<div style="font-size:12px;color:#64748b">Nenhuma versão salva ainda.</div>'}
+        </div>
+
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px">
+          <strong style="font-size:13px;display:block;margin-bottom:8px">📈 Indicadores de qualidade por importação</strong>
+          ${imports.length ? `
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;font-size:12px">
+                <thead>
+                  <tr style="background:#f8fafc;text-align:left;border-bottom:1px solid #e2e8f0">
+                    <th style="padding:7px">Data</th><th style="padding:7px">Arquivo / Formato</th><th style="padding:7px">Situação</th><th style="padding:7px">Lotes / Vínculo</th><th style="padding:7px">Confirm. s/ ajuste</th><th style="padding:7px">Tempo rev.</th><th style="padding:7px">Autor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${imports.map((im) => {
+                    const qm = im.quality_metrics || {};
+                    return `
+                      <tr style="border-bottom:1px solid #f1f5f9">
+                        <td style="padding:7px">${esc(new Date(im.published_at || im.discarded_at || Date.now()).toLocaleString('pt-BR'))}</td>
+                        <td style="padding:7px"><strong>${esc(im.source_filename)}</strong> <span class="lmr-badge src">${esc(im.source_format)}</span></td>
+                        <td style="padding:7px"><span class="lmr-badge ${im.status === 'publicada' ? 'alta' : 'sem_vinculo'}">${esc(im.status)}</span></td>
+                        <td style="padding:7px">${qm.total_lots != null ? `${qm.linked_count || 0}/${qm.total_lots}` : '—'}</td>
+                        <td style="padding:7px">${qm.confirmed_without_edit_pct != null ? `${qm.confirmed_without_edit_pct}%` : '—'}</td>
+                        <td style="padding:7px">${qm.review_duration_sec != null ? `${qm.review_duration_sec}s` : '—'}</td>
+                        <td style="padding:7px">${esc(im.published_by || im.imported_by || '—')}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : '<div style="font-size:12px;color:#64748b">Nenhuma importação registrada para este empreendimento ainda.</div>'}
+        </div>
+      `;
+
+      box.querySelectorAll('[data-lmr-rollback]').forEach((btn) => {
+        btn.onclick = () => this.rollbackToMapVersion(btn.dataset.lmrRollback);
+      });
+    }
+
+    rollbackToMapVersion(verId) {
+      if (!this.canEdit) return;
+      let allMaps = [];
+      try { allMaps = JSON.parse(localStorage.getItem(MAPS_KEY) || '[]'); } catch { return; }
+      const src = allMaps.find((m) => String(m.id) === String(verId));
+      if (!src) return;
+      if (!confirm(`Restaurar v${src.version_number} como nova versão publicada? O histórico anterior será preservado.`)) return;
+      const devVers = allMaps.filter((m) => String(m.development_id) === String(this.dev.id));
+      const nextVer = devVers.reduce((mx, v) => Math.max(mx, v.version_number || 0), 0) + 1;
+      for (const m of allMaps) {
+        if (String(m.development_id) === String(this.dev.id)) { m.is_current = false; m.is_published = false; }
+      }
+      const restored = {
+        ...JSON.parse(JSON.stringify(src)),
+        id: uuid(),
+        version_number: nextVer,
+        version_label: `Restaurado da v${src.version_number}`,
+        is_current: true,
+        is_published: true,
+        published_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+      allMaps.push(restored);
+      localStorage.setItem(MAPS_KEY, JSON.stringify(allMaps));
+      this.toast(`Versão v${src.version_number} restaurada e publicada como v${nextVer}.`);
+      this.onPublished(restored);
+      this.renderHistoryAndQuality();
     }
 
     setSelectedMapFile(file) {
@@ -323,6 +479,9 @@
       if (this.activeFilter === 'divergences') {
         return lots.filter((x) => !x.suggested_unit_id || (x.area_divergence_pct != null && Math.abs(x.area_divergence_pct) > 10) || (x.suggested_plan_price && !x.price_confirmed));
       }
+      if (this.activeFilter === 'diff') {
+        return lots.filter((x) => x._diff_status === 'added' || x._diff_status === 'geometry_changed');
+      }
       return lots;
     }
 
@@ -330,6 +489,26 @@
       if (!this.proposal) return;
       const summary = window.__CALCULAR_MAP_AUTO_IMPORT__.computeImportSummary(this.proposal.items, this.units);
       this.proposal.summary = summary;
+      const pubMap = this.getPublishedMapForDev();
+      const diff = window.__CALCULAR_MAP_AUTO_IMPORT__.computeDiffAgainstPublished(this.proposal.items, pubMap);
+      this.proposal.diff_vs_published = diff;
+
+      const diffPill = document.getElementById('lmrBtnFilterDiff');
+      const diffBanner = document.getElementById('lmrDiffBanner');
+      if (diff.has_published) {
+        const totalDiffs = diff.added.length + diff.geometry_changed.length;
+        if (diffPill) {
+          diffPill.style.display = 'inline-flex';
+          diffPill.textContent = `🔀 Diferenças vs v${diff.published_version} (${totalDiffs})`;
+        }
+        if (diffBanner) {
+          diffBanner.innerHTML = `🔀 <strong>Comparação com versão publicada v${diff.published_version}:</strong> +${diff.added.length} novo(s) · ~${diff.geometry_changed.length} alterado(s) · −${diff.removed.length} ausente(s) · ${diff.unchanged.length} inalterado(s).`;
+          diffBanner.style.display = 'block';
+        }
+      } else {
+        if (diffPill) diffPill.style.display = 'none';
+        if (diffBanner) diffBanner.style.display = 'none';
+      }
 
       // KPIs
       document.getElementById('lmrKpiBar').innerHTML = `
@@ -420,14 +599,15 @@
         `;
       }).join('');
 
-      svg.querySelectorAll('[data-lmr-poly]').forEach((g) => {
-        g.onclick = () => {
-          this.selectedItemId = g.dataset.lmrPoly;
-          this.renderReview();
-          const card = document.querySelector(`[data-lmr-card="${CSS.escape(this.selectedItemId)}"]`);
-          card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        };
-      });
+      // Delegação única de clique no SVG (suporta 2.000+ lotes sem criar 2.000 listeners)
+      svg.onclick = (e) => {
+        const g = e.target?.closest?.('[data-lmr-poly]');
+        if (!g) return;
+        this.selectedItemId = g.dataset.lmrPoly;
+        this.renderReview();
+        const card = document.querySelector(`[data-lmr-card="${CSS.escape(this.selectedItemId)}"]`);
+        card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      };
     }
 
     renderReviewList() {
@@ -446,7 +626,12 @@
       );
       const unitById = new Map(this.units.map((u) => [String(u.id), u]));
 
-      box.innerHTML = list.slice(0, 120).map((it) => {
+      const visibleSlice = list.slice(0, this.listLimit || 80);
+      const moreHtml = list.length > visibleSlice.length
+        ? `<button type="button" class="lmr-btn" id="lmrBtnLoadMoreList" style="width:100%;justify-content:center;margin-top:6px">Carregar mais (${list.length - visibleSlice.length} restantes)</button>`
+        : '';
+
+      box.innerHTML = visibleSlice.map((it) => {
         const isCommon = it.item_kind === 'non_lot_common';
         const linkedUnit = it.suggested_unit_id ? unitById.get(String(it.suggested_unit_id)) : null;
         const confMeta = isCommon ? CONF_COLORS.non_lot_common : (CONF_COLORS[it.confidence_level] || CONF_COLORS.sem_vinculo);
@@ -480,6 +665,7 @@
               <div>
                 <strong>${isCommon ? `Área comum (${esc(it.non_lot_category || 'comum')})` : `Quadra ${esc(it.detected_quadra || '?')} · Lote ${esc(it.detected_lote || '?')}`}</strong>
                 <span class="lmr-badge ${esc(it.confidence_level)}">${esc(confMeta.label)} (${Math.round(it.confidence_score)}%)</span>
+                ${it._diff_status === 'added' ? '<span class="lmr-badge src">+ Novo</span>' : (it._diff_status === 'geometry_changed' ? '<span class="lmr-badge warn">~ Alterado</span>' : '')}
               </div>
               <span style="font-size:11px;font-weight:700;color:${it.review_status === 'aprovado' || it.review_status === 'editado' ? '#15803d' : '#64748b'}">
                 ${it.review_status === 'aprovado' ? '✓ Aprovado' : (it.review_status === 'editado' ? '✎ Editado' : 'Pendente')}
@@ -520,7 +706,12 @@
             </div>
           </div>
         `;
-      }).join('');
+      }).join('') + moreHtml;
+
+      document.getElementById('lmrBtnLoadMoreList')?.addEventListener('click', () => {
+        this.listLimit = (this.listLimit || 80) + 100;
+        this.renderReviewList();
+      });
 
       this.bindListItemEvents(box);
     }
