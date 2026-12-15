@@ -1,0 +1,94 @@
+{
+  "suite_name": "CalcuLar Map Auto-Import Benchmark Suite",
+  "version": "1.0.0",
+  "created_at": "2026-12-15",
+  "cases": [
+    {
+      "id": "real_kml_villa_natura",
+      "format": "kml_autocad_multigeometry",
+      "source": "real_local",
+      "expected_lots": 54,
+      "expected_non_lots": 12,
+      "expected_quadra_clusters": 6,
+      "acceptance_criteria": {
+        "min_polygon_recall_pct": 95,
+        "non_lot_false_positive_max": 2,
+        "geodesic_area_tolerance_pct": 3
+      }
+    },
+    {
+      "id": "real_jpeg_villa_natura",
+      "format": "jpeg_masterplan_satellite",
+      "source": "real_local",
+      "expected_lots": 54,
+      "expected_quadras": 6,
+      "acceptance_criteria": {
+        "min_quadra_recall_pct": 100,
+        "min_lot_number_recall_pct": 85,
+        "must_ignore_neighbor_houses": true,
+        "must_flag_low_confidence_rotated_labels": true
+      }
+    },
+    {
+      "id": "syn_svg_clean_ids",
+      "format": "svg",
+      "source": "synthetic",
+      "expected_lots": 24,
+      "acceptance_criteria": { "min_linked_pct": 100, "must_preserve_existing_prices": true }
+    },
+    {
+      "id": "syn_geojson_wgs84_with_duplicates",
+      "format": "geojson",
+      "source": "synthetic",
+      "expected_lots": 16,
+      "edge_cases": ["duplicate_lot_number_across_quadras", "non_lot_app_polygon", "missing_unit_draft_creation"],
+      "acceptance_criteria": { "min_linked_pct": 100, "non_lot_excluded": true }
+    },
+    {
+      "id": "syn_dxf_cad_polylines_text",
+      "format": "dxf",
+      "source": "synthetic",
+      "expected_lots": 12,
+      "edge_cases": ["rotated_25_deg", "irregular_corner_lot", "dimension_text_noise"],
+      "acceptance_criteria": { "min_linked_pct": 95 }
+    },
+    {
+      "id": "syn_pdf_vector_with_table",
+      "format": "pdf_vector",
+      "source": "synthetic",
+      "expected_lots": 12,
+      "edge_cases": ["multi_page_area_table_page_2", "price_suggestion_never_auto_applied"],
+      "acceptance_criteria": { "min_linked_pct": 90, "ocr_price_auto_applied": false }
+    },
+    {
+      "id": "syn_shapefile_zip",
+      "format": "shapefile_zip",
+      "source": "synthetic",
+      "expected_lots": 10,
+      "acceptance_criteria": { "min_linked_pct": 100 }
+    },
+    {
+      "id": "sec_malformed_or_active_pdf",
+      "format": "security_negative",
+      "source": "synthetic",
+      "edge_cases": ["pdf_with_js_openaction", "corrupted_zip_bomb", "oversized_file", "wrong_magic_bytes"],
+      "acceptance_criteria": { "must_reject": true, "must_not_affect_published_map": true }
+    },
+    {
+      "id": "value_priority_and_non_mutation",
+      "format": "pricing_rules",
+      "source": "synthetic",
+      "priority_order": [
+        "1_existing_unit_price",
+        "2_price_table_and_commercial_rules",
+        "3_uploaded_excel_csv",
+        "4_plan_ocr_suggestion_only"
+      ],
+      "acceptance_criteria": {
+        "never_mutate_existing_unit_without_confirm": true,
+        "reimport_does_not_duplicate_units": true,
+        "discard_does_not_affect_published_map": true
+      }
+    }
+  ]
+}

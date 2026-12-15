@@ -1,0 +1,126 @@
+{
+  "benchmark_id": "villa_natura_reserve_v1",
+  "development_name": "Villa Natura Reserve",
+  "created_at": "2026-12-15",
+  "source_files_local_only": {
+    "kml": "C:\\Users\\carlo\\Downloads\\Planta villa natura reserve\\PROJETO_URBANISTICO_R01 (2).kml",
+    "jpeg": "C:\\Users\\carlo\\Downloads\\Planta villa natura reserve\\Masterplan FINAL (1).jpeg"
+  },
+  "summary": {
+    "total_quadras": 6,
+    "total_lots": 54,
+    "quadra_lot_counts": {
+      "01": 15,
+      "02": 12,
+      "03": 8,
+      "04": 8,
+      "05": 6,
+      "06": 5
+    },
+    "kml_stats": {
+      "file_size_bytes": 1274765,
+      "exporter_detected": "AutoCAD Civil 3D / AutoCAD EXPORTKML",
+      "raw_polygon_tags": 4,
+      "raw_linestring_tags": 5578,
+      "stitched_closed_rings": 66,
+      "lot_sized_rings_800_to_1500_m2": 54,
+      "non_lot_closed_rings": 12,
+      "min_lot_area_m2": 1005.7,
+      "max_lot_area_m2": 1209.8,
+      "sum_lot_area_m2": 55288,
+      "has_embedded_text_labels": false,
+      "note": "Pastas Text [xxxx] foram exportadas vazias pelo AutoCAD; geometrias dos 54 lotes estão em MultiGeometry com LineStrings de 2 pontos."
+    },
+    "jpeg_stats": {
+      "width_px": 1600,
+      "height_px": 891,
+      "file_size_bytes": 528116,
+      "quadra_marker_style": "Círculo laranja numerado (01 a 06) sobre ou adjacente a cada quadra",
+      "lot_label_style": "Número em negrito (01..15) + área total (m²) e, em Q03/Q06, área útil (Á. Útil)",
+      "has_prices_printed": false,
+      "rotation_deg_approx": -20,
+      "challenges": [
+        "Lotes inclinados (~20°) sobre fundo de imagem aérea/mata",
+        "Cotas de testada e profundidade nas bordas (ex.: 20.00, 50.00) que não devem ser confundidas com número de lote",
+        "Textos rotacionados ~70°–90° nos lotes estreitos de Q03 e Q06",
+        "Lotes de esquina e curvos (Q01 L01/L02/L14/L15, Q04 L06/L07)",
+        "Áreas comuns não vendáveis e vizinhança ilustrativa à direita que precisam ser descartadas"
+      ]
+    }
+  },
+  "non_lot_areas_expected": [
+    "ÁREA INSTITUCIONAL",
+    "ÁREA DE PRESERVAÇÃO",
+    "LAGO",
+    "ÁREA LAZER",
+    "TRILHA",
+    "RUA DA MATA",
+    "RUA DO LAGO",
+    "RUA DOS TUCANOS",
+    "RUA DOS GAVIÕES",
+    "RUA DOS SABIÁS",
+    "RUA DAS SIRIEMAS",
+    "RUA DOS JAÇANÃS"
+  ],
+  "lots": [
+    { "quadra": "01", "lote": "01", "area_total_m2": 1204.52, "area_util_m2": null, "corner_or_irregular": true },
+    { "quadra": "01", "lote": "02", "area_total_m2": 1069.47, "area_util_m2": null, "corner_or_irregular": true },
+    { "quadra": "01", "lote": "03", "area_total_m2": 1081.00, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "04", "area_total_m2": 1019.67, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "05", "area_total_m2": 1025.10, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "06", "area_total_m2": 1049.73, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "07", "area_total_m2": 1025.00, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "08", "area_total_m2": 1025.20, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "09", "area_total_m2": 1000.10, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "10", "area_total_m2": 1025.00, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "11", "area_total_m2": 1002.00, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "12", "area_total_m2": 1020.00, "area_util_m2": null, "corner_or_irregular": true },
+    { "quadra": "01", "lote": "13", "area_total_m2": 1002.00, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "14", "area_total_m2": 1001.88, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "01", "lote": "15", "area_total_m2": 1010.79, "area_util_m2": null, "corner_or_irregular": true },
+
+    { "quadra": "02", "lote": "01", "area_total_m2": 1022.51, "area_util_m2": null, "corner_or_irregular": true },
+    { "quadra": "02", "lote": "02", "area_total_m2": 1010.80, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "03", "area_total_m2": 1000.70, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "04", "area_total_m2": 1000.25, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "05", "area_total_m2": 1000.20, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "06", "area_total_m2": 1000.20, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "07", "area_total_m2": 1000.20, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "08", "area_total_m2": 1000.20, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "09", "area_total_m2": 1000.20, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "10", "area_total_m2": 1000.20, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "11", "area_total_m2": 1001.00, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "02", "lote": "12", "area_total_m2": 1002.50, "area_util_m2": null, "corner_or_irregular": true },
+
+    { "quadra": "03", "lote": "01", "area_total_m2": 1000.00, "area_util_m2": 755.00, "corner_or_irregular": true, "area_note": "Confirmar decimais exatos na tabela Excel" },
+    { "quadra": "03", "lote": "02", "area_total_m2": 1000.00, "area_util_m2": 900.00, "corner_or_irregular": false, "area_note": "Confirmar decimais exatos na tabela Excel" },
+    { "quadra": "03", "lote": "03", "area_total_m2": 1000.00, "area_util_m2": 820.00, "corner_or_irregular": false, "area_note": "Confirmar decimais exatos na tabela Excel" },
+    { "quadra": "03", "lote": "04", "area_total_m2": 1000.00, "area_util_m2": 850.00, "corner_or_irregular": false, "area_note": "Confirmar decimais exatos na tabela Excel" },
+    { "quadra": "03", "lote": "05", "area_total_m2": 1000.00, "area_util_m2": 824.00, "corner_or_irregular": false, "area_note": "Confirmar decimais exatos na tabela Excel" },
+    { "quadra": "03", "lote": "06", "area_total_m2": 1000.62, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "03", "lote": "07", "area_total_m2": 1002.50, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "03", "lote": "08", "area_total_m2": 1090.89, "area_util_m2": 747.14, "corner_or_irregular": true },
+
+    { "quadra": "04", "lote": "01", "area_total_m2": 1000.01, "area_util_m2": null, "corner_or_irregular": true },
+    { "quadra": "04", "lote": "02", "area_total_m2": 1000.51, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "04", "lote": "03", "area_total_m2": 1003.65, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "04", "lote": "04", "area_total_m2": 1000.00, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "04", "lote": "05", "area_total_m2": 1001.16, "area_util_m2": null, "corner_or_irregular": true },
+    { "quadra": "04", "lote": "06", "area_total_m2": 1003.87, "area_util_m2": null, "corner_or_irregular": true },
+    { "quadra": "04", "lote": "07", "area_total_m2": 1004.81, "area_util_m2": null, "corner_or_irregular": true },
+    { "quadra": "04", "lote": "08", "area_total_m2": 1004.61, "area_util_m2": null, "corner_or_irregular": true },
+
+    { "quadra": "05", "lote": "01", "area_total_m2": 1000.99, "area_util_m2": null, "corner_or_irregular": true },
+    { "quadra": "05", "lote": "02", "area_total_m2": 1004.04, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "05", "lote": "03", "area_total_m2": 1000.17, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "05", "lote": "04", "area_total_m2": 1001.08, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "05", "lote": "05", "area_total_m2": 1005.20, "area_util_m2": null, "corner_or_irregular": false },
+    { "quadra": "05", "lote": "06", "area_total_m2": 1000.70, "area_util_m2": null, "corner_or_irregular": true },
+
+    { "quadra": "06", "lote": "01", "area_total_m2": 1135.00, "area_util_m2": 746.56, "corner_or_irregular": true },
+    { "quadra": "06", "lote": "02", "area_total_m2": 1000.00, "area_util_m2": 900.00, "corner_or_irregular": false },
+    { "quadra": "06", "lote": "03", "area_total_m2": 1000.00, "area_util_m2": 900.00, "corner_or_irregular": false },
+    { "quadra": "06", "lote": "04", "area_total_m2": 1000.00, "area_util_m2": 900.00, "corner_or_irregular": false },
+    { "quadra": "06", "lote": "05", "area_total_m2": 1045.00, "area_util_m2": 710.00, "corner_or_irregular": true }
+  ]
+}
