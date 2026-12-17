@@ -615,3 +615,61 @@ Em **Configuração → Empreendimentos → `🗺️ Mapa`**, proprietários e a
   2. **Em DXF/SVG**, mantenha os lotes em uma camada dedicada (`LOTES`) com polígonos fechados e cotas em camada separada (`COTA`/`DIM`);
   3. **Em imagens (JPG/PNG/WEBP)**, use resolução nítida (mínimo 1.400 px de largura), contraste claro nas divisas entre lotes, informe a **área típica de referência (m²)** e configure `GOOGLE_VISION_API_KEY` (ou `CUSTOM_OCR_ENDPOINT`) nos Secrets do servidor para leitura automática dos números de quadra e lote;
   4. **Envie a planilha Excel/CSV de preços** junto com a planta quando os valores ainda não estiverem cadastrados nas unidades ou tabelas do CalcuLar.
+
+---
+
+## Integração Multi-Provedor de IA para Mapas (Fases 1 a 4)
+
+O módulo de IA entra como uma **camada opcional de apoio** à importação automática de mapas, permitindo que cada empresa conecte o provedor de sua preferência (**BYOK — traga sua chave**) ou utilize cota gerenciada da plataforma, preservando 100% do modo sem IA (vetorial/OCR), do mapa interativo, do painel do lote, do fluxo *Tenho Interesse*, da Grade e da Tabela.
+
+### 1. Como obter e conectar a chave de cada provedor (`Configuração → 🔗 Integrações → ✨ Inteligência Artificial`)
+
+> **Verdade importante sobre assinaturas de chat:** Planos de chat consumidor (**ChatGPT Plus/Pro**, **Claude Pro/Max**, **Gemini Advanced** e **Meta AI pessoal**) **não** incluem acesso por API. O CalcuLar conecta-se exclusivamente por **chave de API oficial** (nunca faz login em conta de chat nem automação de navegador).
+
+| Provedor | Onde obter a chave | Plano Gratuito vs. Pago | Uso de dados para treinamento | Custo est. / planta (54–100 lotes) |
+| :--- | :--- | :--- | :--- | :---: |
+| **Google Gemini (Developer API)** | `aistudio.google.com` → *Get API key* | **Free Tier** (limite RPM/RPD) ou **Pago (Tier 1+, US\$ 5+)** | **Free Tier: SIM** (no Brasil)<br>**Pago: NÃO** | US\$ 0,00 (Free) ou US\$ 0,004–0,04 |
+| **OpenAI (ChatGPT API)** | `platform.openai.com` → *Billing* + *API Keys* | Sem free tier permanente (pré-pago por token) | **API padrão: NÃO** (30d abuso; ZDR enterprise) | US\$ 0,003–0,04 |
+| **Anthropic (Claude API)** | `platform.claude.com` → *Billing* (mín. US\$ 5) + *API Keys* | Sem free tier / sem trial autoatendimento | **API padrão: NÃO** | US\$ 0,002–0,05 |
+| **Meta Model API (Muse)** | `dev.meta.ai` → *MODEL_API_KEY* *(confirmar liberação BR)* | Pago + modo **`-contributor`** (~90% desconto) | **Padrão: NÃO**<br>**`-contributor`: SIM** (alerta automático) | US\$ 0,001–0,03 |
+| **Servidor Próprio (Ollama / vLLM)** | `ollama.com` em servidor da empresa (`/v1` HTTPS) | **100% gratuito por chamada** (exige GPU 8–16 GB p/ 3B–11B; 24–48 GB p/ 32B+) | **100% privado** (dados não saem da infra) | US\$ 0,00 / chamada |
+| **Outro Compatível OpenAI** | OpenRouter, Together, Groq (`/v1` HTTPS + Bearer) | Conforme o provedor escolhido | Conforme política do provedor | US\$ 0,002–0,02 |
+
+- **Descoberta dinâmica de modelos:** nenhum nome de modelo é fixo em código; ao conectar ou clicar em *"Testar & listar modelos"*, o servidor consulta `GET /models` no provedor, filtra modelos com suporte a visão e permite seleção automática ou manual.
+- **Ordem de fallback configurável:** **`1º IA Principal → 2º IA Alternativa → 3º Modo sem IA (vetorial + OCR)`**. Se o principal retornar `429`, `5xx`, timeout ou falha de esquema após 1 retry automático, o servidor aciona o alternativo e, se todos falharem, conclui pelo modo sem IA sem travar a importação.
+
+### 2. Segurança, Cofre, LGPD e Limites no Servidor
+
+- **Cofre AES-256-GCM:** chaves BYOK ficam criptografadas exclusivamente em `public.ai_provider_secrets` (`REVOKE ALL FROM public, anon, authenticated` — acessível apenas via `service_role` na Edge Function `supabase/functions/ai-map-gateway/index.ts`, com `AI_SECRETS_ENCRYPTION_KEY`). O navegador recebe somente `api_key_last4` (`••••1234`), e nenhuma chave ou conteúdo de planta é gravado em logs.
+- **Zero PII e Consentimento LGPD:** o sistema envia apenas a planta e o resumo técnico cadastral (`quadra`, `lote`, `tipologia`, `área`, `situação`, `preço`, `tabela`). Nenhum dado pessoal de clientes, compradores, corretores ou reservas é enviado (garantido no cliente e re-sanitizado no servidor). O consentimento é obrigatório antes do 1º envio, registrado com autoria/data, revogável a qualquer momento e desligável por empreendimento (`development_ai_settings`). A responsabilidade pelo plano e pelos termos de cada provedor é da empresa contratante.
+- **Limites por plano impostos no servidor (`check_org_ai_quota`):**
+  - `corretor`: bloqueado no servidor (`ai_map_enabled: false`);
+  - `empresas` (Plano 2): habilitado (`30 análises/mês` na cota gerenciada; teto padrão configurável `US\$ 25/mês` com alerta em 80% e bloqueio em 100%);
+  - `master` (Plano 3): habilitado e ilimitado no plano (com teto de segurança opcional editável pelo admin).
+- **Anti-SSRF:** URLs personalizadas (Ollama / compatível OpenAI) exigem HTTPS em produção e bloqueiam `169.254.169.254`, metadados cloud, loopback e redes privadas.
+- **Migração SQL versionada:** `supabase/migrations/202612150002_ai_providers_vault_usage_and_consent.sql` (não aplicada em produção sem autorização).
+
+### 3. Regras de Ouro, Validação Anti-Alucinação e Assistente de Revisão
+
+- **Motor determinístico (`lot-map-ai-matcher.js`):** toda resposta JSON estruturada da IA passa por validação estrita antes de aparecer na revisão:
+  - Descarta qualquer `suggested_unit_id` inexistente no cadastro (*alucinação*);
+  - Descarta regiões fora da planta ou sobrepostas (>25% IoU com polígonos reais);
+  - Resolve conflitos de unidade duplicada e sinaliza divergências de área >15%;
+  - **Preços e condições comerciais nunca são calculados pela IA:** são sempre determinados por `lot-pricing-engine.js` e exibidos com badges explícitas de origem (**`cadastro`**, **`planta (OCR)`**, **`IA (sugestão)`**).
+- **Assistente em linguagem natural na revisão:** permite comandos como *"marque como áreas comuns os polígonos sem número"*, *"o lote 12 da quadra 3 está trocado com o 13"* ou *"mostre os lotes sem valor"*. Toda proposta exige **prévia visual + aprovação explícita**, registra auditoria (`assistant_action_approved` / `assistant_action_undone`) e oferece botão **↩ Desfazer**.
+
+### 4. Onde a IA Ajuda vs. Onde o Modo sem IA é Melhor (Transparência)
+
+| Cenário / Formato | Modo sem IA | Com IA (Validada) | Recomendação honesta |
+| :--- | :--- | :--- | :--- |
+| **Vetorial com rótulos (SVG, GeoJSON, DXF, PDF vetorial)** | ~100% precisão, US\$ 0,00, <400 ms | Ganho marginal | Use **Modo sem IA** (rápido e gratuito). |
+| **KML AutoCAD sem camada de texto** (*Villa Natura* real: 54 lotes) | 54/54 polígonos e 6/6 quadras em 408 ms; 0/54 vínculos sem rótulos | Ajuda na associação e revisão assistida | Vetorial p/ geometria + IA/planilha p/ vínculos. |
+| **Masterplan Imagem (JPG/PNG)** (*Villa Natura* real: 51/54 lotes) | 51 lotes segmentados em 609 ms; 0/51 vínculos sem OCR externo | 51/51 vínculos sugeridos + preços/condições do cadastro em 716 ms (~US\$ 0,02), com revisão obrigatória | **Maior ganho da IA** (cruzar rótulos/imagens difíceis com o cadastro). |
+
+> **O que ainda depende de validação em conta paga/produção:** testes com chaves reais pagas nos provedores externos (Gemini, OpenAI, Claude) e confirmação prática de abertura de conta/faturamento no Brasil no portal `dev.meta.ai` (Meta Muse).
+
+### 5. Como Adicionar um Novo Provedor de IA
+
+1. **Banco de dados:** adicione o identificador do novo provedor na constraint `check (provider in (...))` em `public.ai_provider_connections` e `public.ai_usage_logs` via nova migração SQL versionada.
+2. **Adaptador no servidor:** em `supabase/functions/ai-map-gateway/index.ts` (e no espelho `ai-local-gateway.js`), registre uma nova entrada em `ADAPTERS` implementando a interface `AIProviderAdapter` (`listModels(cfg)` e `invokeStructured(cfg, input)`) — se o provedor seguir o padrão OpenAI (`/v1/models` e `/v1/chat/completions`), basta chamar `createOpenAiCompatibleAdapter('novo_id', 'https://api.provedor.com/v1')`.
+3. **Tabela de custo e interface:** adicione as faixas de estimativa em `estimateCostUsd()` e o cartão descritivo (aviso de chat vs. API, privacidade e passo a passo) no array `PROVIDERS` de `ai-integrations.js`.

@@ -815,7 +815,278 @@ async function handleLocalAiGateway(req, res) {
     });
   }
 
+  if (action === 'assist_review') {
+    const devId = body.development_id || null;
+    const command = String(body.command || '').trim();
+    if (command.length < 3 || command.length > 500) {
+      return sendJson(res, 400, { ok: false, error: 'Informe um comando entre 3 e 500 caracteres.' });
+    }
+    const itemsSummary = (Array.isArray(body.items_summary) ? body.items_summary : []).slice(0, 600).map((it) => ({
+      id: String(it.id || ''),
+      quadra: it.quadra != null ? String(it.quadra).slice(0, 30) : '',
+      lote: it.lote != null ? String(it.lote).slice(0, 30) : '',
+      item_kind: String(it.item_kind || 'lot'),
+      has_price: Boolean(it.has_price),
+      confidence_level: String(it.confidence_level || 'sem_vinculo'),
+      review_status: String(it.review_status || 'pendente')
+    }));
+
+    const quota = computeQuota(orgId, planCode, devId);
+    const ordered = quota.allowed
+      ? [
+          ...[...st.connections.values()].filter((c) => c.status === 'connected' && c.priority_role === 'primary'),
+          ...[...st.connections.values()].filter((c) => c.status === 'connected' && c.priority_role === 'fallback')
+        ]
+      : [];
+
+    const attempts = [];
+    for (let i = 0; i < ordered.length; i++) {
+      const conn = ordered[i];
+      let rawKey = '';
+      if (conn.billing_mode === 'platform') {
+        rawKey = process.env[`PLATFORM_AI_${conn.provider.toUpperCase()}_KEY`] || 'test-valid-platform-key-0000';
+      } else if (conn.provider !== 'ollama_self_hosted') {
+        const sec = st.secrets.get(conn.id);
+        if (!sec) { attempts.push({ provider: conn.provider, error_code: 'missing_secret' }); continue; }
+        rawKey = decryptApiKey(sec);
+      }
+
+      const modelId = conn.selected_model || pickRecommendedModel(conn.available_models_json || []) || 'default';
+      const startedAt = Date.now();
+      const resCall = await invokeAssistCommand({ conn, apiKey: rawKey, modelId, command, itemsSummary });
+      const latencyMs = Date.now() - startedAt;
+
+      st.usageLogs.unshift({
+        id: crypto.randomUUID(),
+        provider: conn.provider,
+        billing_mode: conn.billing_mode,
+        model_id: modelId,
+        action: 'map_review_assistant',
+        status: resCall.ok ? (i > 0 ? 'fallback_used' : 'ok') : 'failed',
+        error_code: resCall.errorCode || null,
+        input_tokens: resCall.inputTokens || 0,
+        output_tokens: resCall.outputTokens || 0,
+        estimated_cost_usd: resCall.estimatedCostUsd || 0,
+        latency_ms: latencyMs,
+        created_at: new Date().toISOString()
+      });
+
+      if (resCall.ok) {
+        return sendJson(res, 200, {
+          ok: true,
+          provider: conn.provider,
+          provider_name: conn.display_name || conn.provider,
+          model: modelId,
+          fallback_used: i > 0,
+          attempts,
+          usage: { input_tokens: resCall.inputTokens || 0, output_tokens: resCall.outputTokens || 0, estimated_cost_usd: resCall.estimatedCostUsd || 0 },
+          proposal: resCall.proposal
+        });
+      }
+      attempts.push({ provider: conn.provider, error_code: resCall.errorCode, error_message: resCall.errorMessage });
+    }
+
+    // Fallback determinístico local para comandos de revisão caso a IA não esteja configurada ou falhe
+    const localProposal = parseNaturalAssistCommandDeterministic(command, itemsSummary);
+    return sendJson(res, 200, {
+      ok: true,
+      provider: 'local_deterministic',
+      provider_name: 'Modo sem IA (regras determinísticas)',
+      model: 'local',
+      fallback_to_no_ai: true,
+      attempts,
+      usage: { input_tokens: 0, output_tokens: 0, estimated_cost_usd: 0 },
+      proposal: localProposal
+    });
+  }
+
+  if (action === 'log_assistant_audit') {
+    const evType = body.event_type === 'assistant_action_undone' ? 'assistant_action_undone' : 'assistant_action_approved';
+    pushAudit(st, actorId, evType, body.provider || null, {
+      command_preview: String(body.command_summary || '').slice(0, 120),
+      affected_count: Number(body.affected_count || 0),
+      action_type: String(body.action_type || '')
+    });
+    return sendJson(res, 200, { ok: true });
+  }
+
   return sendJson(res, 400, { ok: false, error: `Ação não suportada: ${action}` });
+}
+
+function parseNaturalAssistCommandDeterministic(command, itemsSummary) {
+  const txt = String(command || '').trim();
+  const low = txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const lots = itemsSummary.filter((it) => it.item_kind === 'lot');
+
+  // 1. Marcar como área comum polígonos sem número / sem rótulo
+  if (/(area\s*comum|areas\s*comuns|nao\s*e\s*lote)/.test(low) && /(sem\s*numero|sem\s*rotulo|sem\s*lote|vazios|nao\s*identificados)/.test(low)) {
+    const targets = lots.filter((it) => !String(it.lote || '').trim() || String(it.lote).trim() === '?');
+    return {
+      understood: true,
+      explanation: targets.length
+        ? `Encontrados ${targets.length} polígono(s) sem número de lote para marcar como área comum.`
+        : 'Nenhum polígono sem número de lote foi encontrado na revisão atual.',
+      actions: targets.length ? [{
+        type: 'mark_non_lot',
+        item_ids: targets.map((t) => t.id),
+        category: 'outro',
+        summary: `Marcar ${targets.length} polígono(s) sem número como área comum`
+      }] : []
+    };
+  }
+
+  // 2. Trocar dois lotes (ex.: "o lote 12 da quadra 3 está trocado com o 13" ou "troque Q01 L02 com Q01 L03")
+  if (/(trocad|troque|trocar|invert|permut)/.test(low)) {
+    const m1 = low.match(/lote\s*0*([a-z0-9]+)\s*(?:da\s*)?quadra\s*0*([a-z0-9]+).*?\bcom\s*(?:o\s*)?(?:lote\s*)?0*([a-z0-9]+)/i);
+    const m2 = low.match(/quadra\s*0*([a-z0-9]+).*?lote\s*0*([a-z0-9]+).*?\b(?:com|e)\b.*?(?:quadra\s*0*([a-z0-9]+).*?)?(?:lote\s*)?0*([a-z0-9]+)/i);
+    const m3 = low.match(/q\s*0*([a-z0-9]+)[\s.\-/]*l\s*0*([a-z0-9]+).*?\b(?:com|e)\b.*?(?:q\s*0*([a-z0-9]+)[\s.\-/]*)?l?\s*0*([a-z0-9]+)/i);
+
+    let qA = '', lA = '', qB = '', lB = '';
+    if (m1) { lA = m1[1]; qA = m1[2]; qB = m1[2]; lB = m1[3]; }
+    else if (m2) { qA = m2[1]; lA = m2[2]; qB = m2[3] || m2[1]; lB = m2[4]; }
+    else if (m3) { qA = m3[1]; lA = m3[2]; qB = m3[3] || m3[1]; lB = m3[4]; }
+
+    if (qA && lA && qB && lB) {
+      const a = lots.find((it) => normNumToken(it.quadra) === normNumToken(qA) && normNumToken(it.lote) === normNumToken(lA));
+      const b = lots.find((it) => normNumToken(it.quadra) === normNumToken(qB) && normNumToken(it.lote) === normNumToken(lB));
+      if (a && b && a.id !== b.id) {
+        return {
+          understood: true,
+          explanation: `Proposta: trocar identificação e vínculo entre Quadra ${a.quadra}·Lote ${a.lote} e Quadra ${b.quadra}·Lote ${b.lote}.`,
+          actions: [{
+            type: 'swap_lots',
+            item_a_id: a.id,
+            item_b_id: b.id,
+            summary: `Trocar Q${a.quadra}·L${a.lote} ↔ Q${b.quadra}·L${b.lote}`
+          }]
+        };
+      }
+      return {
+        understood: false,
+        explanation: `Não encontrei ambos os lotes (Q${qA}·L${lA} e Q${qB}·L${lB}) na proposta atual.`,
+        actions: []
+      };
+    }
+  }
+
+  // 3. Mostrar / filtrar lotes sem valor
+  if (/(mostr|filtr|list|exib)/.test(low) && /(sem\s*valor|sem\s*preco)/.test(low)) {
+    const noPrice = lots.filter((it) => !it.has_price);
+    return {
+      understood: true,
+      explanation: `Encontrados ${noPrice.length} lote(s) sem valor definido.`,
+      actions: [{
+        type: 'filter_view',
+        filter: 'no_price',
+        item_ids: noPrice.map((x) => x.id),
+        summary: `Filtrar lista para exibir ${noPrice.length} lote(s) sem valor`
+      }]
+    };
+  }
+
+  // 4. Mostrar lotes que pedem atenção / divergências
+  if (/(mostr|filtr|list|exib)/.test(low) && /(atencao|baixa|divergenc|pendent)/.test(low)) {
+    const flt = /divergenc/.test(low) ? 'divergences' : 'attention';
+    return {
+      understood: true,
+      explanation: `Aplicar filtro de revisão "${flt === 'divergences' ? 'Divergências' : 'Pedem atenção'}".`,
+      actions: [{
+        type: 'filter_view',
+        filter: flt,
+        item_ids: [],
+        summary: `Filtrar tela para "${flt === 'divergences' ? 'Divergências' : 'Pedem atenção'}"`
+      }]
+    };
+  }
+
+  // 5. Aprovar lotes de alta confiança (opcionalmente filtrados por quadra)
+  if (/(aprov|confirm)/.test(low) && /(alta\s*confianca|quadra)/.test(low)) {
+    const mq = low.match(/quadra\s*0*([a-z0-9]+)/i);
+    const qFilter = mq ? normNumToken(mq[1]) : null;
+    const targets = lots.filter((it) => it.confidence_level === 'alta' && (!qFilter || normNumToken(it.quadra) === qFilter));
+    return {
+      understood: true,
+      explanation: `Encontrados ${targets.length} lote(s) de alta confiança${qFilter ? ` na Quadra ${qFilter}` : ''} para aprovação.`,
+      actions: targets.length ? [{
+        type: 'approve_items',
+        item_ids: targets.map((t) => t.id),
+        summary: `Aprovar ${targets.length} lote(s) de alta confiança${qFilter ? ` (Quadra ${qFilter})` : ''}`
+      }] : []
+    };
+  }
+
+  return {
+    understood: false,
+    explanation: 'Comando não reconhecido. Tente exemplos como: "marque como áreas comuns os polígonos sem número", "o lote 12 da quadra 3 está trocado com o 13" ou "mostre os lotes sem valor".',
+    actions: []
+  };
+}
+
+async function invokeAssistCommand({ conn, apiKey, modelId, command, itemsSummary }) {
+  const keyStr = String(apiKey || '').trim();
+  if (keyStr.includes('fail-429')) {
+    return { ok: false, errorCode: 'rate_limited', errorMessage: 'HTTP 429 simulado no assistente.' };
+  }
+  if (keyStr.includes('fail-down')) {
+    return { ok: false, errorCode: 'provider_down', errorMessage: 'HTTP 503 simulado no assistente.' };
+  }
+  if (keyStr.startsWith('test-valid') || (conn.provider === 'ollama_self_hosted' && String(conn.custom_base_url || '').includes('test-ollama'))) {
+    const proposal = parseNaturalAssistCommandDeterministic(command, itemsSummary);
+    const inTok = Math.min(8000, 350 + itemsSummary.length * 16);
+    const outTok = 180;
+    return {
+      ok: true,
+      proposal,
+      inputTokens: inTok,
+      outputTokens: outTok,
+      estimatedCostUsd: estimateCostUsd(conn.provider, modelId, inTok, outTok, conn.provider_plan_tier)
+    };
+  }
+
+  // Chamada real estruturada quando chave real estiver no cofre (com fallback determinístico em caso de falha)
+  const assistSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['understood', 'explanation', 'actions'],
+    properties: {
+      understood: { type: 'boolean' },
+      explanation: { type: 'string' },
+      actions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['type', 'summary'],
+          properties: {
+            type: { type: 'string', enum: ['mark_non_lot', 'swap_lots', 'filter_view', 'approve_items'] },
+            summary: { type: 'string' },
+            item_ids: { type: 'array', items: { type: 'string' } },
+            item_a_id: { type: 'string' },
+            item_b_id: { type: 'string' },
+            filter: { type: 'string' },
+            category: { type: 'string' }
+          }
+        }
+      }
+    }
+  };
+
+  const res = await invokeVisionAnalysis({
+    conn,
+    apiKey: keyStr,
+    modelId,
+    safeCatalog: { development_name: 'Revisão Mapa', units: [] },
+    detectedPolys: itemsSummary,
+    ocrExcerpt: `COMANDO DO ADMINISTRADOR: ${command}`,
+    imageBase64: null,
+    imageMimeType: null,
+    jsonSchema: assistSchema,
+    attemptNumber: 1
+  });
+  if (!res.ok || !res.parsed || !Array.isArray(res.parsed.actions)) {
+    return { ok: false, errorCode: res.errorCode || 'schema_invalid', errorMessage: res.errorMessage || 'Resposta inválida do assistente.' };
+  }
+  return { ok: true, proposal: res.parsed, inputTokens: res.inputTokens, outputTokens: res.outputTokens, estimatedCostUsd: res.estimatedCostUsd };
 }
 
 function sanitizeCatalogNoPii(raw) {

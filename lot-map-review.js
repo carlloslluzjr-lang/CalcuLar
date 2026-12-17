@@ -207,10 +207,28 @@
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="attention">Pedem atenção</button>
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="alta">Alta</button>
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="divergences">Divergências</button>
+                    <button type="button" class="lmr-pill-btn" data-lmr-filter="no_price">Sem valor</button>
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="diff" id="lmrBtnFilterDiff" style="display:none">🔀 Diferenças</button>
                     <button type="button" class="lmr-pill-btn" data-lmr-filter="common">Áreas comuns</button>
                   </div>
                   <div id="lmrAiReportBanner" style="display:none;padding:8px 10px;border-radius:8px;background:#f5f3ff;border:1px solid #c4b5fd;color:#4c1d95;font-size:11.5px;line-height:1.45"></div>
+                  ${this.canEdit ? `
+                    <div class="lmr-assist-box" id="lmrAiAssistBox">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                        <strong style="font-size:11.5px;color:#312e81">💬 Assistente de revisão (aprovação obrigatória)</strong>
+                        <button type="button" class="lmr-mini-btn" id="lmrBtnAiAssistUndo" disabled title="Desfazer última ação do assistente">↩ Desfazer (0)</button>
+                      </div>
+                      <div style="display:flex;gap:5px">
+                        <input id="lmrAiAssistInput" class="lmr-assist-input" placeholder='Ex.: "marque como áreas comuns os polígonos sem número"' aria-label="Comando em linguagem natural para revisar o mapa">
+                        <button type="button" class="lmr-btn primary" id="lmrBtnAiAssistRun" style="height:31px;padding:0 10px;font-size:11.5px">✨ Propor</button>
+                      </div>
+                      <div class="lmr-assist-chips">
+                        <button type="button" class="lmr-assist-chip" data-assist-cmd="marque como áreas comuns os polígonos sem número">Sem número → área comum</button>
+                        <button type="button" class="lmr-assist-chip" data-assist-cmd="mostre os lotes sem valor">Mostrar sem valor</button>
+                      </div>
+                      <div id="lmrAiAssistPreview" class="lmr-assist-preview" style="display:none"></div>
+                    </div>
+                  ` : ''}
                   <div id="lmrDiffBanner" style="display:none;padding:7px 9px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:11px;line-height:1.4"></div>
                   <div id="lmrPendenciesBanner" style="display:none;padding:7px 9px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:11px;line-height:1.4"></div>
                 </div>
@@ -270,6 +288,18 @@
 
       document.getElementById('lmrBtnStartAnalyze').onclick = () => this.runAnalysis();
       document.getElementById('lmrBtnBatchApprove').onclick = () => this.batchApproveHighConfidence();
+      document.getElementById('lmrBtnAiAssistRun')?.addEventListener('click', () => this.runAiAssistantCommand());
+      document.getElementById('lmrAiAssistInput')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); this.runAiAssistantCommand(); }
+      });
+      document.getElementById('lmrBtnAiAssistUndo')?.addEventListener('click', () => this.undoLastAssistantAction());
+      document.querySelectorAll('[data-assist-cmd]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('lmrAiAssistInput');
+          if (inp) inp.value = btn.dataset.assistCmd;
+          this.runAiAssistantCommand();
+        });
+      });
       document.getElementById('lmrBtnOpenAiConfig')?.addEventListener('click', () => {
         this.close();
         window.__CALCULAR_AI_INTEGRATIONS__?.openAiTab?.();
@@ -636,12 +666,226 @@
       this.proposal = proposal;
       this.selectedItemId = null;
       this.mergeSourceId = null;
+      this.assistUndoStack = [];
+      this.pendingAssistProposal = null;
       this.reviewStartedAt = Date.now();
       document.getElementById('lmrUploadStage').style.display = 'none';
       document.getElementById('lmrReviewStage').classList.add('show');
       document.getElementById('lmrHeaderSub').textContent = `Revisão obrigatória — ${proposal.source_filename} (${proposal.processing_ms || 0} ms). Nada é publicado sem sua confirmação.`;
       document.getElementById('lmrStrategyBadge').textContent = proposal.strategy_used || '';
+      const prevEl = document.getElementById('lmrAiAssistPreview');
+      if (prevEl) { prevEl.style.display = 'none'; prevEl.innerHTML = ''; }
+      this.updateAssistUndoButton();
       this.renderReview();
+    }
+
+    updateAssistUndoButton() {
+      const btn = document.getElementById('lmrBtnAiAssistUndo');
+      if (!btn) return;
+      const n = (this.assistUndoStack || []).length;
+      btn.disabled = n === 0;
+      btn.textContent = `↩ Desfazer (${n})`;
+    }
+
+    async runAiAssistantCommand() {
+      if (!this.canEdit || !this.proposal) return;
+      const inp = document.getElementById('lmrAiAssistInput');
+      const prevEl = document.getElementById('lmrAiAssistPreview');
+      const runBtn = document.getElementById('lmrBtnAiAssistRun');
+      const cmd = String(inp?.value || '').trim();
+      if (cmd.length < 3) {
+        this.toast('Digite um comando para o assistente (ex.: "mostre os lotes sem valor").');
+        return;
+      }
+
+      if (runBtn) runBtn.disabled = true;
+      if (prevEl) {
+        prevEl.style.display = 'block';
+        prevEl.innerHTML = '<div style="color:#475569">Analisando comando e preparando prévia segura...</div>';
+      }
+
+      const itemsSummary = (this.proposal.items || []).map((it) => ({
+        id: it.id,
+        quadra: it.detected_quadra || '',
+        lote: it.detected_lote || '',
+        item_kind: it.item_kind,
+        has_price: Number(it.resolved_price) > 0,
+        confidence_level: it.confidence_level,
+        review_status: it.review_status
+      }));
+
+      try {
+        let resp = null;
+        if (window.__CALCULAR_AI_INTEGRATIONS__?.callAiGateway) {
+          resp = await window.__CALCULAR_AI_INTEGRATIONS__.callAiGateway('assist_review', {
+            development_id: this.dev?.id,
+            command: cmd,
+            items_summary: itemsSummary
+          });
+        }
+        const prop = resp?.proposal || { understood: false, explanation: resp?.error || 'Assistente indisponível.', actions: [] };
+        const validIds = new Set((this.proposal.items || []).map((x) => String(x.id)));
+
+        // Valida todos os IDs retornados contra a proposta real (descarta qualquer ID alucinado)
+        const sanitizedActions = [];
+        for (const act of (prop.actions || [])) {
+          if (act.type === 'mark_non_lot' || act.type === 'approve_items') {
+            const ids = (act.item_ids || []).filter((id) => validIds.has(String(id)));
+            if (ids.length) sanitizedActions.push({ ...act, item_ids: ids });
+          } else if (act.type === 'swap_lots') {
+            if (validIds.has(String(act.item_a_id)) && validIds.has(String(act.item_b_id)) && act.item_a_id !== act.item_b_id) {
+              sanitizedActions.push(act);
+            }
+          } else if (act.type === 'filter_view') {
+            sanitizedActions.push(act);
+          }
+        }
+
+        this.pendingAssistProposal = {
+          command: cmd,
+          provider: resp?.provider || 'local_deterministic',
+          provider_name: resp?.provider_name || 'Modo assistido',
+          fallback_used: Boolean(resp?.fallback_used),
+          explanation: prop.explanation || '',
+          actions: sanitizedActions
+        };
+
+        if (!sanitizedActions.length) {
+          prevEl.innerHTML = `
+            <div style="color:#92400e"><strong>Nenhuma alteração aplicável:</strong> ${esc(prop.explanation || 'Tente reformular o comando.')}</div>
+            <div style="margin-top:6px"><button type="button" class="lmr-mini-btn" id="lmrAssistCancelBtn">Fechar</button></div>
+          `;
+          document.getElementById('lmrAssistCancelBtn')?.addEventListener('click', () => { prevEl.style.display = 'none'; this.pendingAssistProposal = null; });
+          return;
+        }
+
+        prevEl.innerHTML = `
+          <div style="font-weight:700;color:#1e1b4b;margin-bottom:4px">
+            Prévia da proposta (${esc(this.pendingAssistProposal.provider_name)}${this.pendingAssistProposal.fallback_used ? ' · fallback' : ''}) — nada foi alterado ainda:
+          </div>
+          <div style="margin-bottom:5px;color:#334155">${esc(this.pendingAssistProposal.explanation)}</div>
+          <ul style="margin:0 0 8px;padding-left:16px;color:#0f172a">
+            ${sanitizedActions.map((a) => `<li>${esc(a.summary || a.type)}</li>`).join('')}
+          </ul>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="lmr-mini-btn ok" id="lmrAssistApproveBtn">✓ Aprovar e aplicar</button>
+            <button type="button" class="lmr-mini-btn del" id="lmrAssistCancelBtn">✕ Cancelar</button>
+          </div>
+        `;
+        document.getElementById('lmrAssistApproveBtn')?.addEventListener('click', () => this.applyPendingAssistantProposal());
+        document.getElementById('lmrAssistCancelBtn')?.addEventListener('click', () => { prevEl.style.display = 'none'; this.pendingAssistProposal = null; });
+      } finally {
+        if (runBtn) runBtn.disabled = false;
+      }
+    }
+
+    async applyPendingAssistantProposal() {
+      const p = this.pendingAssistProposal;
+      if (!p || !p.actions?.length || !this.proposal) return;
+      const snapshot = {
+        command: p.command,
+        provider: p.provider,
+        action_types: p.actions.map((a) => a.type).join(','),
+        prevFilter: this.activeFilter,
+        prevItems: JSON.parse(JSON.stringify(this.proposal.items || []))
+      };
+
+      let affected = 0;
+      const byId = new Map((this.proposal.items || []).map((x) => [String(x.id), x]));
+
+      for (const act of p.actions) {
+        if (act.type === 'mark_non_lot') {
+          for (const id of act.item_ids || []) {
+            const it = byId.get(String(id));
+            if (it && it.item_kind === 'lot') {
+              it.item_kind = 'non_lot_common';
+              it.non_lot_category = act.category || 'outro';
+              it.suggested_unit_id = null;
+              it.review_status = 'editado';
+              affected++;
+            }
+          }
+        } else if (act.type === 'swap_lots') {
+          const a = byId.get(String(act.item_a_id));
+          const b = byId.get(String(act.item_b_id));
+          if (a && b) {
+            const swapKeys = ['detected_quadra', 'detected_lote', 'suggested_unit_id', 'resolved_price', 'price_source', 'price_source_detail', 'payment_conditions_snippet'];
+            for (const k of swapKeys) {
+              const tmp = a[k];
+              a[k] = b[k];
+              b[k] = tmp;
+            }
+            a.review_status = 'editado';
+            b.review_status = 'editado';
+            affected += 2;
+          }
+        } else if (act.type === 'approve_items') {
+          for (const id of act.item_ids || []) {
+            const it = byId.get(String(id));
+            if (it) { it.review_status = 'aprovado'; affected++; }
+          }
+        } else if (act.type === 'filter_view') {
+          this.activeFilter = act.filter || 'all';
+          document.querySelectorAll('[data-lmr-filter]').forEach((b) => b.classList.toggle('active', b.dataset.lmrFilter === this.activeFilter));
+          affected++;
+        }
+      }
+
+      this.assistUndoStack = this.assistUndoStack || [];
+      this.assistUndoStack.push(snapshot);
+      this.proposal.assistant_audit = this.proposal.assistant_audit || [];
+      this.proposal.assistant_audit.push({
+        event: 'assistant_action_approved',
+        command: p.command,
+        provider: p.provider,
+        affected,
+        at: new Date().toISOString()
+      });
+
+      this.pendingAssistProposal = null;
+      const prevEl = document.getElementById('lmrAiAssistPreview');
+      if (prevEl) { prevEl.style.display = 'none'; prevEl.innerHTML = ''; }
+      this.updateAssistUndoButton();
+      this.renderReview();
+      this.toast(`Ação do assistente aplicada (${affected} item(ns)). Você pode desfazer a qualquer momento.`);
+
+      if (window.__CALCULAR_AI_INTEGRATIONS__?.callAiGateway) {
+        window.__CALCULAR_AI_INTEGRATIONS__.callAiGateway('log_assistant_audit', {
+          event_type: 'assistant_action_approved',
+          provider: p.provider,
+          action_type: snapshot.action_types,
+          command_summary: p.command,
+          affected_count: affected
+        }).catch(() => {});
+      }
+    }
+
+    async undoLastAssistantAction() {
+      if (!this.assistUndoStack?.length || !this.proposal) return;
+      const snap = this.assistUndoStack.pop();
+      this.proposal.items = snap.prevItems;
+      this.activeFilter = snap.prevFilter || 'all';
+      document.querySelectorAll('[data-lmr-filter]').forEach((b) => b.classList.toggle('active', b.dataset.lmrFilter === this.activeFilter));
+      this.proposal.assistant_audit = this.proposal.assistant_audit || [];
+      this.proposal.assistant_audit.push({
+        event: 'assistant_action_undone',
+        command: snap.command,
+        provider: snap.provider,
+        at: new Date().toISOString()
+      });
+      this.updateAssistUndoButton();
+      this.renderReview();
+      this.toast('Última ação do assistente desfeita com sucesso.');
+
+      if (window.__CALCULAR_AI_INTEGRATIONS__?.callAiGateway) {
+        window.__CALCULAR_AI_INTEGRATIONS__.callAiGateway('log_assistant_audit', {
+          event_type: 'assistant_action_undone',
+          provider: snap.provider,
+          action_type: snap.action_types,
+          command_summary: snap.command,
+          affected_count: 0
+        }).catch(() => {});
+      }
     }
 
     getFilteredItems() {
@@ -650,6 +894,7 @@
       const lots = items.filter((x) => x.item_kind === 'lot' && x.review_status !== 'excluido');
       if (this.activeFilter === 'alta') return lots.filter((x) => x.confidence_level === 'alta');
       if (this.activeFilter === 'attention') return lots.filter((x) => x.confidence_level !== 'alta');
+      if (this.activeFilter === 'no_price') return lots.filter((x) => !(Number(x.resolved_price) > 0));
       if (this.activeFilter === 'divergences') {
         return lots.filter((x) => !x.suggested_unit_id || (x.area_divergence_pct != null && Math.abs(x.area_divergence_pct) > 10) || (x.suggested_plan_price && !x.price_confirmed));
       }

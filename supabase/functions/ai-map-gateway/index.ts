@@ -816,5 +816,111 @@ Deno.serve(async (req) => {
     return jsonResp({ ok: false, fallback_to_no_ai: true, attempts, error: 'Todos os provedores de IA falharam. O sistema continuará pelo modo sem IA.' }, 200);
   }
 
+  // 9. ASSIST REVIEW (comandos em linguagem natural na revisão — devolve APENAS proposta para aprovação humana)
+  if (action === 'assist_review') {
+    if (!isAdmin) return jsonResp({ error: 'Somente proprietários e administradores podem usar o assistente de revisão.' }, 403);
+    const command = String(body.command || '').trim();
+    if (command.length < 3 || command.length > 500) return jsonResp({ error: 'Comando inválido.' }, 400);
+    const devId = body.development_id || null;
+    const { data: quota } = await admin.rpc('check_org_ai_quota', { p_organization_id: orgId, p_development_id: devId });
+    if (!quota?.allowed) {
+      return jsonResp({ ok: false, fallback_to_no_ai: true, code: quota?.reason, error: quota?.message || 'Limite atingido.' }, 200);
+    }
+
+    const { data: conns } = await admin.from('ai_provider_connections')
+      .select('*').eq('organization_id', orgId).eq('status', 'connected').in('priority_role', ['primary', 'fallback']);
+    const ordered = [
+      ...(conns || []).filter((c: any) => c.priority_role === 'primary'),
+      ...(conns || []).filter((c: any) => c.priority_role === 'fallback')
+    ];
+    if (!ordered.length) return jsonResp({ ok: false, fallback_to_no_ai: true, code: 'no_provider_connected' }, 200);
+
+    const assistSchema = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['understood', 'explanation', 'actions'],
+      properties: {
+        understood: { type: 'boolean' },
+        explanation: { type: 'string' },
+        actions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['type', 'summary'],
+            properties: {
+              type: { type: 'string', enum: ['mark_non_lot', 'swap_lots', 'filter_view', 'approve_items'] },
+              summary: { type: 'string' },
+              item_ids: { type: 'array', items: { type: 'string' } },
+              item_a_id: { type: 'string' },
+              item_b_id: { type: 'string' },
+              filter: { type: 'string' },
+              category: { type: 'string' }
+            }
+          }
+        }
+      }
+    };
+
+    const itemsSummary = (Array.isArray(body.items_summary) ? body.items_summary : []).slice(0, 600).map((it: any) => ({
+      id: String(it.id || ''), quadra: String(it.quadra || ''), lote: String(it.lote || ''),
+      item_kind: String(it.item_kind || 'lot'), has_price: Boolean(it.has_price), confidence_level: String(it.confidence_level || '')
+    }));
+
+    const attempts: any[] = [];
+    for (let i = 0; i < ordered.length; i++) {
+      const conn = ordered[i];
+      const adapter = ADAPTERS[conn.provider as ProviderId];
+      if (!adapter) continue;
+      let apiKey = '';
+      if (conn.billing_mode === 'platform') {
+        apiKey = getPlatformKey(conn.provider as ProviderId);
+      } else if (conn.provider !== 'ollama_self_hosted') {
+        const { data: sec } = await admin.from('ai_provider_secrets').select('encrypted_api_key,encryption_iv').eq('connection_id', conn.id).maybeSingle();
+        if (!sec || !encSecret) continue;
+        apiKey = await decryptSecret(sec.encrypted_api_key, sec.encryption_iv, encSecret);
+      }
+      const startedAt = Date.now();
+      const res = await adapter.invokeStructured(
+        { provider: conn.provider, apiKey, baseUrl: conn.custom_base_url, model: conn.selected_model || pickRecommendedVisionModel(conn.available_models_json || []) || '', planTier: conn.provider_plan_tier },
+        {
+          systemPrompt: 'Você é o assistente de revisão de mapas do CalcuLar. Traduza o comando do administrador em ações estruturadas usando APENAS IDs presentes em items_summary. Nunca invente IDs.',
+          userPrompt: JSON.stringify({ command, items_summary: itemsSummary }),
+          jsonSchema: assistSchema,
+          schemaName: 'assist_review_actions'
+        }
+      );
+      await admin.from('ai_usage_logs').insert({
+        organization_id: orgId, connection_id: conn.id, development_id: devId, provider: conn.provider,
+        billing_mode: conn.billing_mode, model_id: res.model, action: 'map_review_assistant',
+        status: res.ok ? (i > 0 ? 'fallback_used' : 'ok') : 'failed', error_code: res.errorCode || null,
+        input_tokens: res.inputTokens, output_tokens: res.outputTokens, estimated_cost_usd: res.estimatedCostUsd,
+        latency_ms: Date.now() - startedAt, triggered_by: actorId
+      });
+      if (res.ok) {
+        return jsonResp({ ok: true, provider: conn.provider, provider_name: conn.display_name, model: res.model, fallback_used: i > 0, proposal: res.parsed });
+      }
+      attempts.push({ provider: conn.provider, error_code: res.errorCode });
+    }
+    return jsonResp({ ok: false, fallback_to_no_ai: true, attempts }, 200);
+  }
+
+  // 10. LOG ASSISTANT AUDIT (aprovação ou desfazer de ação do assistente)
+  if (action === 'log_assistant_audit') {
+    if (!isAdmin) return jsonResp({ error: 'Acesso restrito.' }, 403);
+    const evType = body.event_type === 'assistant_action_undone' ? 'assistant_action_undone' : 'assistant_action_approved';
+    await admin.from('ai_audit_logs').insert({
+      organization_id: orgId,
+      actor_id: actorId,
+      event_type: evType,
+      provider: body.provider || null,
+      metadata_json: {
+        action_type: String(body.action_type || '').slice(0, 60),
+        affected_count: Number(body.affected_count || 0)
+      }
+    });
+    return jsonResp({ ok: true });
+  }
+
   return jsonResp({ error: `Ação desconhecida: ${action}` }, 400);
 });
