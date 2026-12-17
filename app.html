@@ -14726,7 +14726,10 @@ ______________________________________________
         mortgageBanks: currentMortgageBanks, mortgageModalities: currentMortgageModalities,
         mortgageRuleVersions: currentMortgageRules, mortgageAgreements: currentMortgageAgreements,
         economicIndicesCache: currentEconomicIndices, mortgageScenarios: currentMortgageScenarios,
-        subscriptionPlans: currentSubscriptionPlans, orgSubscriptions: currentOrgSubscriptions, subscriptionInvoices: currentSubscriptionInvoices
+        subscriptionPlans: currentSubscriptionPlans, orgSubscriptions: currentOrgSubscriptions, subscriptionInvoices: currentSubscriptionInvoices,
+        accessToken: session?.access_token || '',
+        isAdminLocal: isAdminSession(),
+        supabaseConfig: cfg()
       }),
       rest, openModal, refreshView, toast, currency, esc, val, fmtDateBr, getBrasiliaDateIso,
       hasFinancialAccess, hasFinancialAdmin, isAdminSession, roundMoneyHalfUp,

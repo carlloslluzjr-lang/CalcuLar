@@ -649,6 +649,49 @@
     };
 
     // Enfileira job assíncrono no servidor próprio do CalcuLar (100% sem serviços externos!)
+    // Em produção (Vercel/Supabase), chama Edge Function map-recognition-dispatcher; em localhost, usa /api/map-vision/jobs
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    const ctx = B?.getContext?.() || {};
+    const cfg = ctx.supabaseConfig || window.CALCULAR_SUPABASE || {};
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(String(location.hostname || '').toLowerCase());
+    const useRemoteEdge = Boolean(cfg.url && (!isLocalHost || (!ctx.isAdminLocal && ctx.accessToken)));
+
+    if (useRemoteEdge) {
+      try {
+        const edgeUrl = `${String(cfg.url).replace(/\/+$/, '')}/functions/v1/map-recognition-dispatcher`;
+        const headers = { 'Content-Type': 'application/json' };
+        if (ctx.accessToken) headers.Authorization = `Bearer ${ctx.accessToken}`;
+        if (cfg.key) headers.apikey = cfg.key;
+        const r = await fetch(edgeUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ action: 'enqueue', ...payload })
+        });
+        if (r.ok) {
+          const d = await r.json();
+          if (d?.ok) {
+            return {
+              ok: true,
+              job_id: d.job_id || null,
+              ocr_provider: d.ocr?.ocr_engine || d.mode || 'edge_classical_no_ai',
+              words: d.ocr?.words || d.words || [],
+              full_text: d.ocr?.full_text || d.full_text || '',
+              notice: d.notice || null,
+              external_calls_made: 0
+            };
+          }
+        }
+      } catch {}
+      return {
+        ok: true,
+        ocr_provider: 'client_classical_no_ai',
+        words: [],
+        full_text: '',
+        external_calls_made: 0,
+        notice: 'Segmentação geométrica clássica concluída sem IA. Para OCR multi-ângulo no servidor em produção, publique a Edge Function map-recognition-dispatcher e conecte o contêiner services/map-vision-worker.'
+      };
+    }
+
     try {
       const enq = await fetch('/api/map-vision/jobs', {
         method: 'POST',

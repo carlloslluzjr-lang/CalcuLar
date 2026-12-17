@@ -488,16 +488,50 @@
       this.renderHistoryAndQuality();
     }
 
+    getBuiltinCalibrationPresets() {
+      return [
+        {
+          id: 'preset-masterplan-colorido', name: 'Masterplan Renderizado (Colorido)', layout_type: 'masterplan_colorido', is_preset: true,
+          params: { line_threshold: 9, morph_close_px: 2, min_lot_area_px: 260, rdp_epsilon: 2.6, shadow_equalize: false }
+        },
+        {
+          id: 'preset-cad-fundo-branco', name: 'Planta CAD / PDF Fundo Branco', layout_type: 'cad_fundo_branco', is_preset: true,
+          params: { line_threshold: 22, morph_close_px: 2, min_lot_area_px: 200, rdp_epsilon: 2.0, shadow_equalize: true }
+        },
+        {
+          id: 'preset-foto-planta-impressa', name: 'Foto de Planta Impressa (Celular / Sombras)', layout_type: 'foto_planta_impressa', is_preset: true,
+          params: { line_threshold: 16, morph_close_px: 4, min_lot_area_px: 180, rdp_epsilon: 2.4, shadow_equalize: true }
+        }
+      ];
+    }
+
     async loadCalibrationProfiles() {
-      this.calibrationProfiles = [];
+      const builtins = this.getBuiltinCalibrationPresets();
+      this.calibrationProfiles = [...builtins];
       const sel = document.getElementById('lmrProfileSel');
       if (!sel) return;
+      const orgId = this.org?.id || 'admin-org';
+      const isLocalHost = ['localhost', '127.0.0.1'].includes(String(location.hostname || '').toLowerCase());
+      const B = window.__CALCULAR_APP_BRIDGE__;
+      const ctx = B?.getContext?.() || {};
+      const useRemoteRest = Boolean(B?.rest && (!isLocalHost || !ctx.isAdminLocal));
+
       try {
-        const orgId = this.org?.id || 'admin-org';
-        const r = await fetch(`/api/map-vision/profiles?organization_id=${encodeURIComponent(orgId)}`);
-        if (r.ok) {
-          const d = await r.json();
-          this.calibrationProfiles = Array.isArray(d.profiles) ? d.profiles : [];
+        if (useRemoteRest) {
+          const rows = await B.rest(`map_calibration_profiles?select=*&organization_id=eq.${encodeURIComponent(orgId)}&order=updated_at.desc`);
+          if (Array.isArray(rows) && rows.length) {
+            const mapped = rows.map((r) => ({
+              id: r.id, name: r.name, layout_type: r.layout_type || 'auto', is_preset: false,
+              params: r.params_json || {}, reference_lot_area_m2: r.reference_lot_area_m2
+            }));
+            this.calibrationProfiles = [...builtins, ...mapped];
+          }
+        } else {
+          const r = await fetch(`/api/map-vision/profiles?organization_id=${encodeURIComponent(orgId)}`);
+          if (r.ok) {
+            const d = await r.json();
+            if (Array.isArray(d.profiles) && d.profiles.length) this.calibrationProfiles = d.profiles;
+          }
         }
       } catch {}
       sel.innerHTML = `<option value="auto">Automático (detectar layout)</option>` +
@@ -538,25 +572,49 @@
       if (!name || name.trim().length < 2) return;
       const params = this.readCurrentCalibrationParams();
       const refAreaVal = parseFloat(document.getElementById('lmrRefAreaInput')?.value || '0');
+      const orgId = this.org?.id || 'admin-org';
+      const isLocalHost = ['localhost', '127.0.0.1'].includes(String(location.hostname || '').toLowerCase());
+      const B = window.__CALCULAR_APP_BRIDGE__;
+      const ctx = B?.getContext?.() || {};
+      const useRemoteRest = Boolean(B?.rest && (!isLocalHost || !ctx.isAdminLocal));
+
       try {
-        const r = await fetch('/api/map-vision/profiles', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            organization_id: this.org?.id || 'admin-org',
-            development_id: this.dev?.id || null,
-            actor_role: this.org?.role || 'owner',
-            name: name.trim(),
-            layout_type: params.layout_type,
-            params,
-            reference_lot_area_m2: isFinite(refAreaVal) && refAreaVal >= 20 ? refAreaVal : null
-          })
-        });
-        const d = await r.json();
-        if (!r.ok || !d.ok) throw new Error(d.error || 'Erro ao salvar perfil.');
+        let savedId = null;
+        if (useRemoteRest) {
+          const resRows = await B.rest('map_calibration_profiles?select=*', {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({
+              organization_id: orgId,
+              development_id: this.dev?.id || null,
+              name: name.trim().slice(0, 120),
+              layout_type: params.layout_type || 'auto',
+              params_json: params,
+              reference_lot_area_m2: isFinite(refAreaVal) && refAreaVal >= 20 ? refAreaVal : null
+            })
+          });
+          savedId = Array.isArray(resRows) ? resRows[0]?.id : resRows?.id;
+        } else {
+          const r = await fetch('/api/map-vision/profiles', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              organization_id: orgId,
+              development_id: this.dev?.id || null,
+              actor_role: this.org?.role || 'owner',
+              name: name.trim(),
+              layout_type: params.layout_type,
+              params,
+              reference_lot_area_m2: isFinite(refAreaVal) && refAreaVal >= 20 ? refAreaVal : null
+            })
+          });
+          const d = await r.json();
+          if (!r.ok || !d.ok) throw new Error(d.error || 'Erro ao salvar perfil.');
+          savedId = d.profile?.id;
+        }
         await this.loadCalibrationProfiles();
         const sel = document.getElementById('lmrProfileSel');
-        if (sel && d.profile?.id) sel.value = d.profile.id;
+        if (sel && savedId) sel.value = savedId;
         this.toast(`Perfil de calibração "${name.trim()}" salvo para próximas importações sem IA!`);
       } catch (err) {
         this.toast(err?.message || 'Erro ao salvar perfil.');

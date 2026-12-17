@@ -159,20 +159,28 @@
       ...payload
     };
 
-    // Se conectado a Supabase real com Edge Function configurada e não estiver em modo local admin, usa Edge Function
-    const cfg = window.CALCULAR_SUPABASE_CONFIG || {};
-    const isRemoteSupabase = Boolean(cfg.url && !ctx.isAdminLocal && ctx.accessToken);
-    const endpoint = isRemoteSupabase
+    // Em produção (Vercel / Supabase hospedado), chama sempre a Edge Function ai-map-gateway; em localhost admin local, usa /api/ai-gateway
+    const cfg = ctx.supabaseConfig || window.CALCULAR_SUPABASE || window.CALCULAR_SUPABASE_CONFIG || {};
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(String(location.hostname || '').toLowerCase());
+    const useRemoteEdge = Boolean(cfg.url && ((!isLocalHost) || (!ctx.isAdminLocal && ctx.accessToken)));
+    const endpoint = useRemoteEdge
       ? `${String(cfg.url).replace(/\/+$/, '')}/functions/v1/ai-map-gateway`
       : '/api/ai-gateway';
 
     const headers = { 'Content-Type': 'application/json' };
-    if (isRemoteSupabase && ctx.accessToken) {
-      headers.Authorization = `Bearer ${ctx.accessToken}`;
-      if (cfg.anonKey) headers.apikey = cfg.anonKey;
+    if (useRemoteEdge) {
+      const anonKey = cfg.key || cfg.anonKey || '';
+      if (ctx.accessToken) headers.Authorization = `Bearer ${ctx.accessToken}`;
+      else if (anonKey) headers.Authorization = `Bearer ${anonKey}`;
+      if (anonKey) headers.apikey = anonKey;
     }
 
-    const res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(reqBody) });
+    let res;
+    try {
+      res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(reqBody) });
+    } catch {
+      return { ok: false, status: 0, error: useRemoteEdge ? 'Edge Function ai-map-gateway indisponível no Supabase. Verifique o deploy da função.' : 'Servidor local /api/ai-gateway indisponível.' };
+    }
     const data = await res.json().catch(() => ({ ok: false, error: 'Resposta inválida do servidor de IA.' }));
     if (!res.ok && data.ok !== false) {
       return { ok: false, status: res.status, error: data.error || `Erro HTTP ${res.status}`, ...data };
