@@ -1,0 +1,12 @@
+# Licenças comerciais permissivas verificadas em 16/12/2026 (ZERO AGPL / ZERO PyMuPDF)
+fastapi==0.165.2
+uvicorn==0.34.0
+pydantic==2.10.6
+numpy==2.1.3
+Pillow==11.1.0
+opencv-python-headless==5.1.0.95
+shapely==2.1.0
+pdfplumber==0.11.10
+pypdfium2==5.15.2
+rapidocr-onnxruntime==1.4.4
+pytesseract==0.3.13

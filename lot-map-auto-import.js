@@ -1255,7 +1255,7 @@
   // ---------------------------------------------------------------------------
   // 6. PIPELINE COMPLETO DE ANÁLISE (COM PROGRESSO POR ETAPA)
   // ---------------------------------------------------------------------------
-  async function analyzeMapImport({ file, spreadsheetFile = null, dev, org = null, units = [], commercialTerms = {}, referenceLotAreaM2 = null, scaleMetersPerUnit = null, onProgress = () => {} }) {
+  async function analyzeMapImport({ file, spreadsheetFile = null, dev, org = null, units = [], commercialTerms = {}, referenceLotAreaM2 = null, scaleMetersPerUnit = null, calibrationParams = {}, roiRect = null, onProgress = () => {} }) {
     const t0 = performance.now();
     onProgress(10, 'Validando segurança e tipo real do arquivo...');
     const val = await validateUntrustedFile(file);
@@ -1298,6 +1298,8 @@
           org,
           referenceLotAreaM2,
           scaleMetersPerUnit,
+          calibrationParams,
+          roiRect,
           onProgress
         });
         parsed = {

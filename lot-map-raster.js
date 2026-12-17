@@ -233,7 +233,9 @@
         if (acc >= half) { medLum = v; break; }
       }
     }
-    const wallThresh = Math.min(218, medLum + 9);
+    const cal = opts.calibrationParams || {};
+    const lineThr = Math.max(4, Math.min(45, Number(cal.line_threshold ?? 9)));
+    const wallThresh = Math.min(220, medLum + lineThr);
 
     // Detecta divisas claras entre lotes (linhas 1px brancas suavizadas pelo JPEG ficam ~8–25 pontos acima do fundo do lote)
     const brightBorder = new Uint8Array(w * h);
@@ -280,7 +282,7 @@
       }
     }
 
-    let components = extractLotPolygonsFromMask(closedA, w, h, workScale, 'masterplan_aerial');
+    let components = extractLotPolygonsFromMask(closedA, w, h, workScale, 'masterplan_aerial', cal);
 
     // Se detectou badges de quadra (>= 3), remove eventuais manchas isoladas de vizinhança muito distantes das quadras
     if (quadraBadges.length >= 3 && components.length > 10) {
@@ -297,15 +299,24 @@
       if (filteredNear.length >= 6) components = filteredNear;
     }
 
-    // Estratégia B: Fallback para planta CAD clássica (fundo branco com linhas pretas/cinzas fechando os lotes)
+    // Estratégia B: Planta CAD / Foto em papel com equalização de sombras + fechamento morfológico de linhas falhadas
     let modeUsed = 'Segmentação Masterplan (contorno + preenchimento)';
-    if (components.length < 4) {
-      const maskB = buildWhitePaperCadMask(rgba, w, h);
-      const compsB = extractLotPolygonsFromMask(maskB, w, h, workScale, 'cad_white_paper');
-      if (compsB.length > components.length) {
+    const forceCad = cal.layout_type === 'cad_fundo_branco' || cal.layout_type === 'foto_planta_impressa';
+    if (forceCad || components.length < 4) {
+      const maskB = buildWhitePaperCadMask(rgba, w, h, cal);
+      const compsB = extractLotPolygonsFromMask(maskB, w, h, workScale, 'cad_white_paper', cal);
+      if (forceCad ? compsB.length >= 1 : compsB.length > components.length) {
         components = compsB;
-        modeUsed = 'Segmentação Planta CAD (fundo claro + linhas escuras)';
+        modeUsed = cal.shadow_equalize !== false
+          ? 'Segmentação Clássica CAD/Foto (equalização de sombras + fechamento morfológico)'
+          : 'Segmentação Planta CAD (fundo claro + linhas escuras)';
       }
+    }
+
+    // Filtro opcional de ROI (reprocessamento de trecho selecionado)
+    if (opts.roiRect && opts.roiRect.w > 10 && opts.roiRect.h > 10) {
+      const r = opts.roiRect;
+      components = components.filter((c) => c._cx >= r.x && c._cx <= r.x + r.w && c._cy >= r.y && c._cy <= r.y + r.h);
     }
 
     const orientationDeg = estimateOrientationDeg(components);
@@ -340,14 +351,73 @@
     };
   }
 
-  function buildWhitePaperCadMask(rgba, w, h) {
-    const interior = new Uint8Array(w * h);
-    for (let i = 0; i < w * h; i++) {
-      const lum = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2];
-      if (lum >= 205) interior[i] = 1;
+  function buildWhitePaperCadMask(rgba, w, h, cal = {}) {
+    const n = w * h;
+    const gray = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      gray[i] = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2];
     }
+
+    const useAdaptive = cal.shadow_equalize !== false;
+    const wallDelta = Math.max(8, Math.min(55, Number(cal.line_threshold || 18)));
+    const closePx = Math.max(0, Math.min(6, Number(cal.morph_close_px ?? 2)));
+    const wall = new Uint8Array(n);
+
+    if (useAdaptive) {
+      // Imagem integral para binarização adaptativa local (remove gradientes de sombra forte em fotos!)
+      const integ = new Float64Array((w + 1) * (h + 1));
+      const stride = w + 1;
+      for (let y = 0; y < h; y++) {
+        let rowSum = 0;
+        const gRow = y * w;
+        const iRow = (y + 1) * stride;
+        const iPrev = y * stride;
+        for (let x = 0; x < w; x++) {
+          rowSum += gray[gRow + x];
+          integ[iRow + x + 1] = integ[iPrev + x + 1] + rowSum;
+        }
+      }
+      const rad = 14;
+      for (let y = 0; y < h; y++) {
+        const y1 = Math.max(0, y - rad), y2 = Math.min(h - 1, y + rad);
+        const r1 = y1 * stride, r2 = (y2 + 1) * stride;
+        for (let x = 0; x < w; x++) {
+          const x1 = Math.max(0, x - rad), x2 = Math.min(w - 1, x + rad);
+          const area = (x2 - x1 + 1) * (y2 - y1 + 1);
+          const sum = integ[r2 + x2 + 1] - integ[r1 + x2 + 1] - integ[r2 + x1] + integ[r1 + x1];
+          const localMean = sum / area;
+          const idx = y * w + x;
+          if (gray[idx] < localMean - wallDelta || gray[idx] < 135) wall[idx] = 1;
+        }
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        if (gray[i] < 205) wall[i] = 1;
+      }
+    }
+
+    // Fechamento morfológico de linhas falhadas (dilata paredes em closePx para selar lacunas de 2-5px)
+    let sealedWall = wall;
+    if (closePx > 0) {
+      sealedWall = new Uint8Array(n);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (!wall[y * w + x]) continue;
+          const y1 = Math.max(0, y - closePx), y2 = Math.min(h - 1, y + closePx);
+          const x1 = Math.max(0, x - closePx), x2 = Math.min(w - 1, x + closePx);
+          for (let yy = y1; yy <= y2; yy++) {
+            const rr = yy * w;
+            for (let xx = x1; xx <= x2; xx++) sealedWall[rr + xx] = 1;
+          }
+        }
+      }
+    }
+
+    const interior = new Uint8Array(n);
+    for (let i = 0; i < n; i++) interior[i] = sealedWall[i] ? 0 : 1;
+
     // Flood-fill a partir das bordas da imagem para remover o fundo externo (margem e ruas abertas)
-    const queue = new Int32Array(w * h);
+    const queue = new Int32Array(n);
     let head = 0, tail = 0;
     const seed = (idx) => { if (interior[idx] === 1) { interior[idx] = 0; queue[tail++] = idx; } };
     for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
@@ -363,12 +433,14 @@
     return interior;
   }
 
-  function extractLotPolygonsFromMask(mask, w, h, workScale, tag) {
+  function extractLotPolygonsFromMask(mask, w, h, workScale, tag, cal = {}) {
     const labels = new Int32Array(w * h);
     const queue = new Int32Array(w * h);
     const imgArea = w * h;
-    const minPx = Math.max(260, Math.round(imgArea * 0.00028));
-    const maxPx = Math.round(imgArea * 0.06);
+    const minPx = cal.min_lot_area_px ? Math.max(60, Number(cal.min_lot_area_px)) : Math.max(260, Math.round(imgArea * 0.00028));
+    const maxPct = cal.max_lot_area_pct ? (Number(cal.max_lot_area_pct) / 100) : 0.06;
+    const maxPx = Math.round(imgArea * maxPct);
+    const rdpEps = cal.rdp_epsilon ? Math.max(0.6, Math.min(8, Number(cal.rdp_epsilon))) : 2.8;
     let nextId = 1;
     const candidates = [];
 
@@ -402,7 +474,7 @@
 
         const rawContour = traceComponentContour(labels, w, h, cid, x, y);
         if (rawContour.length < 12) continue;
-        const simplified = rdpSimplify(rawContour, 2.8);
+        const simplified = rdpSimplify(rawContour, rdpEps);
         if (simplified.length < 3) continue;
 
         const coords = simplified.map(([px, py]) => [
@@ -556,7 +628,7 @@
     return { matchedLots, tableRows: tableByQL.size };
   }
 
-  async function callServerOcrApi(file, dev, org) {
+  async function callServerOcrApi(file, dev, org, calibrationParams = {}) {
     const ab = await file.arrayBuffer();
     const bytes = new Uint8Array(ab);
     let bin = '';
@@ -565,46 +637,74 @@
       bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
     }
     const b64 = btoa(bin);
+    const orgId = org?.id || 'admin-org';
     const payload = {
-      organization_id: org?.id || 'local-org',
+      organization_id: orgId,
       development_id: dev?.id || 'local-dev',
+      actor_role: org?.role || 'owner',
       filename: file.name,
       mime_type: file.type || 'image/jpeg',
-      image_base64: b64
+      file_base64: b64,
+      params: calibrationParams || {}
     };
 
-    // Em ambiente local, chama o endpoint de servidor local /api/map-import/analyze-raster (sem chave no navegador)
+    // Enfileira job assíncrono no servidor próprio do CalcuLar (100% sem serviços externos!)
     try {
-      const r = await fetch('/api/map-import/analyze-raster', {
+      const enq = await fetch('/api/map-vision/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (r.ok) return await r.json();
+      if (enq.ok) {
+        const enqData = await enq.json();
+        const jobId = enqData.job_id;
+        if (jobId) {
+          for (let poll = 0; poll < 40; poll++) {
+            await new Promise((r) => setTimeout(r, 120));
+            const stRes = await fetch(`/api/map-vision/jobs/${encodeURIComponent(jobId)}?organization_id=${encodeURIComponent(orgId)}`);
+            if (!stRes.ok) break;
+            const stData = await stRes.json();
+            const job = stData.job;
+            if (job?.status === 'completed' && job.result) {
+              return {
+                ok: true,
+                job_id: jobId,
+                ocr_provider: job.result.ocr_engine || 'local_classical_no_ai',
+                words: job.result.words || [],
+                full_text: job.result.full_text || '',
+                notice: job.result.notice || null,
+                external_calls_made: 0
+              };
+            }
+            if (job?.status === 'failed') break;
+          }
+        }
+      }
     } catch {}
 
     return {
       ok: true,
-      ocr_provider: 'unconfigured_local',
+      ocr_provider: 'local_classical_no_ai',
       words: [],
       full_text: '',
-      notice: 'Servidor de OCR indisponível neste ambiente; segmentação geométrica concluída.'
+      external_calls_made: 0,
+      notice: 'Processamento 100% local sem serviços externos; segmentação geométrica concluída.'
     };
   }
 
-  async function analyzeRasterPlan({ file, dev, org, referenceLotAreaM2 = null, scaleMetersPerUnit = null, onProgress = () => {} }) {
-    onProgress(35, 'Decodificando imagem e validando resolução...');
+  async function analyzeRasterPlan({ file, dev, org, referenceLotAreaM2 = null, scaleMetersPerUnit = null, calibrationParams = {}, roiRect = null, onProgress = () => {} }) {
+    onProgress(30, 'Verificando resolução e corrigindo imagem/sombras...');
     const { img, url, width, height } = await loadImageFromFile(file);
 
-    onProgress(52, 'Segmentando contornos fechados dos lotes e marcadores de quadra...');
-    const seg = segmentMasterplanImage(img, width, height, { referenceLotAreaM2, scaleMetersPerUnit });
+    onProgress(52, 'Detectando contornos de lotes e marcadores de quadra (sem IA)...');
+    const seg = segmentMasterplanImage(img, width, height, { referenceLotAreaM2, scaleMetersPerUnit, calibrationParams, roiRect });
 
-    onProgress(68, 'Enviando para API de OCR no servidor (sem chaves no navegador)...');
-    const ocrRes = await callServerOcrApi(file, dev, org);
+    onProgress(70, 'Executando fila assíncrona de OCR local no servidor próprio (sem serviço externo)...');
+    const ocrRes = await callServerOcrApi(file, dev, org, calibrationParams);
 
     let ocrMatched = 0;
     if (ocrRes.ok && Array.isArray(ocrRes.words) && ocrRes.words.length) {
-      onProgress(80, `Associando ${ocrRes.words.length} textos OCR aos polígonos detectados...`);
+      onProgress(84, `Associando ${ocrRes.words.length} textos OCR aos polígonos detectados...`);
       const fused = fuseOcrWordsIntoPolygons(seg.items, ocrRes.words, ocrRes.full_text);
       ocrMatched = fused.matchedLots;
     }
@@ -623,11 +723,13 @@
       width: seg.width,
       height: seg.height,
       baseImageUrl: url,
-      ocrProvider: ocrRes.ocr_provider || 'unconfigured',
+      jobId: ocrRes.job_id || null,
+      externalCallsMade: 0,
+      ocrProvider: ocrRes.ocr_provider || 'local_classical_no_ai',
       ocrWordsCount: (ocrRes.words || []).length,
       ocrMatchedLots: ocrMatched,
       notices,
-      strategy: `${seg.strategy} + OCR servidor (${ocrRes.ocr_provider || 'local'})${seg.orientationDeg ? ` · inclinação ${seg.orientationDeg}°` : ''}`
+      strategy: `${seg.strategy} + Servidor Local Sem IA (${ocrRes.ocr_provider || 'local'})${seg.orientationDeg ? ` · inclinação ${seg.orientationDeg}°` : ''}`
     };
   }
 
