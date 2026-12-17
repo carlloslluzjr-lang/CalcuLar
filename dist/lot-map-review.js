@@ -118,15 +118,43 @@
                 🔒 Apenas proprietários e administradores podem importar, revisar e publicar mapas do empreendimento.
               </div>
             ` : `
+              <div class="lmr-capture-tips" id="lmrCaptureTipsBox">
+                <strong>📸 Dicas para melhor reconhecimento sem IA (100% no servidor próprio):</strong>
+                <span>Prefira o <b>PDF vetorial original</b> do projeto. Para fotos, tire <b>de frente e de cima</b>, luz uniforme sem sombra/reflexo, planta plana e inteira, com pelo menos <b>1.400 px</b> de largura.</span>
+              </div>
+
               <div class="lmr-dropzone" id="lmrDropzone" tabindex="0" role="button" aria-label="Selecionar ou arrastar arquivo do mapa">
                 <div style="font-size:32px;margin-bottom:6px">🗺️</div>
                 <strong style="font-size:15px">Arraste o arquivo do mapa aqui ou clique para escolher</strong>
                 <div style="font-size:12.5px;color:#64748b;margin-top:6px">
-                  Formatos suportados: <b>Imagem (JPG, PNG, WEBP), SVG, GeoJSON, KML, KMZ (incl. AutoCAD), Shapefile (.zip), DXF e PDF vetorial</b> · até 50 MB
+                  Formatos suportados: <b>PDF (vetorial ou escaneado), Imagem (JPG, PNG, WEBP), SVG, GeoJSON, KML, KMZ (AutoCAD), Shapefile (.zip) e DXF</b> · até 50 MB
                 </div>
                 <input type="file" id="lmrMapFileInput" style="display:none" accept=".svg,.geojson,.json,.kml,.kmz,.zip,.dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp">
                 <div id="lmrChosenMapLabel" style="margin-top:10px;font-size:12.5px;font-weight:700;color:#1468d4"></div>
               </div>
+
+              <div id="lmrQualityBox" class="lmr-quality-box" style="display:none"></div>
+
+              <div style="display:grid;grid-template-columns:1fr 220px;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--surface-2,#f8fafc)">
+                <div>
+                  <strong style="font-size:13px">🎛️ Perfil de calibração da loteadora (sem IA)</strong>
+                  <div style="font-size:11.5px;color:#64748b;margin-top:2px">Selecionado automaticamente pelo tipo de planta ou escolha um perfil salvo da sua empresa.</div>
+                </div>
+                <select id="lmrProfileSel" style="height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;background:#fff">
+                  <option value="auto">Automático (detectar layout)</option>
+                </select>
+              </div>
+
+              <details id="lmrAdvParamsBox" style="padding:10px 14px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--surface-2,#f8fafc);font-size:12px">
+                <summary style="cursor:pointer;font-weight:700;color:#334155">⚙ Parâmetros avançados de visão computacional (administradores)</summary>
+                <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px">
+                  <label style="display:flex;flex-direction:column;gap:3px"><span>Limiar linha</span><input type="number" id="lmrParamLineThr" min="4" max="50" value="9" style="height:32px;padding:0 7px;border:1px solid #cbd5e1;border-radius:6px"></label>
+                  <label style="display:flex;flex-direction:column;gap:3px"><span>Fechar falhas (px)</span><input type="number" id="lmrParamMorph" min="0" max="6" value="2" style="height:32px;padding:0 7px;border:1px solid #cbd5e1;border-radius:6px"></label>
+                  <label style="display:flex;flex-direction:column;gap:3px"><span>Área mín. (px)</span><input type="number" id="lmrParamMinArea" min="60" max="5000" value="260" style="height:32px;padding:0 7px;border:1px solid #cbd5e1;border-radius:6px"></label>
+                  <label style="display:flex;flex-direction:column;gap:3px"><span>Simplificação RDP</span><input type="number" id="lmrParamRdp" min="0.8" max="8" step="0.2" value="2.6" style="height:32px;padding:0 7px;border:1px solid #cbd5e1;border-radius:6px"></label>
+                  <label style="display:flex;align-items:center;gap:6px;margin-top:14px;cursor:pointer"><input type="checkbox" id="lmrParamShadow" checked><span>Equalizar sombras</span></label>
+                </div>
+              </details>
 
               <div style="display:grid;grid-template-columns:1fr 220px;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--surface-2,#f8fafc)">
                 <div>
@@ -148,13 +176,13 @@
                 </div>
               </div>
 
-              <div id="lmrAiOptionBox" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid rgba(37,99,235,0.28);border-radius:12px;background:rgba(239,246,255,0.55)">
+              <div id="lmrAiOptionBox" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px dashed var(--border,#cbd5e1);border-radius:12px;background:var(--surface-2,#f8fafc)">
                 <div style="flex:1;min-width:240px">
-                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:700">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;font-weight:700;color:#334155">
                     <input type="checkbox" id="lmrUseAiChk" disabled>
-                    <span>✨ Usar Inteligência Artificial na identificação do mapa</span>
+                    <span>✨ Apoio opcional de IA externa (desligado por padrão)</span>
                   </label>
-                  <div id="lmrAiOptionStatus" style="font-size:11.5px;color:#475569;margin-top:3px">Verificando provedor de IA conectado e consentimento LGPD...</div>
+                  <div id="lmrAiOptionStatus" style="font-size:11.5px;color:#64748b;margin-top:3px">Fluxo padrão 100% sem IA no servidor próprio. Marque apenas se quiser complementar com um provedor conectado.</div>
                 </div>
                 <button type="button" class="lmr-btn" id="lmrBtnOpenAiConfig">⚙ Configurar IA</button>
               </div>
@@ -239,6 +267,7 @@
             <div class="lmr-footer">
               <div id="lmrAuditStamp" style="color:#475569"></div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
+                ${this.canEdit ? '<button type="button" class="lmr-btn" id="lmrBtnReprocess" title="Reprocessar o arquivo com os parâmetros atuais sem reenviar">🔄 Reprocessar</button><button type="button" class="lmr-btn" id="lmrBtnSaveProfile" title="Salvar estes parâmetros como perfil da loteadora">💾 Salvar perfil</button>' : ''}
                 <button type="button" class="lmr-btn danger" id="lmrBtnDiscard">🗑 Descartar importação</button>
                 <button type="button" class="lmr-btn" id="lmrBtnBackUpload">← Trocar arquivo</button>
                 <button type="button" class="lmr-btn success" id="lmrBtnConfirmPublish">🚀 Confirmar e Publicar Mapa</button>
@@ -304,6 +333,10 @@
         this.close();
         window.__CALCULAR_AI_INTEGRATIONS__?.openAiTab?.();
       });
+      document.getElementById('lmrProfileSel')?.addEventListener('change', (e) => this.applySelectedProfileParams(e.target.value));
+      document.getElementById('lmrBtnReprocess')?.addEventListener('click', () => this.reprocessWithCurrentParams());
+      document.getElementById('lmrBtnSaveProfile')?.addEventListener('click', () => this.saveCalibrationProfilePrompt());
+      this.loadCalibrationProfiles();
       this.refreshAiAvailability();
       document.getElementById('lmrBtnDiscard').onclick = () => this.discardImport();
       document.getElementById('lmrBtnBackUpload').onclick = () => this.showUploadView();
@@ -455,11 +488,174 @@
       this.renderHistoryAndQuality();
     }
 
-    setSelectedMapFile(file) {
+    async loadCalibrationProfiles() {
+      this.calibrationProfiles = [];
+      const sel = document.getElementById('lmrProfileSel');
+      if (!sel) return;
+      try {
+        const orgId = this.org?.id || 'admin-org';
+        const r = await fetch(`/api/map-vision/profiles?organization_id=${encodeURIComponent(orgId)}`);
+        if (r.ok) {
+          const d = await r.json();
+          this.calibrationProfiles = Array.isArray(d.profiles) ? d.profiles : [];
+        }
+      } catch {}
+      sel.innerHTML = `<option value="auto">Automático (detectar layout)</option>` +
+        this.calibrationProfiles.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.is_preset ? '' : ' ★'}</option>`).join('');
+    }
+
+    applySelectedProfileParams(profileId) {
+      const p = (this.calibrationProfiles || []).find((x) => x.id === profileId);
+      if (!p?.params) return;
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
+      setVal('lmrParamLineThr', p.params.line_threshold);
+      setVal('lmrParamMorph', p.params.morph_close_px);
+      setVal('lmrParamMinArea', p.params.min_lot_area_px);
+      setVal('lmrParamRdp', p.params.rdp_epsilon);
+      const sh = document.getElementById('lmrParamShadow');
+      if (sh && p.params.shadow_equalize !== undefined) sh.checked = Boolean(p.params.shadow_equalize);
+      if (p.reference_lot_area_m2 && !document.getElementById('lmrRefAreaInput')?.value) {
+        setVal('lmrRefAreaInput', p.reference_lot_area_m2);
+      }
+    }
+
+    readCurrentCalibrationParams() {
+      const selId = document.getElementById('lmrProfileSel')?.value || 'auto';
+      const prof = (this.calibrationProfiles || []).find((x) => x.id === selId);
+      return {
+        profile_id: prof?.id || null,
+        layout_type: prof?.layout_type || this.lastQualityReport?.suggested_layout || 'auto',
+        line_threshold: Number(document.getElementById('lmrParamLineThr')?.value || 9),
+        morph_close_px: Number(document.getElementById('lmrParamMorph')?.value ?? 2),
+        min_lot_area_px: Number(document.getElementById('lmrParamMinArea')?.value || 260),
+        rdp_epsilon: Number(document.getElementById('lmrParamRdp')?.value || 2.6),
+        shadow_equalize: Boolean(document.getElementById('lmrParamShadow')?.checked)
+      };
+    }
+
+    async saveCalibrationProfilePrompt() {
+      const name = prompt('Nome do perfil de calibração (ex.: Loteadora Alpha — Masterplan):', `${this.dev?.name || 'Perfil'} — Calibrado`);
+      if (!name || name.trim().length < 2) return;
+      const params = this.readCurrentCalibrationParams();
+      const refAreaVal = parseFloat(document.getElementById('lmrRefAreaInput')?.value || '0');
+      try {
+        const r = await fetch('/api/map-vision/profiles', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            organization_id: this.org?.id || 'admin-org',
+            development_id: this.dev?.id || null,
+            actor_role: this.org?.role || 'owner',
+            name: name.trim(),
+            layout_type: params.layout_type,
+            params,
+            reference_lot_area_m2: isFinite(refAreaVal) && refAreaVal >= 20 ? refAreaVal : null
+          })
+        });
+        const d = await r.json();
+        if (!r.ok || !d.ok) throw new Error(d.error || 'Erro ao salvar perfil.');
+        await this.loadCalibrationProfiles();
+        const sel = document.getElementById('lmrProfileSel');
+        if (sel && d.profile?.id) sel.value = d.profile.id;
+        this.toast(`Perfil de calibração "${name.trim()}" salvo para próximas importações sem IA!`);
+      } catch (err) {
+        this.toast(err?.message || 'Erro ao salvar perfil.');
+      }
+    }
+
+    async reprocessWithCurrentParams() {
+      if (!this.selectedMapFile) {
+        this.toast('Selecione um arquivo primeiro para reprocessar.');
+        return;
+      }
+      this.showUploadView();
+      await this.runAnalysis();
+    }
+
+    async setSelectedMapFile(file) {
       this.selectedMapFile = file;
+      this.lastQualityReport = null;
       document.getElementById('lmrChosenMapLabel').textContent = `📄 Arquivo selecionado: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-      document.getElementById('lmrBtnStartAnalyze').disabled = false;
-      document.getElementById('lmrUploadError').style.display = 'none';
+      const startBtn = document.getElementById('lmrBtnStartAnalyze');
+      const errBox = document.getElementById('lmrUploadError');
+      const qBox = document.getElementById('lmrQualityBox');
+      errBox.style.display = 'none';
+
+      if (window.__CALCULAR_MAP_QUALITY__?.evaluateMapFileQuality) {
+        if (qBox) {
+          qBox.style.display = 'block';
+          qBox.className = 'lmr-quality-box';
+          qBox.innerHTML = '<div style="font-size:12px;color:#475569">🔎 Avaliando qualidade do arquivo (resolução, nitidez, iluminação, segurança)...</div>';
+        }
+        const rep = await window.__CALCULAR_MAP_QUALITY__.evaluateMapFileQuality(file);
+        this.lastQualityReport = rep;
+
+        if (!rep.ok) {
+          if (qBox) qBox.style.display = 'none';
+          errBox.textContent = rep.error || 'Arquivo inválido ou bloqueado por segurança.';
+          errBox.style.display = 'block';
+          startBtn.disabled = true;
+          return;
+        }
+
+        // Seleciona perfil compatível automaticamente se estiver em "auto"
+        const profSel = document.getElementById('lmrProfileSel');
+        if (profSel && profSel.value === 'auto' && rep.suggested_layout) {
+          const match = (this.calibrationProfiles || []).find((p) => p.layout_type === rep.suggested_layout);
+          if (match) {
+            profSel.value = match.id;
+            this.applySelectedProfileParams(match.id);
+          }
+        }
+
+        const gradeMeta = {
+          otima: { cls: 'ok', label: 'Ótima' },
+          boa: { cls: 'ok', label: 'Boa' },
+          fraca: { cls: 'warn', label: 'Fraca' },
+          insuficiente: { cls: 'danger', label: 'Insuficiente' }
+        }[rep.quality_grade] || { cls: 'warn', label: rep.quality_grade };
+
+        const metricsLine = rep.file_kind === 'image'
+          ? `Resolução: <b>${rep.width_px}×${rep.height_px} px</b> · Nitidez: <b>${rep.sharpness_laplacian}</b> · Contraste: <b>${rep.contrast_score}%</b> · Iluminação: <b>${rep.illumination_uniformity}%</b> · Inclinação: <b>${rep.skew_deg}°</b>`
+          : (rep.file_kind === 'pdf'
+              ? `Tipo de PDF: <b>${esc(rep.pdf_classification)}</b> · Páginas: <b>${rep.page_count}</b>${rep.effective_dpi ? ` · DPI est.: <b>~${rep.effective_dpi}</b>` : ''}`
+              : `Formato vetorial nativo · Precisão geométrica máxima`);
+
+        const warnHtml = (rep.warnings || []).length
+          ? `<ul style="margin:5px 0 0;padding-left:16px;font-size:11.5px">${rep.warnings.map((w) => `<li>${esc(w.message)}</li>`).join('')}</ul>`
+          : '';
+        const recHtml = (rep.recommendations || []).length
+          ? `<div style="margin-top:5px;font-size:11.5px"><b>Orientação:</b> ${esc(rep.recommendations.join(' '))}</div>`
+          : '';
+        const overrideHtml = rep.quality_grade === 'insuficiente'
+          ? `<label style="display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12px;font-weight:700;cursor:pointer;color:#991b1b"><input type="checkbox" id="lmrForceLowQualityChk"> Seguir mesmo assim por minha conta (qualidade insuficiente — recomendo reenviar melhor)</label>`
+          : '';
+
+        if (qBox) {
+          qBox.className = `lmr-quality-box grade-${gradeMeta.cls}`;
+          qBox.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong>Qualidade do arquivo: <span class="lmr-q-badge ${gradeMeta.cls}">${gradeMeta.label} (${rep.quality_score}/100)</span></strong>
+              <span style="font-size:11px;color:#475569">Processamento 100% no servidor próprio (sem envio externo)</span>
+            </div>
+            <div style="font-size:11.5px;margin-top:4px;color:#334155">${metricsLine}</div>
+            ${warnHtml}${recHtml}${overrideHtml}
+          `;
+          qBox.style.display = 'block';
+        }
+
+        if (rep.quality_grade === 'insuficiente') {
+          startBtn.disabled = true;
+          document.getElementById('lmrForceLowQualityChk')?.addEventListener('change', (ev) => {
+            startBtn.disabled = !ev.target.checked;
+          });
+        } else {
+          startBtn.disabled = false;
+        }
+        return;
+      }
+
+      startBtn.disabled = false;
     }
 
     showUploadView() {
@@ -520,9 +716,10 @@
           statusEl.textContent = `${quota.message || 'Limite mensal de IA atingido.'} A importação continuará pelo modo sem IA.`;
           return;
         }
+        // REGRA OBRIGATÓRIA: camada de IA opcional SEMPRE desligada por padrão!
         chk.disabled = false;
-        chk.checked = true;
-        statusEl.innerHTML = `Pronto: <b>1º ${esc(primary.display_name || primary.provider)}</b> (${esc(primary.selected_model || 'auto')})${fallback ? ` → <b>2º ${esc(fallback.display_name || fallback.provider)}</b>` : ''} → <b>3º Modo sem IA</b>. Envia apenas planta e cadastro técnico (zero PII).`;
+        chk.checked = false;
+        statusEl.innerHTML = `Opcional (desligado por padrão — o reconhecimento acima já roda 100% sem IA). Se marcado, usará <b>1º ${esc(primary.display_name || primary.provider)}</b>${fallback ? ` → 2º ${esc(fallback.display_name || fallback.provider)}` : ''}.`;
       } catch {
         chk.disabled = true;
         chk.checked = false;
@@ -566,6 +763,7 @@
       try {
         const refAreaVal = parseFloat(document.getElementById('lmrRefAreaInput')?.value || '0');
         const useAi = Boolean(document.getElementById('lmrUseAiChk')?.checked && !document.getElementById('lmrUseAiChk')?.disabled);
+        const calibrationParams = this.readCurrentCalibrationParams();
 
         const res = await window.__CALCULAR_MAP_AUTO_IMPORT__.analyzeMapImport({
           file: this.selectedMapFile,
@@ -575,8 +773,11 @@
           units: this.units,
           commercialTerms: this.commercialTerms,
           referenceLotAreaM2: isFinite(refAreaVal) && refAreaVal >= 20 ? refAreaVal : null,
+          calibrationParams,
           onProgress: (pct, text) => setProg(useAi ? Math.min(75, Math.round(pct * 0.75)) : pct, text)
         });
+        res.quality_report = this.lastQualityReport || null;
+        res.calibration_params = calibrationParams;
 
         if (!res.ok) {
           errBox.textContent = res.error || 'Falha ao analisar o arquivo.';

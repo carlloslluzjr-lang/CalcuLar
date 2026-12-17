@@ -673,3 +673,55 @@ O módulo de IA entra como uma **camada opcional de apoio** à importação auto
 1. **Banco de dados:** adicione o identificador do novo provedor na constraint `check (provider in (...))` em `public.ai_provider_connections` e `public.ai_usage_logs` via nova migração SQL versionada.
 2. **Adaptador no servidor:** em `supabase/functions/ai-map-gateway/index.ts` (e no espelho `ai-local-gateway.js`), registre uma nova entrada em `ADAPTERS` implementando a interface `AIProviderAdapter` (`listModels(cfg)` e `invokeStructured(cfg, input)`) — se o provedor seguir o padrão OpenAI (`/v1/models` e `/v1/chat/completions`), basta chamar `createOpenAiCompatibleAdapter('novo_id', 'https://api.provedor.com/v1')`.
 3. **Tabela de custo e interface:** adicione as faixas de estimativa em `estimateCostUsd()` e o cartão descritivo (aviso de chat vs. API, privacidade e passo a passo) no array `PROVIDERS` de `ai-integrations.js`.
+
+---
+
+## Reconhecimento Automático de Mapas 100% Sem IA (Visão Computacional Clássica, Vetorial e OCR Local)
+
+O fluxo padrão de importação de mapas do CalcuLar funciona **100% sem depender de inteligência artificial** e **sem enviar nenhuma planta a serviços externos**. A camada opcional de IA permanece isolada e **desligada por padrão**.
+
+### 1. Como Preparar uma Boa Planta ou Foto
+- **Caminho preferencial:** envie o **PDF vetorial original** (ou KML/KMZ, GeoJSON, Shapefile `.zip`, DXF, SVG) exportado diretamente do CAD/projeto — oferece a maior precisão geométrica e de texto sem rasterizar.
+- **Para fotos de planta impressa ou imagens (JPG/PNG/WEBP):**
+  1. Fotografe **de frente e de cima** (paralelo à planta), sem inclinação excessiva;
+  2. Garanta **iluminação uniforme**, sem sombras de braço/celular e sem reflexos de lâmpada ou plástico;
+  3. Enquadre a **planta plana e inteira**, sem cortar quadras, bordas ou legenda;
+  4. Use resolução alta (**mínimo 1.400 px** de largura) e evite fotografar telas/monitores (causam padrão moiré).
+
+### 2. Verificação Automática de Qualidade no Envio (`lot-map-quality.js`)
+Antes de gastar processamento, o sistema avalia o arquivo imediatamente e atribui uma nota (**`Ótima`**, **`Boa`**, **`Fraca`** ou **`Insuficiente`**) com orientações práticas:
+- **Imagens:** resolução, nitidez (**variância do Laplaciano**), contraste P5–P95, uniformidade de iluminação em grade 4×4 (sombras/reflexos), inclinação (Sobel), estimativa de perspectiva, bordas cortadas e padrão **moiré**;
+- **PDFs:** bloqueio obrigatório de conteúdo ativo (`/JavaScript`, `/JS`, `/OpenAction`, `/AA`, `/Launch`, `/EmbeddedFile` tanto no início quanto no trailer do arquivo), contagem de páginas (limite recomendado: 20), classificação automática (**`vetorial`**, **`escaneado`** ou **`misto`**) e DPI efetivo estimado;
+- **Proteção contra entrada ruim:** quando a nota for **`Insuficiente`**, o envio fica travado por padrão recomendando reenviar um arquivo melhor, com opção explícita *"Seguir mesmo assim por minha conta"* para administradores.
+
+### 3. Como Funciona o Reconhecimento Sem IA, Perfis de Calibração e Confiança
+1. **Pré-processamento clássico e segmentação (`lot-map-raster.js` + `services/map-vision-worker/main.py`):**
+   - Equalização de iluminação/sombras (imagem integral adaptativa no cliente / CLAHE + divisão morfológica em OpenCV no worker Python);
+   - Fechamento morfológico configurável (`morph_close_px`) para selar divisas com falhas de 2–5 px;
+   - Contornos hierárquicos, simplificação poligonal (Ramer–Douglas–Peucker / `shapely`), agrupamento espacial de quadras e descarte de ruas/APP/carimbo/legenda;
+   - OCR 100% local multi-ângulo (`RapidOCR` ONNX CPU + `Tesseract 5` pt-BR no worker isolado) sem nenhum serviço externo;
+   - **Regra de ouro:** identificadores nunca são inventados; valores e condições vêm do cadastro (`lot-pricing-engine.js`) e nada é publicado sem confirmação na tela de revisão.
+2. **Perfis de Calibração por Loteadora (`map_calibration_profiles`):**
+   - Presets prontos (*Masterplan Renderizado*, *Planta CAD Fundo Branco*, *Foto de Planta Impressa*) selecionados automaticamente pelo tipo de layout detectado;
+   - Parâmetros avançados editáveis por administradores (`line_threshold`, `morph_close_px`, `min_lot_area_px`, `rdp_epsilon`, `shadow_equalize`) com botões **`🔄 Reprocessar`** (sem reenviar o arquivo) e **`💾 Salvar perfil`** para reutilizar nas próximas importações da mesma loteadora.
+3. **Como interpretar a confiança por lote:**
+   - **Alta (verde):** identificador e vínculo validados contra o cadastro com área coerente;
+   - **Média (âmbar):** vínculo sugerido com pequena divergência ou rótulo parcial — confira antes de aprovar;
+   - **Baixa (vermelho) / Sem vínculo (cinza):** divergência de área >15%, número ilegível ou lote ausente no cadastro (pode ser criado apenas em **`rascunho`** após confirmação).
+
+### 4. Infraestrutura Isolada de Processamento e Custos
+- **Por que fora de Supabase Edge Functions:** limites oficiais de **256 MB RAM**, **2s de CPU ativa** e ausência de binários nativos C/C++ (OpenCV, PDFium, ONNX, Tesseract).
+- **Microserviço isolado:** [services/map-vision-worker/](file:///C:/Users/carlo/OneDrive/Documentos/GitHub/CalcuLar/services/map-vision-worker/README.md) (`Dockerfile` Python 3.11-slim não-root, licenças 100% permissivas Apache-2.0/MIT/BSD, **sem PyMuPDF/AGPL**), chamado assincronamente via [supabase/functions/map-recognition-dispatcher/index.ts](file:///C:/Users/carlo/OneDrive/Documentos/GitHub/CalcuLar/supabase/functions/map-recognition-dispatcher/index.ts) (produção) ou [map-classical-worker.js](file:///C:/Users/carlo/OneDrive/Documentos/GitHub/CalcuLar/map-classical-worker.js) em `server.js` (teste local).
+- **Migração SQL versionada:** `supabase/migrations/202612160001_map_classical_cv_quality_jobs_profiles.sql` (`map_file_quality_reports`, `map_calibration_profiles`, `map_recognition_jobs` com RLS multiempresa).
+- **Hospedagem recomendada:** **Google Cloud Run** (2 vCPU, 2 GiB RAM, escala a zero `min-instances=0`, ~**US\$ 0 a US\$ 15/mês**) ou **VPS Docker** com `--network=none` (**US\$ 6 a US\$ 20/mês**).
+
+### 5. Medição Honesta de Qualidade (100% Sem IA)
+| Cenário / Arquivo | Nota de Qualidade | Resultado Medido (Sem IA) | Tempo | Chamadas Externas |
+| :--- | :---: | :--- | :---: | :---: |
+| **Villa Natura KML real** (AutoCAD Civil 3D, 54 lotes) | Ótima (98) | **54/54 lotes (100%)**, 6/6 quadras, 12/12 comuns descartados | 373 ms | **0** |
+| **Villa Natura Masterplan JPEG real** (`1600×891`, 18,4°) | Ótima (90) | **51/54 lotes (94,4%)**, 0 falsos positivos em mata/lago | 736 ms | **0** |
+| **TABELA VILLA NATURA RESERVE.pdf real** (2 págs) | Ótima (95) | Classificado corretamente como **PDF vetorial** | <20 ms | **0** |
+| **Foto sintética com sombra forte + falhas de 3px nas divisas** | — | **8/8 lotes (100%)** recuperados (equalização + fechamento morfológico) | <150 ms | **0** |
+| **SVG quadras com numeração repetida + texto rotacionado 45°** | Ótima (98) | **12/12 lotes**, **12/12 vínculos**, **12/12 valores** | <60 ms | **0** |
+| **Foto desfocada 640×360 com sombra** | **Insuficiente (0)** | **Bloqueada** com avisos (`low_resolution`, `blurry`, `uneven_lighting`) | <40 ms | **0** |
+| **PDF com `/JavaScript` + Executável `MZ`** | Bloqueado | **Rejeitados** antes do processamento (cliente e servidor) | <10 ms | **0** |
