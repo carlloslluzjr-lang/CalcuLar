@@ -1,0 +1,176 @@
+{
+  "suite_version": "2026-12-16-v1",
+  "purpose": "Conjunto de testes com gabarito para reconhecimento automatico de mapas 100% sem IA (visao computacional classica, vetorial e OCR local).",
+  "note_privacy": "Arquivos reais permanecem estritamente fora do repositorio Git; apenas metadados tecnicos e gabaritos numericos sao versionados aqui.",
+  "metrics_tracked": [
+    "detected_lots_pct",
+    "correct_numbers_pct",
+    "correct_quadras_pct",
+    "correct_links_pct",
+    "correct_values_pct",
+    "false_positives_count",
+    "processing_ms",
+    "quality_grade"
+  ],
+  "cases": [
+    {
+      "id": "real_villa_natura_kml",
+      "kind": "real_local_only",
+      "file_hint": "Downloads/Planta villa natura reserve/PROJETO_URBANISTICO_R01 (2).kml",
+      "format": "kml",
+      "expected_quality_grade": "otima",
+      "ground_truth": {
+        "total_lots": 54,
+        "total_quadras": 6,
+        "non_lot_common_rings": 12,
+        "total_area_m2": 55288,
+        "has_embedded_lot_text": false,
+        "available_table_lots": 23
+      },
+      "target_thresholds": {
+        "detected_lots_pct_min": 98,
+        "correct_quadras_pct_min": 95,
+        "false_positives_max": 0
+      }
+    },
+    {
+      "id": "real_villa_natura_jpeg",
+      "kind": "real_local_only",
+      "file_hint": "Downloads/Planta villa natura reserve/Masterplan FINAL (1).jpeg",
+      "spreadsheet_hint": "Downloads/Tabela_Villa_Natura_Reserve.xlsx",
+      "format": "image_jpeg",
+      "resolution_px": [1600, 891],
+      "tilt_deg": 18.4,
+      "expected_quality_grade": "boa",
+      "ground_truth": {
+        "total_lots": 54,
+        "total_quadras": 6,
+        "quadra_labels": ["01", "02", "03", "04", "05", "06"],
+        "has_printed_prices": false,
+        "available_table_lots": 23,
+        "sample_units": [
+          { "quadra": "01", "lote": "01", "area_m2": 1204.52, "price_brl": 819074 },
+          { "quadra": "01", "lote": "05", "area_m2": 1025.0, "price_brl": 768750 },
+          { "quadra": "02", "lote": "01", "area_m2": 1072.51, "price_brl": 697132 },
+          { "quadra": "06", "lote": "04", "area_m2": 1000.0, "price_brl": 650000 },
+          { "quadra": "06", "lote": "05", "area_m2": 1085.0, "price_brl": 705250 }
+        ]
+      },
+      "target_thresholds": {
+        "detected_lots_pct_min": 88,
+        "false_positives_max": 2
+      }
+    },
+    {
+      "id": "real_villa_natura_table_pdf",
+      "kind": "real_local_only",
+      "file_hint": "Downloads/TABELA VILLA NATURA RESERVE.pdf",
+      "format": "pdf_vector",
+      "pages": 2,
+      "expected_pdf_type": "vetorial",
+      "expected_quality_grade": "otima"
+    },
+    {
+      "id": "real_terras_verdes_book_active_js",
+      "kind": "real_local_only",
+      "file_hint": "Downloads/[Terras Verdes] - Book (5).pdf",
+      "format": "pdf_active_js",
+      "pages": 56,
+      "expected_security_action": "block_active_pdf_js"
+    },
+    {
+      "id": "synth_pdf_vector_multipage_area_table",
+      "kind": "synthetic",
+      "format": "pdf_vector",
+      "scenario": "PDF vetorial de 2 paginas: pagina 1 planta com 12 lotes em 2 quadras + area verde; pagina 2 quadro de areas e precos",
+      "ground_truth": {
+        "total_lots": 12,
+        "total_quadras": 2,
+        "non_lot_common_rings": 1,
+        "area_table_page": 2,
+        "plan_prices_must_require_confirmation": true
+      },
+      "target_thresholds": {
+        "detected_lots_pct_min": 95,
+        "correct_numbers_pct_min": 95,
+        "correct_links_pct_min": 95,
+        "false_positives_max": 0
+      }
+    },
+    {
+      "id": "synth_photo_blurry_low_res_quality_gate",
+      "kind": "synthetic",
+      "format": "image_jpeg",
+      "scenario": "Foto borrada (desfoque gaussiano) de baixa resolucao (640x360) com sombra forte",
+      "expected_quality_grade": "insuficiente",
+      "expected_warnings": ["low_resolution", "blurry", "uneven_lighting"]
+    },
+    {
+      "id": "synth_photo_tilted_perspective_shadow",
+      "kind": "synthetic",
+      "format": "image_png",
+      "scenario": "Foto inclinada com distorcao de perspectiva (trapezio) e gradiente de sombra sobre 8 lotes limpos",
+      "ground_truth": {
+        "total_lots": 8,
+        "total_quadras": 1
+      },
+      "target_thresholds": {
+        "detected_lots_pct_min": 85
+      }
+    },
+    {
+      "id": "synth_broken_lines_and_corner_lots",
+      "kind": "synthetic",
+      "format": "image_png",
+      "scenario": "Divisas com pequenas falhas de 2-4px + lotes de esquina chanfrados e irregulares",
+      "ground_truth": {
+        "total_lots": 10,
+        "total_quadras": 2
+      },
+      "target_thresholds": {
+        "detected_lots_pct_min": 85
+      }
+    },
+    {
+      "id": "synth_duplicate_numbers_across_quadras",
+      "kind": "synthetic",
+      "format": "svg",
+      "scenario": "Quadra 01 (Lotes 01..06) e Quadra 02 (Lotes 01..06) com numeracao repetida e texto rotacionado 45/90 graus",
+      "ground_truth": {
+        "total_lots": 12,
+        "total_quadras": 2
+      },
+      "target_thresholds": {
+        "detected_lots_pct_min": 100,
+        "correct_quadras_pct_min": 100,
+        "correct_links_pct_min": 100
+      }
+    },
+    {
+      "id": "synth_large_1500_lots_stress",
+      "kind": "synthetic",
+      "format": "geojson",
+      "scenario": "Loteamento de grande porte com 1.500 lotes para medicao de tempo, memoria e fluidez na revisao",
+      "ground_truth": {
+        "total_lots": 1500
+      },
+      "target_thresholds": {
+        "processing_ms_max": 5000
+      }
+    },
+    {
+      "id": "security_malicious_pdf_js_and_exe",
+      "kind": "synthetic_security",
+      "format": "mixed",
+      "scenario": "PDF com /JavaScript /OpenAction e executavel renomeado para .png (magic bytes MZ)",
+      "expected_security_action": "reject_before_processing"
+    },
+    {
+      "id": "security_corrupted_truncated_image",
+      "kind": "synthetic_security",
+      "format": "image_jpeg",
+      "scenario": "Arquivo JPEG truncado/corrompido com cabecalho valido",
+      "expected_security_action": "fail_gracefully_without_crash"
+    }
+  ]
+}
