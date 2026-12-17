@@ -55,6 +55,11 @@ end $$;
 -- 2. RPC CONTROLADA: CONDIÇÕES COMERCIAIS PÚBLICAS DO EMPREENDIMENTO (ZERO PII)
 -- ============================================================================
 
+alter table public.rate_profiles
+  add column if not exists min_entry_pct numeric(6,2),
+  add column if not exists max_term_months integer,
+  add column if not exists monthly_insurance numeric(10,2);
+
 create or replace function public.get_public_development_commercial_terms(p_dev_id uuid)
 returns jsonb
 language plpgsql

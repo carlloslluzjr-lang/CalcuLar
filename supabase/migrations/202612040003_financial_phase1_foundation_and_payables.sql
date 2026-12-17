@@ -846,7 +846,7 @@ begin
   end loop;
 
   if abs(v_sum_pct - 100) > 0.01 then
-    raise exception 'A soma dos percentuais do rateio deve ser exatamente 100%% (atual: %%)', round(v_sum_pct, 2);
+    raise exception 'A soma dos percentuais do rateio deve ser exatamente 100%% (atual: %%%)', round(v_sum_pct, 2);
   end if;
 
   for v_item in select * from jsonb_array_elements(p_allocations)

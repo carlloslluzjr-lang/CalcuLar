@@ -151,7 +151,8 @@ create or replace function public.compute_delinquency_stage(
 )
 returns text
 language plpgsql
-immutable
+stable
+set search_path = ''
 as $$
 declare
   v_days integer := 0;

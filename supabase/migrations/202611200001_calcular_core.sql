@@ -143,6 +143,7 @@ create table if not exists public.proposals (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  unique (organization_id,id),
   foreign key (organization_id,simulation_id) references public.simulations(organization_id,id) on delete cascade
 );
 create index if not exists proposals_org_status_idx on public.proposals(organization_id,status,created_at desc);

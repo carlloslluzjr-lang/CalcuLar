@@ -101,7 +101,7 @@ alter table public.unit_status_history
   add constraint unit_status_history_event_type_check
   check (event_type is null or event_type in (
     'disponivel','solicitada','em_analise','reservada','confirmada',
-    'devolvida','recusada','prorrogada','expirada','cancelada','vendida','bloqueada','dados_editados'
+    'devolvida','reenviada','recusada','prorrogada','expirada','cancelada','vendida','bloqueada','dados_editados'
   ));
 
 -- ============================================================================
@@ -120,6 +120,8 @@ alter table public.unit_reservations
   add column if not exists review_message text,
   add column if not exists reviewed_at timestamptz,
   add column if not exists reviewed_by uuid references auth.users(id) on delete set null,
+  add column if not exists rejected_at timestamptz,
+  add column if not exists rejected_by uuid references auth.users(id) on delete set null,
   add column if not exists rejection_reason text,
   add column if not exists requester_fingerprint text;
 
