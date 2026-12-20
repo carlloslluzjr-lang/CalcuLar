@@ -274,14 +274,14 @@
         btn.textContent = 'Enviando…';
         try {
           const cfg = getSupaCfg();
-          const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
-          if (cfg.url && cfg.key && !isLocal) {
-            await fetch(`${cfg.url.replace(/\/$/, '')}/auth/v1/recover`, {
+          const resetUrl = `${location.origin.replace(/\/+$/, '')}/redefinir-senha.html`;
+          if (cfg.url && cfg.key && cfg.databaseReady !== false) {
+            await fetch(`${cfg.url.replace(/\/+$/, '')}/auth/v1/recover?redirect_to=${encodeURIComponent(resetUrl)}`, {
               method: 'POST',
               headers: { apikey: cfg.key, 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 email,
-                redirect_to: `${location.origin}${location.pathname}?type=recovery`
+                redirect_to: resetUrl
               })
             }).catch(() => {});
           }
@@ -332,12 +332,14 @@
         }
       };
 
-      // Detecta callback de redefinição (?type=recovery ou #access_token=...&type=recovery)
+      // Detecta callback de redefinição e encaminha para a rota dedicada /redefinir-senha.html
       const hashParams = new URLSearchParams((location.hash || '').replace(/^#/, ''));
       const searchParams = new URLSearchParams(location.search || '');
-      if (hashParams.get('type') === 'recovery' || searchParams.get('type') === 'recovery') {
-        recoveryToken = hashParams.get('access_token') || null;
-        openResetPane();
+      const cbType = (hashParams.get('type') || searchParams.get('type') || '').toLowerCase();
+      const cbErr = (hashParams.get('error_code') || searchParams.get('error_code') || '').toLowerCase();
+      if (cbType === 'recovery' || cbErr === 'otp_expired' || cbErr === 'otp_disabled') {
+        location.replace(`./redefinir-senha.html${location.search}${location.hash}`);
+        return;
       }
     }
 

@@ -15702,6 +15702,28 @@ ______________________________________________
     };
 
     async function init() {
+      // 1. Links de recuperação de senha SEMPRE vão para a rota dedicada (mesmo se já houver sessão ativa)
+      try {
+        const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+        const q = new URLSearchParams(location.search || '');
+        const cbType = (h.get('type') || q.get('type') || '').toLowerCase();
+        const cbErr = (h.get('error_code') || q.get('error_code') || '').toLowerCase();
+        if (cbType === 'recovery' || cbErr === 'otp_expired' || cbErr === 'otp_disabled') {
+          location.replace(`./redefinir-senha.html${location.search}${location.hash}`);
+          return;
+        }
+        // 2. Callbacks de confirmação de cadastro, convite ou magic link via fragmento #
+        const hashToken = h.get('access_token');
+        if (hashToken && ['signup', 'invite', 'magiclink', 'email_change'].includes(cbType)) {
+          setSession({
+            access_token: hashToken,
+            refresh_token: h.get('refresh_token') || null,
+            expires_at: h.get('expires_at') ? Number(h.get('expires_at')) : Math.floor(Date.now() / 1000) + Number(h.get('expires_in') || 3600)
+          });
+          try { history.replaceState(null, '', location.pathname + location.search); } catch { }
+        }
+      } catch { }
+
       updateIndicesOnline();
       if (isLocalDevAutoLogin()) {
         // Atalho exclusivo de desenvolvimento local via ?dev=1 em localhost / 127.0.0.1

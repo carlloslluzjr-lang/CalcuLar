@@ -15,6 +15,26 @@
   <meta name="twitter:description" content="A plataforma imobiliária que une simulação, vendas, reservas e atendimento.">
   <title>CalcuLar — Do número ao contrato</title>
   <link rel="icon" href="./calcular-mark.svg" type="image/svg+xml">
+  <script>
+    // Encaminha links de autenticação do Supabase que caírem na raiz "/" para a rota correta
+    (function () {
+      try {
+        var h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+        var q = new URLSearchParams(location.search || '');
+        var type = (h.get('type') || q.get('type') || '').toLowerCase();
+        var errCode = (h.get('error_code') || q.get('error_code') || '').toLowerCase();
+        var err = (h.get('error') || q.get('error') || '').toLowerCase();
+        var hasTok = Boolean(h.get('access_token') || q.get('token_hash') || h.get('token_hash') || q.get('code'));
+        if (type === 'recovery' || errCode === 'otp_expired' || errCode === 'otp_disabled' || (err === 'access_denied' && !type)) {
+          location.replace('./redefinir-senha.html' + location.search + location.hash);
+          return;
+        }
+        if (hasTok && ['signup', 'invite', 'magiclink', 'email_change'].includes(type)) {
+          location.replace('./app.html' + location.search + location.hash);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" media="print" onload="this.media='all'">

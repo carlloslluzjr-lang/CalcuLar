@@ -570,7 +570,7 @@ Deno.serve(async (req) => {
 
         // Dispara fluxo oficial de redefinição de senha via Supabase Auth (nunca vê nem define senha)
         const { error: recErr } = await admin.auth.resetPasswordForEmail(targetEmail, {
-          redirectTo: `${mpCfg.appBaseUrl}/app.html?type=recovery`
+          redirectTo: `${mpCfg.appBaseUrl}/redefinir-senha.html`
         });
         if (recErr) return jsonResponse({ error: recErr.message }, 400);
 
@@ -1038,7 +1038,7 @@ Deno.serve(async (req) => {
       if (op === 'force_password_reset') {
         if (!targetEmail) return jsonResponse({ error: 'email obrigatório.' }, 400);
         const { error: recErr } = await admin.auth.resetPasswordForEmail(targetEmail, {
-          redirectTo: `${mpCfg.appBaseUrl}/app.html?type=recovery`
+          redirectTo: `${mpCfg.appBaseUrl}/redefinir-senha.html`
         });
         if (recErr) return jsonResponse({ error: recErr.message }, 400);
         if (targetUserId) await admin.auth.admin.signOut(targetUserId, 'global').catch(() => {});

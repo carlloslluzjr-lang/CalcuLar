@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Redefinir senha — CalcuLar</title>
+  <link rel="icon" href="./calcular-mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
+  <link rel="stylesheet" href="./design-system.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: var(--ds-bg, #f4f7fb); color: var(--ds-ink, #0f172a); min-height: 100vh; }
+    .rp-layout { min-height: 100vh; display: grid; grid-template-columns: minmax(300px, 44%) 1fr; }
+    .rp-hero { background: linear-gradient(155deg, #071326 0%, #0d2240 58%, #10325e 100%); color: #f8fafc; padding: 36px 40px; display: flex; flex-direction: column; justify-content: space-between; }
+    .rp-logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 22px; font-weight: 800; }
+    .rp-logo .accent { color: #28c9df; }
+    .rp-pill { display: inline-block; padding: 5px 12px; border-radius: 999px; background: rgba(40, 201, 223, 0.14); border: 1px solid rgba(40, 201, 223, 0.35); color: #7ae8f5; font-size: 12px; font-weight: 700; margin-bottom: 14px; }
+    .rp-hero h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 34px; line-height: 1.15; margin: 0 0 12px; }
+    .rp-hero p { color: #cbd5e1; font-size: 15px; line-height: 1.6; max-width: 400px; margin: 0; }
+    .rp-hero-foot { font-size: 13px; color: #94a3b8; }
+    .rp-hero-foot a { color: #7ae8f5; text-decoration: none; }
+    .rp-wrap { display: flex; align-items: center; justify-content: center; padding: 32px 20px; }
+    .rp-card { width: 100%; max-width: 440px; background: var(--ds-surface, #fff); border: 1px solid var(--ds-border, #e2e8f0); border-radius: 18px; padding: 32px 30px; box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08); }
+    .rp-eyebrow { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ds-accent, #1468d4); margin-bottom: 6px; }
+    .rp-card h2 { margin: 0 0 8px; font-size: 24px; font-family: 'Plus Jakarta Sans', sans-serif; }
+    .rp-card .rp-sub { margin: 0 0 20px; font-size: 14px; color: var(--ds-muted, #64748b); line-height: 1.5; }
+    .rp-field { margin-bottom: 15px; }
+    .rp-field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--ds-ink-2, #334155); }
+    .rp-pass-wrap { position: relative; display: flex; align-items: center; }
+    .rp-field input { width: 100%; padding: 11px 42px 11px 13px; border-radius: 10px; border: 1px solid var(--ds-border, #cbd5e1); background: var(--ds-surface, #fff); color: var(--ds-ink, #0f172a); font-size: 14.5px; }
+    .rp-field input:focus { outline: 2px solid rgba(20, 104, 212, 0.28); border-color: #1468d4; }
+    .rp-eye { position: absolute; right: 10px; background: none; border: 0; cursor: pointer; color: var(--ds-muted, #64748b); padding: 4px; display: inline-flex; }
+    .rp-rules { list-style: none; padding: 10px 12px; margin: 0 0 16px; border-radius: 10px; background: var(--ds-surface-2, #f8fafc); border: 1px solid var(--ds-border, #e2e8f0); font-size: 12.5px; color: var(--ds-muted, #64748b); display: grid; gap: 4px; }
+    .rp-rules li.ok { color: #15803d; font-weight: 600; }
+    .rp-msg { font-size: 13.5px; line-height: 1.5; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; display: none; }
+    .rp-msg.show { display: block; }
+    .rp-msg.err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .rp-msg.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .rp-msg.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+    .rp-btn { width: 100%; padding: 12px 16px; border-radius: 10px; border: 1px solid transparent; font-size: 14.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+    .rp-btn.primary { background: #1468d4; color: #fff; }
+    .rp-btn.primary:hover { background: #1157b3; }
+    .rp-btn.primary:disabled { opacity: 0.65; cursor: not-allowed; }
+    .rp-btn.secondary { background: transparent; border-color: var(--ds-border, #cbd5e1); color: var(--ds-ink-2, #334155); margin-top: 10px; }
+    .rp-foot { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--ds-border, #e2e8f0); display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; flex-wrap: wrap; }
+    .rp-foot a { color: var(--ds-muted, #64748b); text-decoration: none; }
+    .rp-foot a:hover { color: #1468d4; text-decoration: underline; }
+    .hidden { display: none !important; }
+    @media (max-width: 860px) {
+      .rp-layout { grid-template-columns: 1fr; }
+      .rp-hero { padding: 24px 22px; gap: 18px; }
+      .rp-hero h1 { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="rp-layout">
+    <section class="rp-hero">
+      <a class="rp-logo" href="./index.html" aria-label="CalcuLar página inicial">
+        <img src="./calcular-mark.svg" alt="" width="34" height="34">
+        <span>Calcu<span class="accent">Lar</span></span>
+      </a>
+      <div>
+        <span class="rp-pill">recuperação segura de conta</span>
+        <h1>Defina sua nova senha.</h1>
+        <p>Por segurança, senhas nunca são exibidas ou recuperadas em texto. Crie uma nova senha forte para voltar a acessar sua conta CalcuLar.</p>
+      </div>
+      <div class="rp-hero-foot">
+        CalcuLar · Protegido por Supabase Auth<br>
+        <a href="./app.html">← Ir para o login</a>
+      </div>
+    </section>
+
+    <section class="rp-wrap">
+      <div class="rp-card">
+        <!-- Estado 1: Validando link de recuperação -->
+        <div id="rpLoadingPane">
+          <div class="rp-eyebrow">Verificação de segurança</div>
+          <h2>Validando link…</h2>
+          <p class="rp-sub">Estamos confirmando a validade do seu link de redefinição de senha. Aguarde um instante.</p>
+        </div>
+
+        <!-- Estado 2: Formulário de nova senha -->
+        <div id="rpResetPane" class="hidden">
+          <div class="rp-eyebrow">Redefinição de senha</div>
+          <h2>Criar nova senha</h2>
+          <p class="rp-sub">Escolha uma nova senha para sua conta. Após salvar, a senha anterior deixará de funcionar.</p>
+
+          <form id="rpResetForm" novalidate>
+            <div class="rp-field">
+              <label for="rpNewPass">Nova senha</label>
+              <div class="rp-pass-wrap">
+                <input id="rpNewPass" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" required>
+                <button type="button" class="rp-eye" data-toggle-pass="rpNewPass" aria-label="Mostrar nova senha" aria-pressed="false"></button>
+              </div>
+            </div>
+
+            <div class="rp-field">
+              <label for="rpConfirmPass">Confirmar nova senha</label>
+              <div class="rp-pass-wrap">
+                <input id="rpConfirmPass" type="password" autocomplete="new-password" placeholder="Repita a nova senha" required>
+                <button type="button" class="rp-eye" data-toggle-pass="rpConfirmPass" aria-label="Mostrar confirmação de senha" aria-pressed="false"></button>
+              </div>
+            </div>
+
+            <ul class="rp-rules" aria-label="Regras da senha">
+              <li id="ruleLen">• Pelo menos 8 caracteres</li>
+              <li id="ruleLetterNum">• Combine letras e números (recomendado)</li>
+              <li id="ruleMatch">• Confirmação igual à nova senha</li>
+            </ul>
+
+            <div id="rpResetMsg" class="rp-msg" role="status" aria-live="polite"></div>
+
+            <button type="submit" id="rpSubmitBtn" class="rp-btn primary">Salvar nova senha</button>
+          </form>
+        </div>
+
+        <!-- Estado 3: Sucesso -->
+        <div id="rpSuccessPane" class="hidden">
+          <div class="rp-eyebrow">Tudo pronto</div>
+          <h2>Senha atualizada!</h2>
+          <p class="rp-sub">Sua nova senha foi salva com sucesso. Você já pode entrar no CalcuLar usando a nova senha.</p>
+          <a href="./app.html" id="rpGoLoginBtn" class="rp-btn primary">Ir para o login</a>
+        </div>
+
+        <!-- Estado 4: Link inválido / expirado / já usado + solicitar novo link -->
+        <div id="rpRequestPane" class="hidden">
+          <div class="rp-eyebrow">Recuperar acesso</div>
+          <h2 id="rpReqTitle">Link expirado ou inválido</h2>
+          <p class="rp-sub" id="rpReqDesc">Este link de redefinição de senha expirou, já foi utilizado ou é inválido. Solicite um novo link abaixo.</p>
+
+          <div id="rpErrorBanner" class="rp-msg err" role="alert"></div>
+
+          <form id="rpRequestForm" novalidate>
+            <div class="rp-field">
+              <label for="rpReqEmail">Seu e-mail cadastrado</label>
+              <input id="rpReqEmail" type="email" autocomplete="email" placeholder="seu@email.com.br" required style="padding-right:13px">
+            </div>
+            <div id="rpReqMsg" class="rp-msg" role="status" aria-live="polite"></div>
+            <button type="submit" id="rpReqBtn" class="rp-btn primary">Solicitar novo link</button>
+            <a href="./app.html" class="rp-btn secondary">← Voltar para o login</a>
+          </form>
+        </div>
+
+        <div class="rp-foot">
+          <a href="./app.html">Login</a>
+          <a href="./index.html">Página inicial</a>
+          <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade (LGPD)</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./supabase-config.js"></script>
+  <script src="./reset-password.js"></script>
+</body>
+</html>

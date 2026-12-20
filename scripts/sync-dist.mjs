@@ -18,7 +18,8 @@ const PUBLIC_HTML = [
   'privacidade.html',
   'termos.html',
   'styleguide.html',
-  'ajuda.html'
+  'ajuda.html',
+  'redefinir-senha.html'
 ];
 
 const PUBLIC_ASSETS = [
@@ -27,6 +28,7 @@ const PUBLIC_ASSETS = [
   'landing.css',
   'landing.js',
   'ui-theme-auth.js',
+  'reset-password.js',
   'ui-shell.js',
   'billing-plans.js',
   'master-panel.css',
