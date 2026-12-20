@@ -184,11 +184,11 @@
         { id: 'rec-1', mp_environment: 'sandbox', started_at: dAgo(0, 8), finished_at: dAgo(0, 8), status: 'completed', checked_subscriptions: 5, checked_payments: 3, divergences_found: 0, auto_fixed_count: 0, divergences_json: [] }
       ],
       email_outbox: [
-        { id: 'em-1', recipient_email: 'carlloslluzjr@gmail.com', template_key: 'master_login_alert', subject: '[CalcuLar Master] Novo login de super administrador detectado', body_preview: 'Login TOTP (aal2) verificado em ambiente sandbox.', status: 'skipped_no_provider', created_at: dAgo(0, 1) },
+        { id: 'em-1', recipient_email: 'superadmin@calcular.demo', template_key: 'master_login_alert', subject: '[CalcuLar Master] Novo login de super administrador detectado', body_preview: 'Login TOTP (aal2) verificado em ambiente sandbox.', status: 'skipped_no_provider', created_at: dAgo(0, 1) },
         { id: 'em-2', recipient_email: 'ana@horizonte.demo', template_key: 'payment_approved', subject: 'CalcuLar — Pagamento aprovado e plano ativo', body_preview: 'Pagamento de R$ 497,00 aprovado no Mercado Pago (Sandbox).', status: 'skipped_no_provider', created_at: dAgo(12) }
       ],
       audit_logs: [
-        { id: 'aud-1', admin_email: 'carlloslluzjr@gmail.com', action: 'master_overview_opened', entity_type: 'platform', reason: 'Acesso administrativo com 2FA verificado.', created_at: dAgo(0, 1) }
+        { id: 'aud-1', admin_email: 'superadmin@calcular.demo', action: 'master_overview_opened', entity_type: 'platform', reason: 'Acesso administrativo com 2FA verificado.', created_at: dAgo(0, 1) }
       ],
       impersonation_sessions: []
     };
@@ -209,8 +209,9 @@
     if (!B || !B.isAdminSession() || !isLocalHost()) return false;
     const ctx = B.getContext();
     const email = String(ctx.user?.email || '').toLowerCase();
-    // Em localhost, somente o login de Admin/Super Admin vê o Painel Master; Corretor NÃO vê!
-    return ctx.org?.role === 'owner' && (email.includes('admin') || email === 'carlloslluzjr@gmail.com');
+    // Em localhost (somente demo local), papel owner com conta demo admin testa o Painel Master;
+    // em ambiente hospedado/produção o acesso é decidido 100% no servidor via platform_admins.
+    return ctx.org?.role === 'owner' && email.includes('admin');
   }
 
   async function callMasterApi(payload) {
@@ -241,7 +242,7 @@
     const addAudit = (act, entityType, entityId, orgId, reason, metadata = {}) => {
       store.audit_logs.unshift({
         id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        admin_email: ctx.user?.email || 'carlloslluzjr@gmail.com',
+        admin_email: ctx.user?.email || 'superadmin@calcular.demo',
         action: act,
         entity_type: entityType,
         entity_id: entityId || null,
@@ -295,7 +296,7 @@
         ok: true,
         mp_environment: store.mp_environment,
         mp_configured: store.mp_configured,
-        admin: { email: ctx.user?.email || 'carlloslluzjr@gmail.com', ip_restricted: store.security.allowed_ips.length > 0, notify_on_login: store.security.notify_on_login },
+        admin: { email: ctx.user?.email || 'superadmin@calcular.demo', ip_restricted: store.security.allowed_ips.length > 0, notify_on_login: store.security.notify_on_login },
         kpis: {
           total_orgs: orgs.length,
           active_orgs: active,
@@ -608,7 +609,7 @@
       B.toast('Acesso negado: área restrita ao super administrador da plataforma.');
       return false;
     }
-    if (state.adminStatus.mfa_verified) return true;
+    if (state.adminStatus.mfa_verified && !state.adminStatus.session_expired) return true;
 
     // Ambiente local (localhost): simulação do desafio 2FA para testes sem credenciais reais
     if (B.isAdminSession() && isLocalHost()) {

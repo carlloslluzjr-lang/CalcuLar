@@ -156,7 +156,7 @@
           id: 'tk-demo-2', ticket_number: 1002, organization_id: 'org-demo-2', organization_name: 'Carlos Lima Corretor',
           user_id: 'u-c1', user_email: 'carlos@corretor.demo', user_name: 'Carlos Lima', user_role_snapshot: 'owner',
           plan_code_snapshot: 'corretor', subject: 'Fatura Pix vencida há 2 dias — gerar novo link',
-          category: 'financeiro', priority: 'high', status: 'in_progress', assigned_email: 'carlloslluzjr@gmail.com',
+          category: 'financeiro', ticket_type: 'reclamacao', owner_kind: 'human', sentiment: 'churn_risk', churn_risk: true, churn_reason: 'fatura_pix_vencida', priority: 'high', status: 'in_progress', assigned_email: 'superadmin@calcular.demo',
           context_json: { current_view: 'plans', browser: 'Safari / iOS' },
           sla_first_response_due_at: hAgo(1), sla_resolution_due_at: hAhead(14), first_responded_at: hAgo(3),
           created_at: hAgo(5), rating: null,
@@ -171,7 +171,7 @@
           id: 'tk-demo-3', ticket_number: 1003, organization_id: 'org-demo-3', organization_name: 'Grupo Vértice Urbanismo',
           user_id: 'u-v1', user_email: 'roberto@vertice.demo', user_name: 'Roberto Mendes', user_role_snapshot: 'owner',
           plan_code_snapshot: 'master', subject: 'Habilitar nova filial SPE no painel',
-          category: 'acesso', priority: 'normal', status: 'resolved', assigned_email: 'carlloslluzjr@gmail.com',
+          category: 'acesso', ticket_type: 'chamado', owner_kind: 'human', sentiment: 'positive', churn_risk: false, priority: 'normal', status: 'resolved', assigned_email: 'superadmin@calcular.demo',
           context_json: { current_view: 'branches', browser: 'Edge / Windows' },
           sla_first_response_due_at: hAgo(20), sla_resolution_due_at: hAgo(2), first_responded_at: hAgo(22), resolved_at: hAgo(18),
           created_at: hAgo(24), rating: { score: 5, comment: 'Atendimento muito rápido!' },
@@ -419,14 +419,17 @@
           </div>
 
           <div class="card cardpad" style="margin-bottom:14px">
-            <h3 style="margin:0 0 10px;font-size:14px">Abrir novo chamado</h3>
+            <h3 style="margin:0 0 10px;font-size:14px">Abrir chamado, reclamação ou sugestão</h3>
             <div class="grid">
-              <div class="field col6"><label for="tkSubj">Assunto *</label><input id="tkSubj" value="${B.esc(prefillQuestion)}" placeholder="Resuma sua dúvida ou problema"></div>
+              <div class="field col5"><label for="tkSubj">Assunto *</label><input id="tkSubj" value="${B.esc(prefillQuestion)}" placeholder="Resuma sua dúvida, reclamação ou solicitação"></div>
+              <div class="field col2"><label for="tkType">Tipo</label><select id="tkType">
+                <option value="chamado">Chamado</option><option value="reclamacao">Reclamação</option><option value="duvida">Dúvida</option><option value="sugestao">Sugestão</option>
+              </select></div>
               <div class="field col3"><label for="tkCat">Categoria</label><select id="tkCat">
                 <option value="duvida">Dúvida</option><option value="bug">Problema técnico</option><option value="financeiro">Planos / Pagamento</option>
                 <option value="acesso">Acesso / Equipe</option><option value="integracao">Integrações</option><option value="sugestao">Sugestão</option>
               </select></div>
-              <div class="field col3"><label for="tkPrio">Prioridade</label><select id="tkPrio">
+              <div class="field col2"><label for="tkPrio">Prioridade</label><select id="tkPrio">
                 <option value="normal">Normal</option><option value="low">Baixa</option><option value="high">Alta</option><option value="urgent">Urgente</option>
               </select></div>
               <div class="field col12"><label for="tkDesc">Descrição *</label><textarea id="tkDesc" rows="3" placeholder="Explique o que aconteceu. Contexto automático (tela, plano e navegador) será anexado sem dados sensíveis."></textarea></div>
@@ -459,6 +462,54 @@
             `).join('') || '<div class="empty">Nenhum chamado aberto ainda.</div>'}
           </div>
         `;
+      } else if (activeTab === 'ai_attendant') {
+        const aiApi = window.__CALCULAR_AI_ATTENDANT__;
+        const aiCfg = aiApi?.getLocalAiConfig?.() || { enabled: false, enabled_plans: ['corretor', 'empresas', 'master'], assistant_name: 'Assistente CalcuLar', greeting_message: 'Olá! Sou o assistente virtual com inteligência artificial do CalcuLar.', consent_notice: 'Atendente virtual com inteligência artificial: enviamos apenas sua pergunta e trechos da Central de Ajuda, nunca dados de clientes finais, financeiro ou contratos.' };
+        const consentKey = 'calcular_ai_client_consent_v1';
+        const consentAccepted = (() => { try { return localStorage.getItem(consentKey) === '1'; } catch { return false; } })();
+        const isAllowedForPlan = aiCfg.enabled && (!Array.isArray(aiCfg.enabled_plans) || aiCfg.enabled_plans.includes(planCode));
+        const convMsgs = (store.ai_client_messages || []);
+        contentHtml = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <div>
+              <strong>🤖 ${B.esc(aiCfg.assistant_name || 'Assistente CalcuLar')}</strong>
+              <span class="tag blue" style="margin-left:6px">Assistente Virtual (IA)</span>
+            </div>
+            <button type="button" class="btn small" id="btnAiSwitchHuman">👤 Falar com atendente humano</button>
+          </div>
+          ${!isAllowedForPlan ? `
+            <div class="notice">O atendente virtual por IA está desativado no momento para este plano. Você pode usar a <b>Central de Ajuda</b> ou abrir um <b>chamado humano</b> normalmente.</div>
+          ` : !consentAccepted ? `
+            <div class="card cardpad">
+              <h3 style="margin:0 0 8px;font-size:14px">Aviso de privacidade (LGPD) — Atendente Virtual com IA</h3>
+              <p class="mini" style="margin:0 0 10px">${B.esc(aiCfg.consent_notice)}</p>
+              <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;margin-bottom:12px">
+                <input type="checkbox" id="chkAiClientConsent">
+                <span>Li e concordo em conversar com o atendente virtual com inteligência artificial (posso pedir atendimento humano a qualquer momento).</span>
+              </label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn primary small" id="btnAcceptAiConsent">Iniciar conversa com o assistente</button>
+                <button type="button" class="btn small" id="btnDeclineAiHuman">Prefiro falar com humano</button>
+              </div>
+            </div>
+          ` : `
+            <div class="sh-chat-box" id="shAiChatBox">
+              <div class="sh-msg staff"><div style="font-size:10.5px;opacity:0.8">🤖 ${B.esc(aiCfg.assistant_name)}</div><div>${B.esc(aiCfg.greeting_message)}</div></div>
+              ${convMsgs.map((m) => `
+                <div class="sh-msg ${m.role === 'user' ? 'customer' : 'staff'}">
+                  <div style="font-size:10.5px;opacity:0.8;margin-bottom:2px">${m.role === 'user' ? 'Você' : `🤖 ${B.esc(aiCfg.assistant_name)}`}</div>
+                  <div style="white-space:pre-wrap">${B.esc(m.content)}</div>
+                  ${(m.cited_titles || []).length ? `<div class="mini" style="margin-top:4px;opacity:0.85">Fontes: ${m.cited_titles.map((t) => B.esc(t)).join(', ')}</div>` : ''}
+                </div>
+              `).join('')}
+            </div>
+            <div style="display:flex;gap:8px">
+              <input id="shAiInput" maxlength="1500" placeholder="Pergunte sobre o uso do CalcuLar (nunca informe senhas ou cartão)…">
+              <button type="button" class="btn primary small" id="btnShAiSend">Enviar</button>
+            </div>
+            <div class="mini" style="margin-top:6px">Assistente virtual com IA · Nunca informe senhas ou dados de cartão · <button type="button" class="auth-link-btn" id="btnAiEscalateNow" style="font-size:11.5px">Encaminhar conversa para humano</button></div>
+          `}
+        `;
       } else if (activeTab === 'chat') {
         const chatSess = store.chat_sessions[0] || { id: 'chat-local', messages: [] };
         contentHtml = `
@@ -485,9 +536,10 @@
       if (!bodyEl) return;
       bodyEl.innerHTML = `
         <div class="master-tabs">
-          <button type="button" class="${activeTab === 'help' ? 'active' : ''}" data-sh-tab="help">📚 Central de Dúvidas</button>
-          <button type="button" class="${activeTab === 'tickets' ? 'active' : ''}" data-sh-tab="tickets">🎫 Meus Chamados</button>
-          <button type="button" class="${activeTab === 'chat' ? 'active' : ''}" data-sh-tab="chat">💬 Chat ao Vivo</button>
+          <button type="button" class="${activeTab === 'help' ? 'active' : ''}" data-sh-tab="help">📚 Central de Ajuda</button>
+          <button type="button" class="${activeTab === 'ai_attendant' ? 'active' : ''}" data-sh-tab="ai_attendant">🤖 Atendente (IA)</button>
+          <button type="button" class="${activeTab === 'tickets' ? 'active' : ''}" data-sh-tab="tickets">🎫 Chamados e Reclamações</button>
+          <button type="button" class="${activeTab === 'chat' ? 'active' : ''}" data-sh-tab="chat">💬 Chat Humano</button>
           <a class="btn small" href="./ajuda.html" target="_blank" rel="noopener" style="margin-left:auto">Abrir versão pública ↗</a>
         </div>
         ${contentHtml}
@@ -590,10 +642,57 @@
         });
       });
 
+      // Bindings Atendente de IA (cliente)
+      document.getElementById('btnAiSwitchHuman')?.addEventListener('click', () => { activeTab = 'tickets'; renderHub(); });
+      document.getElementById('btnDeclineAiHuman')?.addEventListener('click', () => { activeTab = 'tickets'; renderHub(); });
+      document.getElementById('btnAiEscalateNow')?.addEventListener('click', () => {
+        prefillQuestion = 'Solicitação de atendimento humano (escalonado do assistente virtual)';
+        activeTab = 'tickets';
+        renderHub();
+      });
+      document.getElementById('btnAcceptAiConsent')?.addEventListener('click', () => {
+        if (!document.getElementById('chkAiClientConsent')?.checked) return B.toast('Marque a caixa de ciência LGPD para continuar.');
+        try { localStorage.setItem('calcular_ai_client_consent_v1', '1'); } catch {}
+        renderHub();
+      });
+      document.getElementById('btnShAiSend')?.addEventListener('click', async () => {
+        const inp = document.getElementById('shAiInput');
+        const q = (inp?.value || '').trim();
+        if (!q) return;
+        const btn = document.getElementById('btnShAiSend');
+        if (btn) { btn.disabled = true; btn.textContent = '…'; }
+        store.ai_client_messages = store.ai_client_messages || [];
+        store.ai_client_messages.push({ role: 'user', content: q, created_at: new Date().toISOString() });
+        try {
+          let resp;
+          if (!B.isAdminSession()) {
+            resp = await B.callEdgeFunction('ai-attendant-gateway', {
+              action: 'client_ask',
+              channel: 'in_app_chat',
+              module_key: getCurrentViewKey(),
+              question: q,
+              consent_accepted: true
+            });
+          } else if (window.__CALCULAR_AI_ATTENDANT__?.handleLocalClientAsk) {
+            resp = window.__CALCULAR_AI_ATTENDANT__.handleLocalClientAsk(q, planCode, getCurrentViewKey(), allowedArticles);
+          } else {
+            resp = { reply: 'Atendente virtual indisponível no momento. Abra um chamado humano.', cited_titles: [] };
+          }
+          store.ai_client_messages.push({ role: 'assistant', content: resp.reply || 'Sem resposta.', cited_titles: resp.cited_titles || [], created_at: new Date().toISOString() });
+          saveLocalSupportHelpStore(store);
+        } catch (err) {
+          store.ai_client_messages.push({ role: 'assistant', content: err.message || 'Não foi possível consultar o assistente agora. Clique em "Falar com atendente humano".', cited_titles: [] });
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = 'Enviar'; }
+          renderHub();
+        }
+      });
+
       // Bindings Chamados
       document.getElementById('btnCreateClientTicket')?.addEventListener('click', async () => {
         const subj = (document.getElementById('tkSubj')?.value || '').trim();
         const desc = (document.getElementById('tkDesc')?.value || '').trim();
+        const tkType = document.getElementById('tkType')?.value || 'chamado';
         const cat = document.getElementById('tkCat')?.value || 'duvida';
         const prio = document.getElementById('tkPrio')?.value || 'normal';
         const file = document.getElementById('tkFile')?.files?.[0] || null;
@@ -611,17 +710,20 @@
               organization_id: ctx.org.id,
               subject: subj,
               description: desc,
+              ticket_type: tkType,
               category: cat,
               priority: prio,
               current_view: getCurrentViewKey()
             });
-            B.toast(`Chamado #${res.ticket?.ticket_number || ''} aberto com sucesso!`);
+            B.toast(`Solicitação #${res.ticket?.ticket_number || ''} registrada com sucesso!`);
           } catch (err) {
             return B.toast(err.message);
           }
         } else {
           const nextNum = Math.max(1000, ...store.tickets.map((t) => Number(t.ticket_number || 1000))) + 1;
           const nowIso = new Date().toISOString();
+          const lowerFull = `${subj} ${desc}`.toLowerCase();
+          const churnRisk = /(cancelar|cancelamento|desistir|insatisfeito|reembolso)/.test(lowerFull);
           store.tickets.unshift({
             id: `tk-${Date.now()}`,
             ticket_number: nextNum,
@@ -633,8 +735,12 @@
             user_role_snapshot: ctx.org?.role || 'owner',
             plan_code_snapshot: planCode,
             subject: subj,
+            ticket_type: tkType,
+            owner_kind: 'human',
+            sentiment: churnRisk ? 'churn_risk' : (tkType === 'reclamacao' ? 'dissatisfied' : 'neutral'),
+            churn_risk: churnRisk,
             category: cat,
-            priority: prio,
+            priority: tkType === 'reclamacao' && prio === 'normal' ? 'high' : prio,
             status: 'open',
             assigned_email: null,
             context_json: { current_view: getCurrentViewKey(), browser: navigator.userAgent.slice(0, 80) },
@@ -646,7 +752,7 @@
             attachments: file ? [{ file_name: file.name, mime_type: file.type, size_bytes: file.size }] : []
           });
           saveLocalSupportHelpStore(store);
-          B.toast(`Chamado #${nextNum} registrado com contexto automático!`);
+          B.toast(`Solicitação #${nextNum} registrada com contexto automático!`);
         }
         prefillQuestion = '';
         renderHub();

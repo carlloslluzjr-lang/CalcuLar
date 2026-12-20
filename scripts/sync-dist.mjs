@@ -34,6 +34,7 @@ const PUBLIC_ASSETS = [
   'master-panel.css',
   'master-panel.js',
   'master-hub-extensions.js',
+  'master-ai-attendant.js',
   'support-help-client.css',
   'support-help-client.js',
   'xlsx.full.min.js',

@@ -146,6 +146,14 @@ export async function requirePlatformStaff(
     return { ok: false, response: jsonResponse({ error: 'Sessão inválida ou expirada.' }, 401) };
   }
 
+  // Exige e-mail confirmado no servidor para qualquer acesso administrativo da plataforma
+  if (!userData.user.email_confirmed_at) {
+    return {
+      ok: false,
+      response: jsonResponse({ error: 'E-mail da conta ainda não confirmado. Confirme o e-mail para prosseguir.' }, 403)
+    };
+  }
+
   const jwtPayload = decodeJwtPayload(bearer);
   const aal = String(jwtPayload.aal || 'aal1');
   const admin = createClient(supabaseUrl, serviceRoleKey);
@@ -159,7 +167,7 @@ export async function requirePlatformStaff(
     .in('role', allowedRoles)
     .maybeSingle();
 
-  if (!adminRow) {
+  if (!adminRow || String(userData.user.email || '').toLowerCase() !== String(adminRow.email || '').toLowerCase()) {
     return {
       ok: false,
       response: jsonResponse({
@@ -179,6 +187,30 @@ export async function requirePlatformStaff(
         aal
       }, 403)
     };
+  }
+
+  // Sessão Master com expiração mais curta (padrão 120 min, configurável em platform_settings)
+  if (opts.requireAal2 !== false) {
+    const iat = Number(jwtPayload.iat || 0);
+    if (iat > 0) {
+      const { data: cfgRow } = await admin
+        .from('platform_settings')
+        .select('master_session_max_minutes')
+        .eq('id', 1)
+        .maybeSingle();
+      const maxMin = Math.max(15, Math.min(480, Number(cfgRow?.master_session_max_minutes || 120)));
+      const ageSec = Math.floor(Date.now() / 1000) - iat;
+      if (ageSec > maxMin * 60) {
+        return {
+          ok: false,
+          response: jsonResponse({
+            error: `Sessão Master expirada (limite de ${maxMin} min). Confirme novamente o código 2FA.`,
+            code: 'MASTER_SESSION_EXPIRED',
+            max_minutes: maxMin
+          }, 401)
+        };
+      }
+    }
   }
 
   const ip = getClientIp(req);

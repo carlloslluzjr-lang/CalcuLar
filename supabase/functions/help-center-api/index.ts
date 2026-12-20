@@ -74,11 +74,12 @@ Deno.serve(async (req) => {
       const { user, ip, userAgent } = staffAuth.ctx;
 
       if (action === 'staff_list_all') {
-        const [catsRes, artsRes, searchesRes, settingsRes] = await Promise.all([
+        const [catsRes, artsRes, searchesRes, settingsRes, unansRes] = await Promise.all([
           admin.from('help_categories').select('*').order('display_order', { ascending: true }),
           admin.from('help_articles').select('*').order('updated_at', { ascending: false }),
           admin.from('help_search_logs').select('*').order('created_at', { ascending: false }).limit(200),
-          admin.from('platform_settings').select('help_assistant_mode, help_assistant_ai_provider, help_assistant_monthly_limit, help_assistant_consent_text').eq('id', 1).maybeSingle()
+          admin.from('platform_settings').select('help_assistant_mode, help_assistant_ai_provider, help_assistant_monthly_limit, help_assistant_consent_text').eq('id', 1).maybeSingle(),
+          admin.from('platform_ai_unanswered_questions').select('*').eq('status', 'open').order('occurrences', { ascending: false }).limit(30)
         ]);
 
         const arts = artsRes.data || [];
@@ -100,6 +101,7 @@ Deno.serve(async (req) => {
           ok: true,
           categories: catsRes.data || [],
           articles: arts,
+          unanswered_ai_questions: unansRes.data || [],
           assistant_settings: settingsRes.data || { help_assistant_mode: 'local_search' },
           metrics: {
             total_articles: arts.length,
@@ -110,6 +112,53 @@ Deno.serve(async (req) => {
             total_helpful_no: arts.reduce((acc, a) => acc + Number(a.helpful_no || 0), 0)
           }
         });
+      }
+
+      if (action === 'staff_list_versions') {
+        const articleId = String(body.article_id || '').trim();
+        if (!articleId) return jsonResponse({ error: 'article_id obrigatório.' }, 400);
+        const { data: versions } = await admin
+          .from('help_article_versions')
+          .select('*')
+          .eq('article_id', articleId)
+          .order('version', { ascending: false })
+          .limit(30);
+        return jsonResponse({ ok: true, versions: versions || [] });
+      }
+
+      if (action === 'staff_restore_version') {
+        const articleId = String(body.article_id || '').trim();
+        const targetVer = Number(body.version || 0);
+        const { data: verRow } = await admin
+          .from('help_article_versions')
+          .select('*')
+          .eq('article_id', articleId)
+          .eq('version', targetVer)
+          .maybeSingle();
+        if (!verRow) return jsonResponse({ error: 'Versão não encontrada.' }, 404);
+        const { data: cur } = await admin.from('help_articles').select('*').eq('id', articleId).single();
+        const nextVer = Number(cur.version || 1) + 1;
+        await admin.from('help_article_versions').insert({
+          article_id: articleId,
+          version: cur.version,
+          title: cur.title,
+          summary: cur.summary,
+          body_markdown: cur.body_markdown,
+          edited_by: user.id,
+          change_note: `Snapshot antes de restaurar v${targetVer}`
+        }).catch(() => {});
+        const { data: restored } = await admin.from('help_articles').update({
+          title: verRow.title,
+          summary: verRow.summary,
+          body_markdown: verRow.body_markdown,
+          version: nextVer,
+          updated_by: user.id
+        }).eq('id', articleId).select().single();
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'help_article_restored',
+          entityType: 'help_articles', entityId: articleId, reason: `Restaurada versão v${targetVer}.`, ip, userAgent
+        });
+        return jsonResponse({ ok: true, article: restored });
       }
 
       if (action === 'staff_save_article') {

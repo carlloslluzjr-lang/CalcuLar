@@ -75,6 +75,8 @@ Deno.serve(async (req) => {
         if (body.status) q = q.eq('status', String(body.status));
         if (body.plan_code) q = q.eq('plan_code_snapshot', String(body.plan_code));
         if (body.priority) q = q.eq('priority', String(body.priority));
+        if (body.ticket_type) q = q.eq('ticket_type', String(body.ticket_type));
+        if (body.owner_kind) q = q.eq('owner_kind', String(body.owner_kind));
         if (body.organization_id) q = q.eq('organization_id', String(body.organization_id));
 
         const [ticketsRes, orgsRes, cannedRes, ratingsRes, settingsRes, chatsRes] = await Promise.all([
@@ -101,13 +103,24 @@ Deno.serve(async (req) => {
           };
         });
 
-        // Indicadores de suporte
+        // Indicadores de suporte, reclamações, IA e risco de cancelamento
         const byPlan: Record<string, number> = { corretor: 0, empresas: 0, master: 0 };
+        const byType: Record<string, number> = { chamado: 0, reclamacao: 0, duvida: 0, sugestao: 0 };
         const byCategory: Record<string, number> = {};
+        const churnReasons: Record<string, number> = {};
         let firstRespSumMin = 0, firstRespCnt = 0, resSumHrs = 0, resCnt = 0;
+        let resolvedByAiCnt = 0, resolvedTotalCnt = 0, churnRiskCnt = 0;
         for (const t of tickets) {
           byPlan[t.plan_code_snapshot] = (byPlan[t.plan_code_snapshot] || 0) + 1;
+          const tp = String(t.ticket_type || 'chamado');
+          byType[tp] = (byType[tp] || 0) + 1;
           byCategory[t.category] = (byCategory[t.category] || 0) + 1;
+          if (t.churn_risk || t.sentiment === 'churn_risk' || t.sentiment === 'dissatisfied') churnRiskCnt++;
+          if (t.churn_reason) churnReasons[t.churn_reason] = (churnReasons[t.churn_reason] || 0) + 1;
+          if (t.status === 'resolved' || t.status === 'closed') {
+            resolvedTotalCnt++;
+            if (t.resolved_by_ai) resolvedByAiCnt++;
+          }
           if (t.first_responded_at) {
             firstRespSumMin += Math.max(0, (new Date(t.first_responded_at).getTime() - new Date(t.created_at).getTime()) / 60000);
             firstRespCnt++;
@@ -131,12 +144,17 @@ Deno.serve(async (req) => {
           metrics: {
             total: tickets.length,
             open: tickets.filter((t) => ['open', 'in_progress', 'waiting_customer'].includes(t.status)).length,
+            complaints_count: byType.reclamacao || 0,
+            churn_risk_count: churnRiskCnt,
+            ai_resolution_rate_pct: resolvedTotalCnt ? Math.round((resolvedByAiCnt / resolvedTotalCnt) * 100) : 0,
             sla_breached: tickets.filter((t) => t.sla_breached).length,
             avg_first_response_min: firstRespCnt ? Math.round(firstRespSumMin / firstRespCnt) : null,
             avg_resolution_hours: resCnt ? Number((resSumHrs / resCnt).toFixed(1)) : null,
             avg_csat: avgCsat,
             by_plan: byPlan,
-            by_category: byCategory
+            by_type: byType,
+            by_category: byCategory,
+            churn_reasons: churnReasons
           }
         });
       }
@@ -300,8 +318,14 @@ Deno.serve(async (req) => {
     if (action === 'create_ticket') {
       const subject = String(body.subject || '').trim();
       const description = String(body.description || '').trim();
+      const ticketType = ['chamado', 'reclamacao', 'duvida', 'sugestao'].includes(body.ticket_type) ? body.ticket_type : 'chamado';
       const category = ['duvida', 'bug', 'financeiro', 'acesso', 'integracao', 'sugestao', 'outro'].includes(body.category) ? body.category : 'duvida';
-      const priority = ['low', 'normal', 'high', 'urgent'].includes(body.priority) ? body.priority : 'normal';
+      const priority = ['low', 'normal', 'high', 'urgent'].includes(body.priority)
+        ? body.priority
+        : (ticketType === 'reclamacao' ? 'high' : 'normal');
+      const lowerFull = `${subject} ${description}`.toLowerCase();
+      const churnRisk = Boolean(body.churn_risk) || /(cancelar|cancelamento|desistir|insatisfeito|reembolso)/.test(lowerFull);
+      const sentiment = churnRisk ? 'churn_risk' : (ticketType === 'reclamacao' ? 'dissatisfied' : 'neutral');
       if (subject.length < 3 || description.length < 5) {
         return jsonResponse({ error: 'Informe assunto (mín. 3 chars) e descrição (mín. 5 chars).' }, 400);
       }
@@ -327,6 +351,11 @@ Deno.serve(async (req) => {
         user_role_snapshot: member.role,
         plan_code_snapshot: subRes.data?.plan_code || 'empresas',
         subject: subject.slice(0, 200),
+        ticket_type: ticketType,
+        owner_kind: 'human',
+        sentiment,
+        churn_risk: churnRisk,
+        churn_reason: churnRisk ? (body.churn_reason ? String(body.churn_reason).slice(0, 280) : 'sinal_insatisfacao_ou_cancelamento') : null,
         category,
         priority,
         context_json: safeContext,

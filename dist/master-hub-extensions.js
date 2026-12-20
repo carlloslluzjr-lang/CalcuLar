@@ -40,7 +40,7 @@
     userFilters: { q: '', plan: '', status: '' },
     plansAuthTab: 'queue',
     supportTab: 'tickets',
-    supportFilters: { status: '', plan: '', priority: '' },
+    supportFilters: { status: '', plan: '', priority: '', ticketType: '', ownerKind: '' },
     selectedTicketId: null,
     helpTab: 'articles'
   };
@@ -85,7 +85,7 @@
         { id: 'ov-1', organization_id: 'org-demo-2', organization_name: 'Carlos Lima Corretor', module_key: 'units', effect: 'allow', expires_at: dAhead(15), reason: 'Cortesia de avaliação do espelho de vendas por 15 dias.', created_at: dAgo(1) }
       ],
       staff: [
-        { id: 'st-1', email: 'carlloslluzjr@gmail.com', role: 'super_admin', active: true, notify_on_login: true, created_at: dAgo(10) }
+        { id: 'st-1', email: 'superadmin@calcular.demo', role: 'super_admin', active: true, notify_on_login: true, is_primary: true, created_at: dAgo(10) }
       ]
     };
     try { localStorage.setItem(KEY, JSON.stringify(seed)); } catch {}
@@ -388,7 +388,7 @@
                   <td><span class="tag ${st.role === 'super_admin' ? 'blue' : ''}">${st.role === 'super_admin' ? 'Super Administrador' : 'Atendente de Suporte'}</span></td>
                   <td><span class="tag ${st.active ? '' : 'red'}">${st.active ? 'Ativo' : 'Revogado'}</span></td>
                   <td>${st.notify_on_login ? 'Ativo' : 'Desativado'}</td>
-                  <td>${st.email !== 'carlloslluzjr@gmail.com' && st.active ? `<button type="button" class="btn small danger" data-rev-staff="${B.esc(st.email)}">Revogar</button>` : '<span class="mini">Principal</span>'}</td>
+                  <td>${!st.is_primary && st.active ? `<button type="button" class="btn small danger" data-rev-staff="${B.esc(st.email)}">Revogar</button>` : '<span class="mini">Principal</span>'}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -621,13 +621,29 @@
       if (f.status && tk.status !== f.status) return false;
       if (f.plan && tk.plan_code_snapshot !== f.plan) return false;
       if (f.priority && tk.priority !== f.priority) return false;
+      if (f.ticketType && (tk.ticket_type || 'chamado') !== f.ticketType) return false;
+      if (f.ownerKind && (tk.owner_kind || 'human') !== f.ownerKind) return false;
       return true;
     });
+
+    const typeLabels = { chamado: 'Chamado', reclamacao: 'Reclamação', duvida: 'Dúvida', sugestao: 'Sugestão' };
 
     let bodyHtml = '';
     if (t === 'tickets') {
       bodyHtml = `
         <div class="master-filters">
+          <div class="field"><label for="msType">Tipo</label><select id="msType">
+            <option value="">Todos</option>
+            <option value="reclamacao" ${f.ticketType === 'reclamacao' ? 'selected' : ''}>⚠️ Reclamação</option>
+            <option value="duvida" ${f.ticketType === 'duvida' ? 'selected' : ''}>❓ Dúvida</option>
+            <option value="chamado" ${f.ticketType === 'chamado' ? 'selected' : ''}>🎫 Chamado</option>
+            <option value="sugestao" ${f.ticketType === 'sugestao' ? 'selected' : ''}>💡 Sugestão</option>
+          </select></div>
+          <div class="field"><label for="msOwner">Responsável</label><select id="msOwner">
+            <option value="">IA + Humano</option>
+            <option value="human" ${f.ownerKind === 'human' ? 'selected' : ''}>👤 Humano</option>
+            <option value="ai" ${f.ownerKind === 'ai' ? 'selected' : ''}>🤖 IA</option>
+          </select></div>
           <div class="field"><label for="msStatus">Situação</label><select id="msStatus">
             <option value="">Todas</option>
             <option value="open" ${f.status === 'open' ? 'selected' : ''}>Aberto</option>
@@ -651,19 +667,25 @@
         </div>
         <div class="card cardpad">
           <div class="tablewrap"><table class="table">
-            <thead><tr><th># / Assunto</th><th>Empresa / Usuário</th><th>Plano</th><th>Prioridade</th><th>Situação / SLA</th><th>Responsável</th><th>Ação</th></tr></thead>
+            <thead><tr><th># / Tipo / Assunto</th><th>Empresa / Usuário</th><th>Plano</th><th>Prioridade</th><th>Situação / SLA</th><th>Responsável</th><th>Ação</th></tr></thead>
             <tbody>
-              ${filteredTickets.map((tk) => `
+              ${filteredTickets.map((tk) => {
+                const tp = tk.ticket_type || 'chamado';
+                const alertBadges = [
+                  tp === 'reclamacao' ? '<span class="tag red">⚠️ Reclamação</span>' : `<span class="tag">${B.esc(typeLabels[tp] || tp)}</span>`,
+                  tk.churn_risk || tk.sentiment === 'churn_risk' ? '<span class="tag red">🚨 Risco cancelamento</span>' : (tk.sentiment === 'dissatisfied' ? '<span class="tag amber">😟 Insatisfeito</span>' : '')
+                ].filter(Boolean).join(' ');
+                return `
                 <tr>
-                  <td><b>#${tk.ticket_number} · ${B.esc(tk.subject)}</b><div class="mini">${B.esc(tk.category)} · Tela: ${B.esc(tk.context_json?.current_view || '—')}</div></td>
+                  <td><div style="margin-bottom:4px">${alertBadges}</div><b>#${tk.ticket_number} · ${B.esc(tk.subject)}</b><div class="mini">${B.esc(tk.category)} · Tela: ${B.esc(tk.context_json?.current_view || '—')}</div></td>
                   <td><b>${B.esc(tk.organization_name || '—')}</b><div class="mini">${B.esc(tk.user_email)}</div></td>
                   <td><span class="tag blue">${B.esc(tk.plan_code_snapshot)}</span></td>
                   <td><span class="tag ${tk.priority === 'urgent' || tk.priority === 'high' ? 'red' : ''}">${B.esc(tk.priority)}</span></td>
                   <td><span class="tag ${tk.status === 'resolved' ? '' : tk.sla_breached ? 'red' : 'amber'}">${B.esc(tk.status)}${tk.sla_breached ? ' · SLA ATRASADO' : ''}</span></td>
-                  <td class="mini">${B.esc(tk.assigned_email || 'Sem responsável')}</td>
+                  <td class="mini">${tk.owner_kind === 'ai' ? '🤖 IA' : '👤'} ${B.esc(tk.assigned_email || (tk.owner_kind === 'ai' ? 'Assistente IA' : 'Sem responsável'))}</td>
                   <td><button type="button" class="btn small primary" data-open-tk="${B.esc(tk.id)}">Atender</button></td>
-                </tr>
-              `).join('') || '<tr><td colspan="7" class="empty">Nenhum chamado encontrado.</td></tr>'}
+                </tr>`;
+              }).join('') || '<tr><td colspan="7" class="empty">Nenhum chamado encontrado.</td></tr>'}
             </tbody>
           </table></div>
         </div>
@@ -692,10 +714,11 @@
       const m = data.metrics || {};
       bodyHtml = `
         <div class="master-kpi-grid">
-          <div class="master-kpi-card"><div class="master-kpi-label">Chamados abertos</div><div class="master-kpi-val">${m.open || 0}</div><div class="master-kpi-sub">Total: ${m.total || 0}</div></div>
+          <div class="master-kpi-card"><div class="master-kpi-label">Chamados abertos</div><div class="master-kpi-val">${m.open || 0}</div><div class="master-kpi-sub">Total: ${m.total || 0} · Reclamações: ${m.complaints_count || 0}</div></div>
+          <div class="master-kpi-card"><div class="master-kpi-label">Risco cancelamento</div><div class="master-kpi-val" style="color:${m.churn_risk_count ? '#dc2626' : 'inherit'}">${m.churn_risk_count || 0}</div><div class="master-kpi-sub">Clientes insatisfeitos / churn</div></div>
+          <div class="master-kpi-card"><div class="master-kpi-label">Resolvidos pela IA</div><div class="master-kpi-val">${m.ai_resolution_rate_pct || 0}%</div><div class="master-kpi-sub">Sem intervenção humana</div></div>
           <div class="master-kpi-card"><div class="master-kpi-label">SLA em atraso</div><div class="master-kpi-val" style="color:${m.sla_breached ? '#dc2626' : 'inherit'}">${m.sla_breached || 0}</div><div class="master-kpi-sub">Meta: ${data.settings?.support_sla_first_response_hours || 4}h / ${data.settings?.support_sla_resolution_hours || 24}h</div></div>
-          <div class="master-kpi-card"><div class="master-kpi-label">1ª resposta média</div><div class="master-kpi-val">${m.avg_first_response_min != null ? `${m.avg_first_response_min} min` : '—'}</div></div>
-          <div class="master-kpi-card"><div class="master-kpi-label">Resolução média</div><div class="master-kpi-val">${m.avg_resolution_hours != null ? `${m.avg_resolution_hours}h` : '—'}</div></div>
+          <div class="master-kpi-card"><div class="master-kpi-label">1ª resposta / Resolução</div><div class="master-kpi-val">${m.avg_first_response_min != null ? `${m.avg_first_response_min}m` : '—'} / ${m.avg_resolution_hours != null ? `${m.avg_resolution_hours}h` : '—'}</div></div>
           <div class="master-kpi-card"><div class="master-kpi-label">Satisfação (CSAT)</div><div class="master-kpi-val">${m.avg_csat != null ? `⭐ ${m.avg_csat}/5` : '—'}</div></div>
         </div>
         <div class="grid">
@@ -731,6 +754,8 @@
     `;
 
     view.querySelectorAll('[data-sup-tab]').forEach((b) => { b.onclick = () => { extState.supportTab = b.dataset.supTab; paintMasterSupport(); }; });
+    document.getElementById('msType')?.addEventListener('change', (e) => { extState.supportFilters.ticketType = e.target.value; paintMasterSupport(); });
+    document.getElementById('msOwner')?.addEventListener('change', (e) => { extState.supportFilters.ownerKind = e.target.value; paintMasterSupport(); });
     document.getElementById('msStatus')?.addEventListener('change', (e) => { extState.supportFilters.status = e.target.value; paintMasterSupport(); });
     document.getElementById('msPlan')?.addEventListener('change', (e) => { extState.supportFilters.plan = e.target.value; paintMasterSupport(); });
     document.getElementById('msPrio')?.addEventListener('change', (e) => { extState.supportFilters.priority = e.target.value; paintMasterSupport(); });
@@ -824,7 +849,7 @@
         if (B.isAdminSession()) {
           const store = SH.getLocalSupportHelpStore();
           const target = store.tickets.find((x) => x.id === tk.id);
-          if (target) { target.assigned_email = B.getContext().user?.email || 'carlloslluzjr@gmail.com'; target.status = 'in_progress'; }
+          if (target) { target.assigned_email = B.getContext().user?.email || 'superadmin@calcular.demo'; target.status = 'in_progress'; }
           SH.saveLocalSupportHelpStore(store);
         } else {
           await B.callEdgeFunction('support-gateway', { action: 'staff_update_ticket', ticket_id: tk.id, assign_self: true, status: 'in_progress' });
@@ -913,7 +938,7 @@
                   <td>v${a.version || 1}</td>
                   <td class="ds-tabular">${a.views_count || 0} · 👍${a.helpful_yes || 0} / 👎${a.helpful_no || 0}</td>
                   <td><span class="tag ${a.status === 'published' ? '' : 'gray'}">${B.esc(a.status)}</span></td>
-                  <td><button type="button" class="btn small" data-edit-art="${B.esc(a.id)}">Editar</button></td>
+                  <td><div style="display:flex;gap:6px"><button type="button" class="btn small" data-edit-art="${B.esc(a.id)}">Editar</button><button type="button" class="btn small" data-ver-art="${B.esc(a.id)}">Versões</button></div></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -934,8 +959,10 @@
           <div class="card cardpad col6"><h3>Artigos mais lidos</h3><div style="display:grid;gap:6px;font-size:13px">
             ${(m.top_articles || []).map((a) => `<div>• <b>${B.esc(a.title)}</b> — ${a.views_count || 0} leituras</div>`).join('')}
           </div></div>
-          <div class="card cardpad col6"><h3>Buscas sem resultado (criar artigos!)</h3><div style="display:grid;gap:6px;font-size:13px">
-            ${(m.zero_result_searches || []).map((z) => `<div>• "<b>${B.esc(z.query)}</b>" (${z.count}x)</div>`).join('') || '<div class="empty">Nenhuma busca sem resultado registrada.</div>'}
+          <div class="card cardpad col6"><h3>Buscas sem resultado e perguntas que a IA não soube responder</h3><div style="display:grid;gap:8px;font-size:13px">
+            ${(m.zero_result_searches || []).map((z) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>• "<b>${B.esc(z.query)}</b>" (${z.count}x)</span><button type="button" class="btn small" data-new-from-q="${B.esc(z.query)}">Criar artigo</button></div>`).join('')}
+            ${(data.unanswered_ai_questions || []).map((u) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>🤖 "<b>${B.esc(u.question_text)}</b>" (${u.occurrences}x · ${B.esc(u.plan_code)})</span><button type="button" class="btn small" data-new-from-q="${B.esc(u.question_text)}">Criar artigo</button></div>`).join('')}
+            ${!(m.zero_result_searches || []).length && !(data.unanswered_ai_questions || []).length ? '<div class="empty">Nenhuma lacuna registrada.</div>' : ''}
           </div></div>
         </div>
       `;
@@ -986,6 +1013,65 @@
     view.querySelectorAll('[data-edit-art]').forEach((b) => {
       const art = (data.articles || []).find((x) => x.id === b.dataset.editArt);
       if (art) b.onclick = () => openArticleEditorModal(art, data.categories || []);
+    });
+    view.querySelectorAll('[data-new-from-q]').forEach((b) => {
+      b.onclick = () => openArticleEditorModal({
+        title: b.dataset.newFromQ,
+        summary: `Guia prático sobre: ${b.dataset.newFromQ}`,
+        body_markdown: `1. Acesse o módulo correspondente no CalcuLar.\n2. Siga o passo a passo oficial.\n`,
+        visible_plans: ['corretor', 'empresas', 'master'],
+        context_views: [],
+        status: 'draft',
+        is_public: true,
+        category_id: (data.categories || [])[0]?.id || 'cat-1'
+      }, data.categories || []);
+    });
+    view.querySelectorAll('[data-ver-art]').forEach((b) => {
+      const art = (data.articles || []).find((x) => x.id === b.dataset.verArt);
+      if (art) b.onclick = async () => {
+        let versions = [];
+        if (B.isAdminSession()) {
+          const store = SH.getLocalSupportHelpStore();
+          versions = (store.article_versions || []).filter((v) => v.article_id === art.id);
+        } else {
+          const res = await B.callEdgeFunction('help-center-api', { action: 'staff_list_versions', article_id: art.id });
+          versions = res.versions || [];
+        }
+        B.openModal(`Histórico de versões · ${art.title}`, `Versão atual: v${art.version || 1}. Restaure qualquer versão anterior com auditoria.`, `
+          <div style="display:grid;gap:8px;max-height:320px;overflow:auto">
+            ${versions.map((v) => `
+              <div class="sh-article-card" style="cursor:default">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <b>v${v.version} · ${B.esc(v.title)}</b>
+                  <button type="button" class="btn small" data-restore-ver="${v.version}">Restaurar v${v.version}</button>
+                </div>
+                <div class="mini">${B.esc(v.change_note || 'Alteração registrada')} · ${fmtDateTime(v.created_at)}</div>
+              </div>
+            `).join('') || '<div class="empty">Edite este artigo para gerar snapshots de versões anteriores.</div>'}
+          </div>
+        `, async () => {});
+        setTimeout(() => {
+          document.querySelectorAll('[data-restore-ver]').forEach((rb) => {
+            rb.onclick = async () => {
+              const ver = Number(rb.dataset.restoreVer);
+              if (B.isAdminSession()) {
+                const store = SH.getLocalSupportHelpStore();
+                const snap = (store.article_versions || []).find((x) => x.article_id === art.id && x.version === ver);
+                const idx = store.articles.findIndex((x) => x.id === art.id);
+                if (snap && idx >= 0) {
+                  store.articles[idx] = { ...store.articles[idx], title: snap.title, summary: snap.summary, body_markdown: snap.body_markdown, version: (store.articles[idx].version || 1) + 1 };
+                  SH.saveLocalSupportHelpStore(store);
+                }
+              } else {
+                await B.callEdgeFunction('help-center-api', { action: 'staff_restore_version', article_id: art.id, version: ver });
+              }
+              B.toast(`Artigo restaurado para v${ver}!`);
+              document.getElementById('modal')?.classList.remove('open');
+              paintMasterHelp();
+            };
+          });
+        }, 40);
+      };
     });
 
     document.getElementById('btnSaveAssistantCfg')?.addEventListener('click', async () => {
@@ -1053,9 +1139,21 @@
 
       if (B.isAdminSession()) {
         const store = SH.getLocalSupportHelpStore();
-        if (article) {
+        if (article && article.id) {
           const idx = store.articles.findIndex((x) => x.id === article.id);
-          if (idx >= 0) store.articles[idx] = { ...store.articles[idx], ...payload, version: (store.articles[idx].version || 1) + 1 };
+          if (idx >= 0) {
+            store.article_versions = store.article_versions || [];
+            store.article_versions.unshift({
+              article_id: article.id,
+              version: store.articles[idx].version || 1,
+              title: store.articles[idx].title,
+              summary: store.articles[idx].summary,
+              body_markdown: store.articles[idx].body_markdown,
+              change_note: 'Snapshot anterior à edição',
+              created_at: new Date().toISOString()
+            });
+            store.articles[idx] = { ...store.articles[idx], ...payload, version: (store.articles[idx].version || 1) + 1 };
+          }
         } else {
           store.articles.unshift({ id: `art-${Date.now()}`, slug: `art-${Date.now()}`, faq_json: [], version: 1, views_count: 0, helpful_yes: 0, helpful_no: 0, ...payload });
         }

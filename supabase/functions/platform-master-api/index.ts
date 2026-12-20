@@ -1252,6 +1252,8 @@ Deno.serve(async (req) => {
       if (body.help_assistant_monthly_limit) patch.help_assistant_monthly_limit = Number(body.help_assistant_monthly_limit);
       if (body.access_log_retention_days) patch.access_log_retention_days = Number(body.access_log_retention_days);
       if (body.support_retention_days) patch.support_retention_days = Number(body.support_retention_days);
+      if (body.master_session_max_minutes) patch.master_session_max_minutes = Math.max(15, Math.min(480, Number(body.master_session_max_minutes)));
+      if (body.ai_conversation_retention_days) patch.ai_conversation_retention_days = Math.max(30, Math.min(1825, Number(body.ai_conversation_retention_days)));
 
       const { data: saved, error: sErr } = await admin.from('platform_settings').update(patch).eq('id', 1).select().single();
       if (sErr) return jsonResponse({ error: sErr.message }, 400);
