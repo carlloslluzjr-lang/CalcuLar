@@ -164,10 +164,13 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 5. Retenção LGPD automática (anonimiza registros de acesso > 180 dias)
+    // 5. Retenção LGPD automática (acessos > 180 dias e suporte > 365 dias)
     let lgpdAnonymized = 0;
+    let lgpdSupportAnonymized = 0;
     const { data: anonCount } = await admin.rpc('anonymize_expired_access_logs');
     if (typeof anonCount === 'number') lgpdAnonymized = anonCount;
+    const { data: supAnonCount } = await admin.rpc('anonymize_expired_support_records');
+    if (typeof supAnonCount === 'number') lgpdSupportAnonymized = supAnonCount;
 
     const finalStatus = divergences.length > 0 ? 'completed_with_divergences' : 'completed';
     if (runRow?.id) {
