@@ -1,86 +1,26 @@
 // Edge Function: billing-checkout-gateway
-// Cria/altera assinaturas recorrentes (Cartão, Pix e Boleto) no provedor configurado
-// (Asaas padrão, extensível para Stripe, Mercado Pago e Pagar.me).
-// Chaves secretas ficam exclusivamente nos Secrets do Supabase (nunca no navegador).
+// Gerencia assinaturas e pagamentos via Mercado Pago (Sandbox e Produção),
+// mantendo portabilidade via adaptador de gateway.
+// - Cartão de crédito recorrente: Assinatura hospedada (/preapproval -> init_point)
+// - Pix e Boleto: Checkout Pro hospedado (/checkout/preferences -> init_point)
+// - Ações: subscribe, change_plan, cancel, pause, reactivate, get_status, save_billing_profile
+// Nenhuma chave secreta ou dado de cartão transita pelo navegador.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import type { BillingProvider, BillingCycle, BillingPaymentMethod } from '../_shared/billing-adapters/types.ts';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-};
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-  });
-}
-
-async function createAsaasSubscription(params: {
-  orgName: string;
-  email: string;
-  amountCents: number;
-  cycle: BillingCycle;
-  paymentMethod: BillingPaymentMethod;
-  planName: string;
-  orgId: string;
-  trialDays: number;
-}) {
-  const apiKey = Deno.env.get('ASAAS_API_KEY');
-  const baseUrl = Deno.env.get('ASAAS_BASE_URL') || 'https://sandbox.asaas.com/api/v3';
-  if (!apiKey) {
-    return {
-      configured: false,
-      message: 'Provedor Asaas aguardando configuração do secret ASAAS_API_KEY no servidor. Assinatura registrada em teste gratuito.'
-    };
-  }
-
-  const billingType = params.paymentMethod === 'credit_card' ? 'CREDIT_CARD' : params.paymentMethod === 'boleto' ? 'BOLETO' : 'PIX';
-  const nextDue = new Date(Date.now() + Math.max(0, params.trialDays) * 86400000).toISOString().slice(0, 10);
-
-  const custRes = await fetch(`${baseUrl}/customers`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', access_token: apiKey },
-    body: JSON.stringify({ name: params.orgName, email: params.email, externalReference: params.orgId })
-  });
-  const cust = await custRes.json();
-  if (!custRes.ok || !cust?.id) {
-    throw new Error('Falha ao criar cliente no gateway de pagamento.');
-  }
-
-  const subRes = await fetch(`${baseUrl}/subscriptions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', access_token: apiKey },
-    body: JSON.stringify({
-      customer: cust.id,
-      billingType,
-      value: Number((params.amountCents / 100).toFixed(2)),
-      nextDueDate: nextDue,
-      cycle: params.cycle === 'annual' ? 'YEARLY' : 'MONTHLY',
-      description: `CalcuLar — Plano ${params.planName}`,
-      externalReference: params.orgId
-    })
-  });
-  const sub = await subRes.json();
-  if (!subRes.ok || !sub?.id) {
-    throw new Error('Falha ao criar assinatura recorrente no gateway.');
-  }
-
-  return {
-    configured: true,
-    providerCustomerId: String(cust.id),
-    providerSubscriptionId: String(sub.id),
-    checkoutUrl: sub.invoiceUrl || null,
-    message: 'Assinatura criada com sucesso no provedor.'
-  };
-}
+import {
+  getMpConfig,
+  roundBrlFromCents,
+  createMpPreapprovalSubscription,
+  createMpCheckoutPreference,
+  getMpPreapproval,
+  updateMpPreapproval
+} from '../_shared/billing-adapters/mercadopago.ts';
+import { corsHeaders, jsonResponse, enqueuePlatformEmail } from '../_shared/platform-auth.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (req.method !== 'POST') return json({ error: 'Método não permitido' }, 405);
+  if (req.method !== 'POST') return jsonResponse({ error: 'Método não permitido.' }, 405);
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -88,16 +28,16 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const authHeader = req.headers.get('Authorization') || '';
 
-    const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } }
+    });
     const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData?.user) return json({ error: 'Não autenticado.' }, 401);
+    if (userErr || !userData?.user) return jsonResponse({ error: 'Não autenticado.' }, 401);
 
-    const body = await req.json();
-    const orgId = String(body.organization_id || '');
-    const planCode = String(body.plan_code || '');
-    const billingCycle: BillingCycle = body.billing_cycle === 'annual' ? 'annual' : 'monthly';
-    const paymentMethod: BillingPaymentMethod = ['credit_card', 'pix', 'boleto'].includes(body.payment_method) ? body.payment_method : 'pix';
-    const provider: BillingProvider = ['asaas', 'stripe', 'mercadopago', 'pagarme'].includes(body.provider) ? body.provider : 'asaas';
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || 'subscribe').trim();
+    const orgId = String(body.organization_id || '').trim();
+    if (!orgId) return jsonResponse({ error: 'organization_id obrigatório.' }, 400);
 
     const admin = createClient(supabaseUrl, serviceRoleKey);
 
@@ -110,60 +50,290 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (!membership || !['owner', 'admin'].includes(membership.role)) {
-      return json({ error: 'Somente proprietário ou administrador pode gerenciar a assinatura.' }, 403);
+      return jsonResponse({ error: 'Somente proprietário ou administrador da empresa pode gerenciar a assinatura.' }, 403);
     }
 
-    const { data: plan } = await admin.from('subscription_plans').select('*').eq('code', planCode).maybeSingle();
-    if (!plan) return json({ error: 'Plano não encontrado.' }, 404);
-    if (plan.contact_only) return json({ error: 'O plano Master é contratado diretamente com a equipe comercial.' }, 400);
+    const mpCfg = getMpConfig();
+    const nowIso = new Date().toISOString();
 
-    const { data: org } = await admin.from('organizations').select('name').eq('id', orgId).maybeSingle();
-    const amountCents = Number(billingCycle === 'annual' ? plan.annual_price_cents : plan.monthly_price_cents) || 0;
+    // Ação: salvar dados fiscais (preparação NFS-e)
+    if (action === 'save_billing_profile') {
+      const legalName = String(body.legal_name || '').trim();
+      const taxId = String(body.tax_id || '').replace(/\D/g, '');
+      const billingEmail = String(body.billing_email || userData.user.email || '').trim().toLowerCase();
+      if (legalName.length < 2) return jsonResponse({ error: 'Informe a razão social ou nome completo.' }, 400);
+      if (![11, 14].includes(taxId.length)) return jsonResponse({ error: 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.' }, 400);
 
-    let gatewayRes: { configured: boolean; providerCustomerId?: string; providerSubscriptionId?: string; checkoutUrl?: string | null; message: string } = {
-      configured: false,
-      message: `Adaptador ${provider} pronto no servidor; configure o secret do provedor para ativar cobrança real.`
-    };
+      const { data: profile, error: profErr } = await admin
+        .from('organization_billing_profiles')
+        .upsert({
+          organization_id: orgId,
+          legal_name: legalName,
+          tax_id: taxId,
+          municipal_registration: body.municipal_registration ? String(body.municipal_registration).trim() : null,
+          state_registration: body.state_registration ? String(body.state_registration).trim() : null,
+          billing_email: billingEmail,
+          fiscal_address: body.fiscal_address ? String(body.fiscal_address).trim() : null,
+          fiscal_city: body.fiscal_city ? String(body.fiscal_city).trim() : null,
+          fiscal_uf: body.fiscal_uf ? String(body.fiscal_uf).trim().toUpperCase().slice(0, 2) : null,
+          fiscal_zip_code: body.fiscal_zip_code ? String(body.fiscal_zip_code).trim() : null,
+          auto_issue_nf: body.auto_issue_nf !== false,
+          updated_by: userData.user.id
+        }, { onConflict: 'organization_id' })
+        .select()
+        .single();
 
-    if (provider === 'asaas' && amountCents > 0) {
-      gatewayRes = await createAsaasSubscription({
-        orgName: org?.name || 'Empresa CalcuLar',
-        email: userData.user.email || '',
-        amountCents,
-        cycle: billingCycle,
-        paymentMethod,
-        planName: plan.name,
-        orgId,
-        trialDays: Number(plan.trial_days ?? 3)
+      if (profErr) return jsonResponse({ error: profErr.message }, 400);
+      return jsonResponse({ ok: true, profile });
+    }
+
+    // Busca assinatura atual
+    const { data: curSub } = await admin
+      .from('organization_subscriptions')
+      .select('*')
+      .eq('organization_id', orgId)
+      .maybeSingle();
+
+    // Ação: consultar situação real no Mercado Pago
+    if (action === 'get_status') {
+      let mpStatus = null;
+      if (mpCfg.configured && curSub?.mp_preapproval_id) {
+        try {
+          const mpData = await getMpPreapproval(mpCfg, curSub.mp_preapproval_id);
+          mpStatus = {
+            id: mpData.id,
+            status: mpData.status,
+            semaphore: mpData.summarized?.semaphore || null,
+            next_payment_date: mpData.next_payment_date || null
+          };
+        } catch (e) {
+          mpStatus = { error: e instanceof Error ? e.message : 'Falha ao consultar Mercado Pago.' };
+        }
+      }
+      return jsonResponse({
+        ok: true,
+        mp_environment: mpCfg.environment,
+        configured: mpCfg.configured,
+        subscription: curSub,
+        mercadopago: mpStatus
       });
     }
 
-    const now = Date.now();
-    const trialEnds = new Date(now + Math.max(0, Number(plan.trial_days ?? 3)) * 86400000).toISOString();
+    // Ação: cancelar ao fim do ciclo já pago
+    if (action === 'cancel') {
+      if (!curSub) return jsonResponse({ error: 'Assinatura não encontrada.' }, 404);
+      if (mpCfg.configured && curSub.mp_preapproval_id) {
+        await updateMpPreapproval(mpCfg, curSub.mp_preapproval_id, { status: 'cancelled' });
+      }
+      await admin.from('organization_subscriptions').update({
+        cancel_at_period_end: true,
+        canceled_at: nowIso,
+        updated_by: userData.user.id
+      }).eq('organization_id', orgId);
 
-    await admin.from('organization_subscriptions').upsert({
+      await admin.from('subscription_plan_changes').insert({
+        organization_id: orgId,
+        subscription_id: curSub.id,
+        from_plan_code: curSub.plan_code,
+        to_plan_code: curSub.plan_code,
+        from_cycle: curSub.billing_cycle,
+        to_cycle: curSub.billing_cycle,
+        change_type: 'cancel',
+        changed_by: userData.user.id,
+        reason: String(body.reason || 'Cancelamento solicitado pelo cliente (mantém acesso até o fim do período pago).')
+      });
+
+      if (userData.user.email) {
+        await enqueuePlatformEmail(admin, {
+          organizationId: orgId,
+          recipientEmail: userData.user.email,
+          templateKey: 'subscription_canceled',
+          subject: 'CalcuLar — Cancelamento de assinatura agendado',
+          bodyPreview: `Seu cancelamento foi agendado. Seu acesso e dados permanecem disponíveis até ${curSub.current_period_end}.`
+        });
+      }
+
+      return jsonResponse({
+        ok: true,
+        mp_environment: mpCfg.environment,
+        message: 'Cancelamento agendado. Seu acesso permanece ativo até o fim do período já pago.'
+      });
+    }
+
+    // Ação: pausar ou reativar assinatura
+    if (action === 'pause' || action === 'reactivate') {
+      if (!curSub) return jsonResponse({ error: 'Assinatura não encontrada.' }, 404);
+      const targetMpStatus = action === 'pause' ? 'paused' : 'authorized';
+      if (mpCfg.configured && curSub.mp_preapproval_id) {
+        await updateMpPreapproval(mpCfg, curSub.mp_preapproval_id, { status: targetMpStatus });
+      }
+      await admin.from('organization_subscriptions').update({
+        cancel_at_period_end: false,
+        canceled_at: null,
+        status: action === 'pause' ? 'read_only' : 'active',
+        updated_by: userData.user.id
+      }).eq('organization_id', orgId);
+
+      await admin.from('subscription_plan_changes').insert({
+        organization_id: orgId,
+        subscription_id: curSub.id,
+        from_plan_code: curSub.plan_code,
+        to_plan_code: curSub.plan_code,
+        change_type: action === 'pause' ? 'suspend' : 'reactivate',
+        changed_by: userData.user.id,
+        reason: action === 'pause' ? 'Pausa solicitada pelo cliente.' : 'Renovação reativada pelo cliente.'
+      });
+
+      return jsonResponse({
+        ok: true,
+        mp_environment: mpCfg.environment,
+        message: action === 'pause' ? 'Assinatura pausada.' : 'Assinatura reativada.'
+      });
+    }
+
+    // Ações: subscribe ou change_plan
+    const planCode = String(body.plan_code || curSub?.plan_code || '').trim();
+    const billingCycle: BillingCycle = body.billing_cycle === 'annual' ? 'annual' : 'monthly';
+    const paymentMethod: BillingPaymentMethod = ['credit_card', 'pix', 'boleto'].includes(body.payment_method)
+      ? body.payment_method
+      : 'credit_card';
+    const provider: BillingProvider = ['mercadopago', 'asaas', 'stripe', 'pagarme'].includes(body.provider)
+      ? body.provider
+      : 'mercadopago';
+
+    const { data: plan } = await admin.from('subscription_plans').select('*').eq('code', planCode).maybeSingle();
+    if (!plan) return jsonResponse({ error: 'Plano não encontrado.' }, 404);
+    if (plan.contact_only) return jsonResponse({ error: 'O plano Master é contratado diretamente com a equipe comercial.' }, 400);
+
+    const { data: org } = await admin.from('organizations').select('name').eq('id', orgId).maybeSingle();
+    const amountCents = Number(billingCycle === 'annual' ? plan.annual_price_cents : plan.monthly_price_cents) || 0;
+    const payerEmail = String(body.payer_email || userData.user.email || '').trim().toLowerCase();
+
+    let checkoutUrl: string | null = null;
+    let mpPreapprovalId: string | null = curSub?.mp_preapproval_id || null;
+    let mpPreferenceId: string | null = null;
+    let message = '';
+
+    // Troca de plano imediata em assinatura de cartão existente no Mercado Pago
+    if (action === 'change_plan' && mpCfg.configured && mpPreapprovalId && paymentMethod === 'credit_card' && amountCents > 0) {
+      await updateMpPreapproval(mpCfg, mpPreapprovalId, {
+        reason: `CalcuLar · Plano ${plan.name} (${billingCycle === 'annual' ? 'Anual' : 'Mensal'})`,
+        auto_recurring: {
+          transaction_amount: roundBrlFromCents(amountCents),
+          currency_id: 'BRL'
+        }
+      });
+      message = `Plano alterado imediatamente para ${plan.name} no Mercado Pago (${mpCfg.environment.toUpperCase()}).`;
+    } else if (provider === 'mercadopago' && mpCfg.configured && amountCents > 0) {
+      const webhookUrl = `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/billing-webhook?provider=mercadopago`;
+
+      if (paymentMethod === 'credit_card') {
+        // Assinatura recorrente hospedada (Cartão de crédito)
+        const mpSub = await createMpPreapprovalSubscription(mpCfg, {
+          organizationId: orgId,
+          organizationName: org?.name || 'Empresa CalcuLar',
+          payerEmail,
+          planCode: plan.code,
+          planName: plan.name,
+          cycle: billingCycle,
+          amountCents,
+          trialDays: curSub ? 0 : Number(plan.trial_days ?? 3)
+        });
+        mpPreapprovalId = mpSub.preapprovalId;
+        checkoutUrl = mpSub.checkoutUrl || null;
+        message = `Checkout recorrente de cartão criado no Mercado Pago (${mpCfg.environment.toUpperCase()}).`;
+      } else {
+        // Pix ou Boleto -> Checkout Pro hospedado (renovação periódica por ciclo)
+        const mpPref = await createMpCheckoutPreference(mpCfg, {
+          organizationId: orgId,
+          organizationName: org?.name || 'Empresa CalcuLar',
+          payerEmail,
+          planCode: plan.code,
+          planName: plan.name,
+          cycle: billingCycle,
+          paymentMethod,
+          amountCents,
+          notificationUrl: webhookUrl
+        });
+        mpPreferenceId = mpPref.preferenceId;
+        checkoutUrl = mpPref.checkoutUrl || null;
+        message = `Checkout Pro (${paymentMethod.toUpperCase()}) criado no Mercado Pago (${mpCfg.environment.toUpperCase()}).`;
+      }
+    } else if (amountCents <= 0) {
+      message = 'Preço do plano ainda não foi definido no Painel Master. Assinatura registrada em teste gratuito.';
+    } else {
+      message = `Mercado Pago (${mpCfg.environment.toUpperCase()}) aguardando cadastro do secret MP_${mpCfg.environment === 'production' ? 'PROD' : 'SANDBOX'}_ACCESS_TOKEN no Supabase.`;
+    }
+
+    const trialDays = curSub ? 0 : Number(plan.trial_days ?? 3);
+    const trialEnds = trialDays > 0
+      ? new Date(Date.now() + trialDays * 86400000).toISOString()
+      : (curSub?.trial_ends_at || null);
+    const periodEnd = curSub?.current_period_end || (trialEnds || new Date(Date.now() + (billingCycle === 'annual' ? 365 : 30) * 86400000).toISOString());
+
+    const nextStatus = action === 'change_plan' && curSub?.status === 'active'
+      ? 'active'
+      : (curSub?.status || (trialDays > 0 ? 'trialing' : 'active'));
+
+    const { data: savedSub } = await admin.from('organization_subscriptions').upsert({
       organization_id: orgId,
       plan_code: plan.code,
       billing_cycle: billingCycle,
-      status: Number(plan.trial_days ?? 3) > 0 ? 'trialing' : 'active',
+      status: nextStatus,
       payment_method: paymentMethod,
       provider,
-      provider_customer_id: gatewayRes.providerCustomerId || null,
-      provider_subscription_id: gatewayRes.providerSubscriptionId || null,
+      mp_environment: mpCfg.environment,
+      mp_preapproval_id: mpPreapprovalId,
+      mp_preference_id: mpPreferenceId,
+      mp_payer_email: payerEmail,
+      provider_subscription_id: mpPreapprovalId || mpPreferenceId || curSub?.provider_subscription_id || null,
       trial_ends_at: trialEnds,
-      current_period_start: new Date(now).toISOString(),
-      current_period_end: trialEnds,
+      current_period_start: curSub?.current_period_start || nowIso,
+      current_period_end: periodEnd,
       cancel_at_period_end: false,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'organization_id' });
+      updated_by: userData.user.id,
+      updated_at: nowIso
+    }, { onConflict: 'organization_id' }).select().single();
 
-    return json({
+    // Registra histórico de mudança de plano
+    const orderMap: Record<string, number> = { corretor: 1, empresas: 2, master: 3 };
+    let changeType = 'initial';
+    if (curSub) {
+      if (curSub.plan_code !== plan.code) {
+        changeType = (orderMap[plan.code] || 2) > (orderMap[curSub.plan_code] || 1) ? 'upgrade' : 'downgrade';
+      } else if (curSub.billing_cycle !== billingCycle) {
+        changeType = 'cycle_change';
+      }
+    }
+
+    await admin.from('subscription_plan_changes').insert({
+      organization_id: orgId,
+      subscription_id: savedSub?.id || curSub?.id || null,
+      from_plan_code: curSub?.plan_code || null,
+      to_plan_code: plan.code,
+      from_cycle: curSub?.billing_cycle || null,
+      to_cycle: billingCycle,
+      change_type: changeType,
+      changed_by: userData.user.id,
+      reason: action === 'change_plan' ? 'Troca de plano imediata pelo cliente.' : 'Início de assinatura / checkout Mercado Pago.',
+      metadata_json: {
+        provider,
+        mp_environment: mpCfg.environment,
+        payment_method: paymentMethod,
+        mp_preapproval_id: mpPreapprovalId,
+        mp_preference_id: mpPreferenceId
+      }
+    });
+
+    return jsonResponse({
       ok: true,
-      configured: gatewayRes.configured,
-      checkout_url: gatewayRes.checkoutUrl || null,
-      message: gatewayRes.message
+      mp_environment: mpCfg.environment,
+      configured: mpCfg.configured,
+      checkout_url: checkoutUrl,
+      subscription_id: savedSub?.id || null,
+      message
     });
   } catch (err) {
-    return json({ error: err instanceof Error ? err.message : 'Erro interno no checkout.' }, 500);
+    return jsonResponse({ error: err instanceof Error ? err.message : 'Erro interno no checkout.' }, 500);
   }
 });

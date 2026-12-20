@@ -1721,9 +1721,11 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap"
     media="print" onload="this.media='all'">
   <link rel="stylesheet" href="./design-system.css">
+  <link rel="stylesheet" href="./master-panel.css">
   <script src="./ui-theme-auth.js" defer></script>
   <script src="./ui-shell.js" defer></script>
   <script src="./billing-plans.js"></script>
+  <script src="./master-panel.js" defer></script>
 </head>
 
 <body>
@@ -1863,6 +1865,14 @@
             perfil</button><button data-view="crmIntegrations"><span class="ico">🔗</span>Integrações</button><button
             data-view="settings"><span class="ico">⚙</span>Configurações</button><button data-view="plans"><span
               class="ico">▣</span>Planos CalcuLar</button>
+        </nav>
+      </div>
+      <div class="navgroup hidden" id="masterNavGroup"><label>Master · Plataforma</label>
+        <nav class="nav">
+          <button data-view="masterOverview"><span class="ico">◈</span>Visão Geral Master</button>
+          <button data-view="masterOrgs"><span class="ico">🏢</span>Empresas e Assinaturas</button>
+          <button data-view="masterAccess"><span class="ico">🛡</span>Acessos (Logins)</button>
+          <button data-view="masterBilling"><span class="ico">💳</span>Planos, MP e Auditoria</button>
         </nav>
       </div>
       <div class="sidebar-foot"><span id="userLabel"></span><br><button id="signOut">Sair da conta</button></div>
@@ -3577,6 +3587,11 @@
             disponíveis para seus administradores. A cobrança automática continua dependendo da configuração de um
             provedor de pagamentos.</div>
         </section>
+
+        <section class="view hidden" id="masterOverviewView"></section>
+        <section class="view hidden" id="masterOrgsView"></section>
+        <section class="view hidden" id="masterAccessView"></section>
+        <section class="view hidden" id="masterBillingView"></section>
       </div>
     </main>
   </div>
@@ -6428,6 +6443,7 @@ ______________________________________________
           if (!d || !d.access_token) throw Error('Não foi possível autenticar. Confira e-mail e senha.');
           setSession(d);
           try { sessionStorage.setItem('calcular_authenticated', '1'); } catch { }
+          window.__CALCULAR_MASTER__?.logAuthAccessEvent?.({ result: 'success', email: emailInput, auth_method: 'password' });
           await boot();
           return;
         } else if (authMode === 'signup') {
@@ -6458,7 +6474,13 @@ ______________________________________________
           await boot();
         }
         ds?.clearAttempts?.();
-      } catch (e) { ds?.recordFailedAttempt?.(); msg.textContent = ds?.sanitizeAuthError ? ds.sanitizeAuthError(e.message, authMode) : e.message } finally { if (btn && btn.dataset.prevText) { btn.disabled = false; btn.textContent = btn.dataset.prevText; } }
+      } catch (e) {
+        ds?.recordFailedAttempt?.();
+        if (authMode === 'email') {
+          window.__CALCULAR_MASTER__?.logAuthAccessEvent?.({ result: 'failure', email: ($('#email')?.value || '').trim().toLowerCase(), auth_method: 'password', failure_reason: 'credenciais_invalidas' });
+        }
+        msg.textContent = ds?.sanitizeAuthError ? ds.sanitizeAuthError(e.message, authMode) : e.message
+      } finally { if (btn && btn.dataset.prevText) { btn.disabled = false; btn.textContent = btn.dataset.prevText; } }
     }
     $('#authSubmit').onclick = authSubmit;
     if ($('#adminQuickBtn')) $('#adminQuickBtn').onclick = () => loginAsAdmin();
@@ -6547,6 +6569,7 @@ ______________________________________________
         $('#appShell').style.setProperty('--blue', org.brand_color || '#1468d4');
         $('#appShell').classList.remove('hidden');
         $('#authScreen').classList.add('hidden');
+        await window.__CALCULAR_MASTER__?.checkSuperAdminStatus?.();
         await refreshApp();
         return;
       }
@@ -6597,7 +6620,17 @@ ______________________________________________
         $('#appShell').style.setProperty('--blue', org.brand_color || '#1468d4');
         $('#appShell').classList.remove('hidden');
         $('#authScreen').classList.add('hidden');
+        await window.__CALCULAR_MASTER__?.checkSuperAdminStatus?.();
         await refreshApp();
+        const mpParams = new URLSearchParams(location.search);
+        const mpSt = mpParams.get('mp_status');
+        if (mpSt) {
+          if (mpSt === 'approved') toast('Pagamento aprovado no Mercado Pago! Sua assinatura será atualizada automaticamente.');
+          else if (mpSt === 'pending') toast('Pagamento pendente de confirmação no Mercado Pago (Pix/Boleto).');
+          else if (mpSt === 'failure') toast('Pagamento não concluído no Mercado Pago. Você pode tentar novamente em Planos CalcuLar.');
+          navigate('plans');
+          try { history.replaceState({}, '', location.pathname); } catch { }
+        }
       } catch (e) {
         showAuth();
         $('#authMsg').textContent = e.message;
@@ -9262,7 +9295,7 @@ ______________________________________________
       renderIndexStatus();
     }
     $$('[data-goto]').forEach(b => b.onclick = () => navigate(b.dataset.goto)); $$('[data-view]').forEach(b => b.onclick = () => navigate(b.dataset.view));
-    function navigate(view) { if (window.__CALCULAR_BILLING__ && !window.__CALCULAR_BILLING__.checkNavigationRestriction(view)) { view = 'plans'; } if (String(view).startsWith('finance') && !hasFinancialAccess()) { toast('Acesso restrito: somente proprietários, administradores ou perfil financeiro.'); view = 'dashboard'; } lastView = view; $$('.view').forEach(x => x.classList.add('hidden')); $('#' + view + 'View')?.classList.remove('hidden'); $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view)); $('#crumb').textContent = ({ dashboard: 'Visão geral', simulator: 'Simulador', units: 'Unidades e Vendas', reservations: 'Reservas e Interesses', contracts: 'Contratos', media: 'Mídias dos Empreendimentos', crm: 'CRM e Funil de Vendas', crmInbox: 'Conversas (WhatsApp / Direct)', customers: 'Clientes e leads', proposals: 'Propostas', financeReceivables: 'Financeiro / Contas a receber e Boletos', financePayables: 'Financeiro / Contas a pagar', financeCashflow: 'Financeiro / Contas a vencer e Fluxo', financeCostCenters: 'Financeiro / Centros de custo', financeFiscal: 'Financeiro / Fiscal e Contábil', financeSetup: 'Financeiro / Cadastros financeiros', rates: 'Taxas e métodos', developments: 'Empreendimentos', pricing: 'Preços e Regras Comerciais', branches: 'Filiais', team: 'Usuários e equipe', profile: 'Meu perfil', crmIntegrations: 'Configuração / Integrações (Meta, WhatsApp e IA)', settings: 'Configurações', plans: 'Planos CalcuLar' })[view] || view; if (view === 'simulator') { updateSimulatorFields(); populateSelects(); renderIndexStatus(); updateIndicesOnline(); if (window.__CALCULAR_MORTGAGE_AUTO__?.paint) window.__CALCULAR_MORTGAGE_AUTO__.paint(); } if (view === 'reservations') { paintReservations(); } if (view === 'contracts') { paintContractsModule(); } if (view === 'media') { paintMediaModule(); } if (view === 'crm' && window.__CALCULAR_CRM__?.paint) { window.__CALCULAR_CRM__.paint(); if (window.__CALCULAR_CRM_PHASE4__?.paint) window.__CALCULAR_CRM_PHASE4__.paint(); } if (view === 'crmIntegrations' && window.__CALCULAR_CRM_INTEGRATIONS__?.paint) { window.__CALCULAR_CRM_INTEGRATIONS__.paint(); if (window.__CALCULAR_AI_INTEGRATIONS__?.paint) window.__CALCULAR_AI_INTEGRATIONS__.paint(); } if (view === 'crmInbox' && window.__CALCULAR_CRM_INBOX__?.paint) { window.__CALCULAR_CRM_INBOX__.paint(); } if (view === 'rates' && window.__CALCULAR_MORTGAGE_ADMIN__?.paint) { window.__CALCULAR_MORTGAGE_ADMIN__.paint(); } if (view === 'plans' && window.__CALCULAR_BILLING__?.paint) { window.__CALCULAR_BILLING__.paint(); } if (String(view).startsWith('finance') && typeof paintFinanceModule === 'function') { paintFinanceModule(); } $('#sidebar')?.classList.remove('mobile-open') }
+    function navigate(view) { if (window.__CALCULAR_MASTER__?.isMasterView?.(view) && !window.__CALCULAR_MASTER__.canAccessMasterView()) { toast('Acesso negado: restrito ao super administrador da plataforma.'); view = 'dashboard'; } if (window.__CALCULAR_BILLING__ && !window.__CALCULAR_MASTER__?.isMasterView?.(view) && !window.__CALCULAR_BILLING__.checkNavigationRestriction(view)) { view = 'plans'; } if (String(view).startsWith('finance') && !hasFinancialAccess()) { toast('Acesso restrito: somente proprietários, administradores ou perfil financeiro.'); view = 'dashboard'; } lastView = view; $$('.view').forEach(x => x.classList.add('hidden')); $('#' + view + 'View')?.classList.remove('hidden'); $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view)); $('#crumb').textContent = ({ dashboard: 'Visão geral', simulator: 'Simulador', units: 'Unidades e Vendas', reservations: 'Reservas e Interesses', contracts: 'Contratos', media: 'Mídias dos Empreendimentos', crm: 'CRM e Funil de Vendas', crmInbox: 'Conversas (WhatsApp / Direct)', customers: 'Clientes e leads', proposals: 'Propostas', financeReceivables: 'Financeiro / Contas a receber e Boletos', financePayables: 'Financeiro / Contas a pagar', financeCashflow: 'Financeiro / Contas a vencer e Fluxo', financeCostCenters: 'Financeiro / Centros de custo', financeFiscal: 'Financeiro / Fiscal e Contábil', financeSetup: 'Financeiro / Cadastros financeiros', rates: 'Taxas e métodos', developments: 'Empreendimentos', pricing: 'Preços e Regras Comerciais', branches: 'Filiais', team: 'Usuários e equipe', profile: 'Meu perfil', crmIntegrations: 'Configuração / Integrações (Meta, WhatsApp e IA)', settings: 'Configurações', plans: 'Planos CalcuLar', masterOverview: 'Master / Visão Geral', masterOrgs: 'Master / Empresas e Assinaturas', masterAccess: 'Master / Acessos (Logins)', masterBilling: 'Master / Planos, Mercado Pago e Auditoria' })[view] || view; if (window.__CALCULAR_MASTER__?.isMasterView?.(view)) { window.__CALCULAR_MASTER__.paintView(view); } if (view === 'simulator') { updateSimulatorFields(); populateSelects(); renderIndexStatus(); updateIndicesOnline(); if (window.__CALCULAR_MORTGAGE_AUTO__?.paint) window.__CALCULAR_MORTGAGE_AUTO__.paint(); } if (view === 'reservations') { paintReservations(); } if (view === 'contracts') { paintContractsModule(); } if (view === 'media') { paintMediaModule(); } if (view === 'crm' && window.__CALCULAR_CRM__?.paint) { window.__CALCULAR_CRM__.paint(); if (window.__CALCULAR_CRM_PHASE4__?.paint) window.__CALCULAR_CRM_PHASE4__.paint(); } if (view === 'crmIntegrations' && window.__CALCULAR_CRM_INTEGRATIONS__?.paint) { window.__CALCULAR_CRM_INTEGRATIONS__.paint(); if (window.__CALCULAR_AI_INTEGRATIONS__?.paint) window.__CALCULAR_AI_INTEGRATIONS__.paint(); } if (view === 'crmInbox' && window.__CALCULAR_CRM_INBOX__?.paint) { window.__CALCULAR_CRM_INBOX__.paint(); } if (view === 'rates' && window.__CALCULAR_MORTGAGE_ADMIN__?.paint) { window.__CALCULAR_MORTGAGE_ADMIN__.paint(); } if (view === 'plans' && window.__CALCULAR_BILLING__?.paint) { window.__CALCULAR_BILLING__.paint(); } if (String(view).startsWith('finance') && typeof paintFinanceModule === 'function') { paintFinanceModule(); } $('#sidebar')?.classList.remove('mobile-open') }
     $('#mobileMenu').onclick = () => $('#sidebar')?.classList.toggle('mobile-open'); $('#orgSwitch').onclick = () => { };
     $('#productTabs').onclick = e => { const b = e.target.closest('[data-product]'); if (!b) return; product = b.dataset.product; $$('#productTabs button').forEach(x => x.classList.toggle('active', x === b)); updateSimulatorFields(); populateSelects() };
     if ($('#propertySubtypeTabs')) {
@@ -14732,6 +14765,7 @@ ______________________________________________
         supabaseConfig: cfg()
       }),
       rest, openModal, refreshView, toast, currency, esc, val, fmtDateBr, getBrasiliaDateIso,
+      updateSession: (s) => setSession(s),
       hasFinancialAccess, hasFinancialAdmin, isAdminSession, roundMoneyHalfUp,
       getStoredIndexRate, openNewReceivableModal, openReceiveQuickModal,
       computeAmortizationSchedule, getCurrentProduct: () => product,

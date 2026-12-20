@@ -28,6 +28,8 @@ const PUBLIC_ASSETS = [
   'ui-theme-auth.js',
   'ui-shell.js',
   'billing-plans.js',
+  'master-panel.css',
+  'master-panel.js',
   'xlsx.full.min.js',
   'finance-boletos.js',
   'finance-dimob.js',

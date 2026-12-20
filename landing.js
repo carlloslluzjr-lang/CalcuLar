@@ -206,16 +206,38 @@
 })();
 
 
-// Alternância Mensal / Anual na seção de Planos da Landing Page
+// Alternância Mensal / Anual na seção de Planos da Landing Page + leitura dinâmica de preços do banco
 (function () {
   const btns = document.querySelectorAll('[data-landing-cycle]');
   if (!btns.length) return;
   let cycle = 'mensal';
+  let loadedPlans = null;
+
+  function fmtCents(c) {
+    if (c === null || c === undefined || c === '') return null;
+    const n = Number(c) / 100;
+    if (!Number.isFinite(n)) return null;
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
+  }
 
   function syncCycle() {
     btns.forEach((b) => b.classList.toggle('active', b.dataset.landingCycle === cycle));
-    document.querySelectorAll('[data-cycle-label]').forEach((el) => {
-      el.textContent = cycle === 'anual' ? '/ano' : '/mês';
+    document.querySelectorAll('[data-plan-price]').forEach((el) => {
+      const code = el.dataset.planPrice;
+      const plan = Array.isArray(loadedPlans) ? loadedPlans.find((p) => p.code === code) : null;
+      const suffix = cycle === 'anual' ? '/ano' : '/mês';
+      if (plan) {
+        const cents = cycle === 'anual' ? plan.annual_price_cents : plan.monthly_price_cents;
+        const formatted = fmtCents(cents);
+        if (formatted) {
+          el.innerHTML = `${formatted} <small data-cycle-label>${suffix}</small>`;
+        } else {
+          el.innerHTML = `${plan.contact_only ? 'Sob consulta' : 'Valor a confirmar'} <small data-cycle-label>${suffix}</small>`;
+        }
+      } else {
+        const lbl = el.querySelector('[data-cycle-label]');
+        if (lbl) lbl.textContent = suffix;
+      }
     });
     document.querySelectorAll('[data-plan-cta]').forEach((a) => {
       const plan = a.dataset.planCta;
@@ -227,5 +249,21 @@
     cycle = b.dataset.landingCycle;
     syncCycle();
   }));
+
   syncCycle();
+
+  const cfg = window.CALCULAR_SUPABASE || {};
+  if (cfg.url && cfg.key) {
+    fetch(`${cfg.url.replace(/\/$/, '')}/rest/v1/subscription_plans?select=code,monthly_price_cents,annual_price_cents,contact_only&active=eq.true`, {
+      headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` }
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length) {
+          loadedPlans = rows;
+          syncCycle();
+        }
+      })
+      .catch(() => {});
+  }
 })();

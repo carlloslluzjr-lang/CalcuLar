@@ -16,9 +16,9 @@
   };
 
   const PAY_METHOD_LABELS = {
-    credit_card: 'Cartão de crédito (recorrente)',
-    pix: 'Pix (recorrente / mensal)',
-    boleto: 'Boleto bancário',
+    credit_card: 'Cartão de crédito (assinatura recorrente MP)',
+    pix: 'Pix (Checkout Pro MP — renovação periódica)',
+    boleto: 'Boleto bancário (Checkout Pro MP)',
     custom: 'Faturamento sob medida'
   };
 
@@ -59,15 +59,19 @@
 
   function computeDelinquencyStage(sub) {
     if (!sub) return { stage: 'ok', daysOverdue: 0 };
-    if (sub.status === 'restricted' || sub.status === 'canceled') return { stage: 'restricted', daysOverdue: sub.days_overdue_override || 10 };
-    if (sub.status === 'read_only') return { stage: 'read_only', daysOverdue: sub.days_overdue_override || 5 };
+    if (sub.suspended_at) return { stage: 'restricted', daysOverdue: 7 };
+    if (sub.courtesy_until && new Date(sub.courtesy_until).getTime() >= Date.now()) {
+      return { stage: 'ok', daysOverdue: 0 };
+    }
+    if (sub.status === 'restricted' || sub.status === 'canceled') return { stage: 'restricted', daysOverdue: sub.days_overdue_override || 7 };
+    if (sub.status === 'read_only') return { stage: 'read_only', daysOverdue: sub.days_overdue_override || 3 };
     if (sub.status !== 'past_due' || !sub.past_due_since) return { stage: 'ok', daysOverdue: 0 };
 
     const days = Math.max(0, Math.floor((Date.now() - new Date(sub.past_due_since).getTime()) / 86400000));
-    const pol = sub.delinquency_policy_json || { warning_days: 3, readonly_days: 7, restrict_days: 10 };
-    if (days >= (pol.restrict_days || 10)) return { stage: 'restricted', daysOverdue: days };
-    if (days >= (pol.readonly_days || 7)) return { stage: 'read_only', daysOverdue: days };
-    if (days >= 1) return { stage: 'grace_warning', daysOverdue: days };
+    const pol = sub.delinquency_policy_json || { warning_days: 1, readonly_days: 3, restrict_days: 7 };
+    if (days >= (pol.restrict_days ?? 7)) return { stage: 'restricted', daysOverdue: days };
+    if (days >= (pol.readonly_days ?? 3)) return { stage: 'read_only', daysOverdue: days };
+    if (days >= (pol.warning_days ?? 1)) return { stage: 'grace_warning', daysOverdue: days };
     return { stage: 'ok', daysOverdue: 0 };
   }
 
@@ -159,15 +163,16 @@
           plan_code: reqPlan,
           billing_cycle: reqCycle,
           status: 'trialing',
-          payment_method: 'pix',
-          provider: 'asaas',
+          payment_method: 'credit_card',
+          provider: 'mercadopago',
+          mp_environment: 'sandbox',
           trial_ends_at: in3Days,
           current_period_start: new Date(now).toISOString(),
           current_period_end: in3Days,
           cancel_at_period_end: false,
           canceled_at: null,
           past_due_since: null,
-          delinquency_policy_json: { warning_days: 3, readonly_days: 7, restrict_days: 10 },
+          delinquency_policy_json: { warning_days: 1, readonly_days: 3, restrict_days: 7 },
           created_at: new Date(now).toISOString()
         }
       ],
@@ -238,7 +243,8 @@
     if (urlPath === 'subscription_plans') {
       const arr = ensureArr('subscription_plans');
       if (method === 'GET') return [...arr].sort((a, b) => Number(a.display_order || 1) - Number(b.display_order || 1));
-      if (!['owner', 'admin'].includes(role)) throw new Error('Somente proprietário ou administrador pode editar planos.');
+      const isSuper = Boolean(window.__CALCULAR_MASTER__?.getAdminStatus?.()?.is_super_admin);
+      if (!isSuper) throw new Error('Somente o super administrador da plataforma pode editar planos.');
       if (method === 'PATCH') {
         const id = getParam('id');
         const idx = arr.findIndex((x) => String(x.id) === String(id) || String(x.code) === String(getParam('code')));
@@ -290,12 +296,12 @@
     if (urlPath === 'rpc/billing_simulate_webhook' && method === 'POST') {
       if (!['owner', 'admin'].includes(role)) throw new Error('Acesso restrito a administradores.');
       const events = ensureArr('billing_webhook_events');
-      const provider = body.provider || 'asaas';
+      const provider = body.provider || 'mercadopago';
       const eventId = body.event_id || `evt_${Date.now()}`;
       const eventType = body.event_type || 'PAYMENT_CONFIRMED';
 
       if (body.signature_valid === false) {
-        throw new Error('Assinatura do webhook inválida (401 rejeitado).');
+        throw new Error('Assinatura HMAC-SHA256 do webhook Mercado Pago inválida (401 rejeitado).');
       }
       const existing = events.find((e) => e.provider === provider && e.event_id === eventId);
       if (existing) {
@@ -337,7 +343,41 @@
       } else if (eventType === 'PAYMENT_OVERDUE') {
         const overdueDays = Math.max(1, Number(body.overdue_days || 2));
         sub.past_due_since = new Date(Date.now() - overdueDays * 86400000).toISOString();
-        sub.status = overdueDays >= 10 ? 'restricted' : overdueDays >= 4 ? 'read_only' : 'past_due';
+        sub.status = overdueDays >= 7 ? 'restricted' : overdueDays >= 3 ? 'read_only' : 'past_due';
+      } else if (eventType === 'PAYMENT_PENDING') {
+        invs.unshift({
+          id: `inv-${Date.now()}`,
+          organization_id: orgId,
+          subscription_id: sub.id,
+          plan_code: sub.plan_code,
+          billing_cycle: sub.billing_cycle,
+          amount_cents: Number(body.amount_cents || 0),
+          payment_method: body.payment_method || 'pix',
+          status: 'pending',
+          due_date: nowIso.slice(0, 10),
+          paid_at: null,
+          provider,
+          nf_status: 'not_required',
+          provider_invoice_id: eventId
+        });
+      } else if (eventType === 'PAYMENT_REFUNDED') {
+        sub.status = 'past_due';
+        sub.past_due_since = nowIso;
+        invs.unshift({
+          id: `inv-${Date.now()}`,
+          organization_id: orgId,
+          subscription_id: sub.id,
+          plan_code: sub.plan_code,
+          billing_cycle: sub.billing_cycle,
+          amount_cents: Number(body.amount_cents || 0),
+          payment_method: body.payment_method || sub.payment_method || 'credit_card',
+          status: 'refunded',
+          due_date: nowIso.slice(0, 10),
+          paid_at: null,
+          provider,
+          nf_status: 'canceled',
+          provider_invoice_id: eventId
+        });
       } else if (eventType === 'SUBSCRIPTION_CANCELED') {
         sub.cancel_at_period_end = true;
         sub.canceled_at = nowIso;
@@ -401,7 +441,7 @@
     } else if (del.stage === 'grace_warning') {
       banner.className = 'ds-billing-banner warn';
       banner.innerHTML = `
-        <div><strong>Aviso de pagamento (${del.daysOverdue} dia(s) em atraso):</strong> regularize sua fatura para evitar entrada em modo somente leitura após o 4º dia.</div>
+        <div><strong>Aviso de pagamento (${del.daysOverdue} dia(s) em atraso):</strong> regularize sua fatura para evitar entrada em modo somente leitura no 3º dia e bloqueio no 7º dia.</div>
         <button type="button" class="btn small" data-goto-plans>Ir para Planos</button>
       `;
     } else if (sub.cancel_at_period_end) {
@@ -497,19 +537,21 @@
           <div class="section-head">
             <div>
               <h2>Plano atual: ${esc(currentPlan?.name || sub.plan_code)}</h2>
-              <p>Ciclo ${sub.billing_cycle === 'annual' ? 'Anual' : 'Mensal'} · Gateway ${esc((sub.provider || 'asaas').toUpperCase())}</p>
+              <p>Ciclo ${sub.billing_cycle === 'annual' ? 'Anual' : 'Mensal'} · Gateway ${esc((sub.provider || 'mercadopago').toUpperCase())} (${esc((sub.mp_environment || 'sandbox').toUpperCase())})</p>
             </div>
             <span class="tag ${statusMeta.cls}">${esc(statusMeta.label)}</span>
           </div>
           <div style="display:grid;gap:8px;font-size:13px;color:var(--ds-ink-2);margin-bottom:16px">
             <div><b>Renovação / fim do ciclo:</b> ${fmtBrDate(sub.current_period_end)}</div>
-            <div><b>Forma de pagamento:</b> ${esc(PAY_METHOD_LABELS[sub.payment_method] || 'A definir no checkout')}</div>
-            <div><b>Teste gratuito:</b> ${currentPlan?.trial_days ?? 3} dias</div>
-            <div><b>Política de inadimplência:</b> 1–3d aviso · 4–7d somente leitura · 10d+ restrito (sem perda de dados)</div>
+            <div><b>Forma de pagamento:</b> ${esc(PAY_METHOD_LABELS[sub.payment_method] || 'A definir no checkout Mercado Pago')}</div>
+            <div><b>Teste gratuito:</b> ${currentPlan?.trial_days ?? 3} dias (sem cartão na entrada)</div>
+            <div><b>Política de inadimplência:</b> 1–2d aviso · 3–6d somente leitura · 7d+ bloqueio (sem perda de dados)</div>
+            <div><b>Troca e cancelamento:</b> troca imediata · cancelamento mantém acesso até o fim do período já pago</div>
           </div>
           ${isAdmin ? `
             <div class="actions">
-              <button type="button" class="btn primary small" id="btnPlanCheckoutCurrent">${del.stage !== 'ok' ? 'Regularizar assinatura' : 'Alterar pagamento / pagar'}</button>
+              <button type="button" class="btn primary small" id="btnPlanCheckoutCurrent">${del.stage !== 'ok' ? 'Regularizar no Mercado Pago' : 'Pagar / atualizar pagamento'}</button>
+              <button type="button" class="btn small" id="btnBillingProfileNf">Dados fiscais (NFS-e)</button>
               ${!sub.cancel_at_period_end ? `<button type="button" class="btn small danger" id="btnCancelSub">Cancelar ao fim do ciclo</button>` : `<button type="button" class="btn small" id="btnReactivateSub">Reativar renovação</button>`}
             </div>
           ` : '<div class="mini">Somente proprietário ou administrador altera a assinatura.</div>'}
@@ -557,7 +599,6 @@
                   <div style="display:flex;gap:5px;align-items:center">
                     ${p.is_featured ? '<span class="tag blue">Mais indicado</span>' : ''}
                     ${isCur ? '<span class="tag">Atual</span>' : ''}
-                    ${isAdmin ? `<button type="button" class="btn small" data-edit-plan-cfg="${esc(p.id)}">Editar</button>` : ''}
                   </div>
                 </div>
                 <p>${esc(p.audience)}</p>
@@ -587,7 +628,7 @@
         </div>
         <div class="tablewrap">
           <table class="table">
-            <thead><tr><th>Vencimento</th><th>Plano / Ciclo</th><th>Forma</th><th>Valor</th><th>Situação</th></tr></thead>
+            <thead><tr><th>Vencimento</th><th>Plano / Ciclo</th><th>Forma</th><th>Valor</th><th>Situação</th><th>Nota Fiscal</th></tr></thead>
             <tbody>
               ${invoices.length ? invoices.map((inv) => `
                 <tr>
@@ -595,9 +636,10 @@
                   <td><b>${esc(inv.plan_code)}</b> · ${inv.billing_cycle === 'annual' ? 'Anual' : 'Mensal'}</td>
                   <td>${esc(PAY_METHOD_LABELS[inv.payment_method] || inv.payment_method)}</td>
                   <td class="ds-tabular">${fmtCents(inv.amount_cents) || 'Sob consulta'}</td>
-                  <td><span class="tag ${inv.status === 'paid' ? '' : inv.status === 'overdue' ? 'red' : 'amber'}">${esc(inv.status)}</span></td>
+                  <td><span class="tag ${inv.status === 'paid' ? '' : inv.status === 'overdue' || inv.status === 'refunded' ? 'red' : 'amber'}">${esc(inv.status)}</span></td>
+                  <td>${inv.nf_url ? `<a href="${esc(inv.nf_url)}" target="_blank" rel="noopener">${esc(inv.nf_number || 'Ver NF')}</a>` : esc(inv.nf_number || inv.nf_status || 'pending')}</td>
                 </tr>
-              `).join('') : '<tr><td colspan="5" class="empty">Nenhuma fatura gerada ainda neste período de teste gratuito.</td></tr>'}
+              `).join('') : '<tr><td colspan="6" class="empty">Nenhuma fatura gerada ainda neste período de teste gratuito.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -608,15 +650,18 @@
         <div class="card cardpad" style="border-style:dashed">
           <div class="section-head">
             <div>
-              <h2>🧪 Simulador Local de Cobrança, Webhooks e Inadimplência (Somente localhost)</h2>
-              <p>Teste a régua gradual de inadimplência e webhooks idempotentes sem realizar cobranças reais.</p>
+              <h2>🧪 Simulador Local Mercado Pago Sandbox (Somente localhost)</h2>
+              <p>Teste todos os fluxos de pagamento, webhooks (assinatura/idempotência) e régua 3d leitura / 7d bloqueio sem cobranças reais.</p>
             </div>
           </div>
           <div class="actions">
-            <button type="button" class="btn small" id="btnSimWhPaid">✔ Simular pagamento confirmado</button>
-            <button type="button" class="btn small" id="btnSimWh2d">⚠ Simular 2d atraso (Aviso)</button>
-            <button type="button" class="btn small" id="btnSimWh5d">🔒 Simular 5d atraso (Somente leitura)</button>
-            <button type="button" class="btn small danger" id="btnSimWh12d">⛔ Simular 12d atraso (Restrito)</button>
+            <button type="button" class="btn small" id="btnSimWhPaid">✔ Pagamento aprovado</button>
+            <button type="button" class="btn small" id="btnSimWhPending">⏳ Pendente (Pix/Boleto)</button>
+            <button type="button" class="btn small" id="btnSimWh2d">⚠ 2d atraso (Aviso)</button>
+            <button type="button" class="btn small" id="btnSimWh4d">🔒 3d+ atraso (Somente leitura)</button>
+            <button type="button" class="btn small danger" id="btnSimWh8d">⛔ 7d+ atraso (Bloqueio)</button>
+            <button type="button" class="btn small danger" id="btnSimWhRefund">↩ Estorno MP</button>
+            <button type="button" class="btn small" id="btnSimWhBadSig">🛡 Assinatura inválida (401)</button>
           </div>
         </div>
       ` : ''}
@@ -642,34 +687,52 @@
     });
 
     document.getElementById('btnPlanCheckoutCurrent')?.addEventListener('click', () => openCheckoutModal(currentPlan, sub.billing_cycle || selectedCycle));
+    document.getElementById('btnBillingProfileNf')?.addEventListener('click', () => openBillingProfileModal());
     document.getElementById('btnCancelSub')?.addEventListener('click', async () => {
       if (!confirm('Agendar cancelamento ao fim do período atual? Seu acesso e dados permanecem disponíveis até a data de encerramento.')) return;
-      await B.rest(`organization_subscriptions?organization_id=eq.${encodeURIComponent(ctx.org.id)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ cancel_at_period_end: true, canceled_at: new Date().toISOString() })
-      });
+      if (!B.isAdminSession()) {
+        const res = await B.callEdgeFunction('billing-checkout-gateway', { action: 'cancel', organization_id: ctx.org.id });
+        B.toast(res.message || 'Cancelamento agendado.');
+      } else {
+        await B.rest(`organization_subscriptions?organization_id=eq.${encodeURIComponent(ctx.org.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ cancel_at_period_end: true, canceled_at: new Date().toISOString() })
+        });
+        B.toast('Cancelamento agendado para o fim do ciclo atual.');
+      }
       await B.refreshView();
-      B.toast('Cancelamento agendado para o fim do ciclo atual.');
     });
     document.getElementById('btnReactivateSub')?.addEventListener('click', async () => {
-      await B.rest(`organization_subscriptions?organization_id=eq.${encodeURIComponent(ctx.org.id)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ cancel_at_period_end: false, canceled_at: null })
-      });
+      if (!B.isAdminSession()) {
+        const res = await B.callEdgeFunction('billing-checkout-gateway', { action: 'reactivate', organization_id: ctx.org.id });
+        B.toast(res.message || 'Renovação reativada.');
+      } else {
+        await B.rest(`organization_subscriptions?organization_id=eq.${encodeURIComponent(ctx.org.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ cancel_at_period_end: false, canceled_at: null })
+        });
+        B.toast('Renovação automática reativada.');
+      }
       await B.refreshView();
-      B.toast('Renovação automática reativada.');
     });
 
-    // Bindings simulador local
+    // Bindings simulador local Mercado Pago Sandbox
     const simWh = async (payload, okMsg) => {
-      await B.rest('rpc/billing_simulate_webhook', { method: 'POST', body: JSON.stringify(payload) });
-      await B.refreshView();
-      B.toast(okMsg);
+      try {
+        await B.rest('rpc/billing_simulate_webhook', { method: 'POST', body: JSON.stringify({ provider: 'mercadopago', ...payload }) });
+        await B.refreshView();
+        B.toast(okMsg);
+      } catch (e) {
+        B.toast(e.message);
+      }
     };
-    document.getElementById('btnSimWhPaid')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_CONFIRMED', event_id: `evt_paid_${Date.now()}`, amount_cents: currentPlan?.monthly_price_cents || 0 }, 'Webhook PAYMENT_CONFIRMED processado: assinatura ativa!'));
-    document.getElementById('btnSimWh2d')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_OVERDUE', event_id: `evt_2d_${Date.now()}`, overdue_days: 2 }, 'Simulado atraso de 2 dias (aviso interno).'));
-    document.getElementById('btnSimWh5d')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_OVERDUE', event_id: `evt_5d_${Date.now()}`, overdue_days: 5 }, 'Simulado atraso de 5 dias (modo somente leitura).'));
-    document.getElementById('btnSimWh12d')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_OVERDUE', event_id: `evt_12d_${Date.now()}`, overdue_days: 12 }, 'Simulado atraso de 12 dias (acesso restrito a Planos).'));
+    document.getElementById('btnSimWhPaid')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_CONFIRMED', event_id: `mp_paid_${Date.now()}`, amount_cents: currentPlan?.monthly_price_cents || 0 }, 'Webhook MP aprovado: assinatura ativa!'));
+    document.getElementById('btnSimWhPending')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_PENDING', event_id: `mp_pend_${Date.now()}`, payment_method: 'pix', amount_cents: currentPlan?.monthly_price_cents || 0 }, 'Pagamento Pix/Boleto pendente registrado.'));
+    document.getElementById('btnSimWh2d')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_OVERDUE', event_id: `mp_2d_${Date.now()}`, overdue_days: 2 }, 'Simulado atraso de 2 dias (aviso interno).'));
+    document.getElementById('btnSimWh4d')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_OVERDUE', event_id: `mp_4d_${Date.now()}`, overdue_days: 4 }, 'Simulado atraso de 4 dias (modo somente leitura >= 3d).'));
+    document.getElementById('btnSimWh8d')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_OVERDUE', event_id: `mp_8d_${Date.now()}`, overdue_days: 8 }, 'Simulado atraso de 8 dias (bloqueio >= 7d; dados preservados).'));
+    document.getElementById('btnSimWhRefund')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_REFUNDED', event_id: `mp_ref_${Date.now()}`, amount_cents: currentPlan?.monthly_price_cents || 0 }, 'Webhook de estorno processado.'));
+    document.getElementById('btnSimWhBadSig')?.addEventListener('click', () => simWh({ event_type: 'PAYMENT_CONFIRMED', signature_valid: false }, ''));
   }
 
   function openEditPlanModal(plan) {
@@ -718,39 +781,63 @@
     }, { wide: true });
   }
 
+  function openBillingProfileModal() {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    if (!B) return;
+    const ctx = B.getContext();
+    B.openModal('Dados Fiscais para Nota Fiscal (NFS-e)', 'Estrutura preparada para emissão automática de NFS-e pelos pagamentos do plano.', `
+      <div class="grid">
+        <div class="field col8"><label>Razão social ou nome completo *</label><input id="nfLegalName" value="${B.esc(ctx.org?.legal_name || ctx.org?.name || '')}"></div>
+        <div class="field col4"><label>CPF ou CNPJ *</label><input id="nfTaxId" value="${B.esc(ctx.org?.cnpj || '')}" placeholder="Somente números"></div>
+        <div class="field col6"><label>E-mail para receber NFS-e *</label><input id="nfEmail" type="email" value="${B.esc(ctx.user?.email || '')}"></div>
+        <div class="field col6"><label>Inscrição Municipal (opcional)</label><input id="nfIm" value="${B.esc(ctx.org?.municipal_registration || '')}"></div>
+        <div class="field col8"><label>Endereço fiscal</label><input id="nfAddr" value="${B.esc(ctx.org?.fiscal_address || '')}"></div>
+        <div class="field col4"><label>UF</label><input id="nfUf" maxlength="2" value="${B.esc(ctx.org?.fiscal_uf || '')}" placeholder="SP"></div>
+      </div>
+    `, async () => {
+      const payload = {
+        action: 'save_billing_profile',
+        organization_id: ctx.org.id,
+        legal_name: document.getElementById('nfLegalName').value.trim(),
+        tax_id: document.getElementById('nfTaxId').value.trim(),
+        billing_email: document.getElementById('nfEmail').value.trim(),
+        municipal_registration: document.getElementById('nfIm').value.trim(),
+        fiscal_address: document.getElementById('nfAddr').value.trim(),
+        fiscal_uf: document.getElementById('nfUf').value.trim()
+      };
+      if (!B.isAdminSession()) {
+        await B.callEdgeFunction('billing-checkout-gateway', payload);
+      }
+      B.toast('Dados fiscais (NFS-e) salvos com sucesso!');
+    }, { wide: true });
+  }
+
   function openCheckoutModal(plan, cycle) {
     const B = window.__CALCULAR_APP_BRIDGE__;
     if (!B || !plan) return;
     const ctx = B.getContext();
+    const curSub = (ctx.orgSubscriptions || [])[0];
     const priceCents = cycle === 'annual' ? plan.annual_price_cents : plan.monthly_price_cents;
+    const isPlanChange = Boolean(curSub && curSub.status === 'active' && curSub.plan_code !== plan.code);
 
-    B.openModal(`Assinatura · ${plan.name}`, `Ciclo ${cycle === 'annual' ? 'Anual' : 'Mensal'} · ${fmtCents(priceCents) || 'Preço parametrizável no painel'} · ${plan.trial_days} dias grátis.`, `
+    B.openModal(`Checkout Mercado Pago · ${plan.name}`, `Ciclo ${cycle === 'annual' ? 'Anual' : 'Mensal'} · ${fmtCents(priceCents) || 'Preço parametrizável no Painel Master'} · ${plan.trial_days} dias grátis.`, `
       <div class="field">
-        <label for="chkProvider">Provedor de pagamento (servidor / Edge Function)</label>
-        <select id="chkProvider">
-          <option value="asaas">Asaas (Cartão recorrente, Pix e Boleto)</option>
-          <option value="stripe">Stripe (Cartão recorrente)</option>
-          <option value="mercadopago">Mercado Pago (Cartão, Pix e Boleto)</option>
-          <option value="pagarme">Pagar.me (Cartão, Pix e Boleto)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="chkPayMethod">Forma de pagamento recorrente</label>
+        <label for="chkPayMethod">Forma de pagamento (Checkout hospedado Mercado Pago)</label>
         <select id="chkPayMethod">
-          <option value="pix">Pix</option>
-          <option value="credit_card">Cartão de crédito</option>
-          <option value="boleto">Boleto bancário</option>
+          <option value="credit_card">Cartão de crédito (Assinatura recorrente automática)</option>
+          <option value="pix">Pix (Checkout Pro — renovação periódica)</option>
+          <option value="boleto">Boleto bancário (Checkout Pro — renovação periódica)</option>
         </select>
       </div>
       <div class="message">
-        Nenhuma chave secreta ou dado de cartão fica no navegador: em produção, o checkout é criado pela Edge Function <code>billing-checkout-gateway</code>.
+        🔒 Você será redirecionado à página segura do <b>Mercado Pago</b>. Nenhum dado de cartão passa pelo navegador ou pelo servidor do CalcuLar.
       </div>
     `, async () => {
-      const provider = document.getElementById('chkProvider').value;
+      const provider = 'mercadopago';
       const paymentMethod = document.getElementById('chkPayMethod').value;
       if (!B.isAdminSession()) {
         const res = await B.callEdgeFunction('billing-checkout-gateway', {
-          action: 'subscribe',
+          action: isPlanChange ? 'change_plan' : 'subscribe',
           organization_id: ctx.org.id,
           plan_code: plan.code,
           billing_cycle: cycle,
@@ -759,7 +846,7 @@
         });
         if (res.checkout_url) window.open(res.checkout_url, '_blank', 'noopener');
         await B.refreshView();
-        B.toast(res.message || 'Assinatura iniciada no provedor!');
+        B.toast(res.message || 'Checkout Mercado Pago criado!');
       } else {
         await B.rest(`organization_subscriptions?organization_id=eq.${encodeURIComponent(ctx.org.id)}`, {
           method: 'PATCH',
@@ -767,6 +854,7 @@
             plan_code: plan.code,
             billing_cycle: cycle,
             provider,
+            mp_environment: 'sandbox',
             payment_method: paymentMethod,
             status: 'active',
             past_due_since: null,
@@ -784,11 +872,12 @@
             status: 'paid',
             due_date: new Date().toISOString().slice(0, 10),
             paid_at: new Date().toISOString(),
-            provider
+            provider,
+            nf_status: 'pending'
           })
         });
         await B.refreshView();
-        B.toast(`Plano "${plan.name}" ativado em ambiente de teste (${PAY_METHOD_LABELS[paymentMethod]})!`);
+        B.toast(`Plano "${plan.name}" ativado no Mercado Pago Sandbox (${PAY_METHOD_LABELS[paymentMethod]})!`);
       }
     });
   }
