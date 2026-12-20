@@ -30,10 +30,18 @@ function loadSupportHelpInVm() {
   return sb.window.__CALCULAR_SUPPORT_HELP__;
 }
 
-test('1. Sintaxe JavaScript válida em master-hub-extensions.js e support-help-client.js', () => {
-  for (const f of ['master-hub-extensions.js', 'support-help-client.js', 'master-panel.js', 'billing-plans.js']) {
+test('1. Sintaxe JavaScript válida em app.html, ajuda.html e módulos JS', () => {
+  for (const f of ['master-hub-extensions.js', 'support-help-client.js', 'master-panel.js', 'billing-plans.js', 'ui-theme-auth.js', 'ui-shell.js', 'landing.js']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.doesNotThrow(() => new vm.Script(src, { filename: f }), `Erro de sintaxe em ${f}`);
+  }
+  for (const htmlFile of ['app.html', 'ajuda.html']) {
+    const html = fs.readFileSync(path.join(ROOT, htmlFile), 'utf8');
+    const inlineScripts = [...html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/gi)];
+    assert.ok(inlineScripts.length >= 1, `${htmlFile} deve conter script inline`);
+    inlineScripts.forEach((m, idx) => {
+      assert.doesNotThrow(() => new vm.Script(m[1], { filename: `${htmlFile}#script-${idx}` }), `Erro de sintaxe no script inline de ${htmlFile}`);
+    });
   }
 });
 

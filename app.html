@@ -1726,9 +1726,9 @@
   <script src="./ui-theme-auth.js" defer></script>
   <script src="./ui-shell.js" defer></script>
   <script src="./billing-plans.js"></script>
-  <script src="./support-help-client.js" defer></script>
-  <script src="./master-panel.js" defer></script>
-  <script src="./master-hub-extensions.js" defer></script>
+  <script src="./support-help-client.js"></script>
+  <script src="./master-panel.js"></script>
+  <script src="./master-hub-extensions.js"></script>
 </head>
 
 <body>
@@ -9646,6 +9646,47 @@ ______________________________________________
       }
       return { rows, sumInterest, sumCorrection, sumPayments, minAmort };
     }
+    function calc() {
+      const isLandOrLot = ['loteamento', 'terreno'].includes(product);
+      const property = val($('#simValue').value), entry = val($('#simDown').value), term = Math.min(480, Math.max(1, Number($('#simTerm').value) || 1)), income = isLandOrLot ? 0 : val($('#simIncome').value), insurance = isLandOrLot ? 0 : val($('#insurance').value), index = Math.max(0, Number($('#indexRate').value) || 0) / 100, correctionMonths = Math.min(120, Math.max(1, Number($('#correctionMonths').value) || 12)), method = $('#method').value;
+
+      const inputRate = Math.max(0, Number($('#annualRate').value) || 0);
+      let monthly = 0;
+      let annual = 0;
+
+      if (isLandOrLot) {
+        // Em loteamento e terreno, a base informada é o juros mensal (% a.m.)
+        monthly = inputRate / 100;
+        // Taxa anual equivalente correspondente
+        annual = Math.pow(1 + monthly, 12) - 1;
+      } else {
+        // Em financiamento habitacional, a taxa informada é anual (% a.a.)
+        annual = inputRate / 100;
+        monthly = annual === 0 ? 0 : ($('#rateBasis').value === 'nominal' ? annual / 12 : Math.pow(1 + annual, 1 / 12) - 1);
+      }
+
+      // Balões e Parcela de Chaves (com validação contra o prazo da simulação — CRIT-05)
+      const round2 = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+      const balloonsActive = Boolean($('#chkEnableBalloons')?.checked);
+      const balloonFreq = Math.max(1, Number($('#balloonFreq')?.value) || 12);
+      const balloonCount = balloonsActive ? (Number($('#balloonCount')?.value) || 0) : 0;
+      const balloonAmount = balloonsActive ? (val($('#balloonAmount')?.value) || 0) : 0;
+      if (balloonsActive && balloonAmount > 0 && balloonCount > 0) {
+        const maxBalloons = Math.floor(term / balloonFreq);
+        if (balloonCount > maxBalloons) {
+          throw Error(`A quantidade de balões (${balloonCount}x a cada ${balloonFreq} meses) ultrapassa o prazo de ${term} meses. Máximo permitido: ${maxBalloons} balão(ões).`);
+        }
+      }
+      const totalBalloons = round2(balloonCount * balloonAmount);
+
+      const keysActive = Boolean($('#chkEnableKeys')?.checked);
+      const keysAmount = keysActive ? (val($('#keysAmount')?.value) || 0) : 0;
+      const keysMonth = keysActive ? (Number($('#keysMonth')?.value) || Math.min(term, 36)) : 0;
+      if (keysActive && keysAmount > 0 && (keysMonth < 1 || keysMonth > term)) {
+        throw Error(`O mês de vencimento das chaves (mês ${keysMonth}) não pode ultrapassar o prazo da simulação (${term} meses).`);
+      }
+
+      let amount = round2(Math.max(0, property - entry - totalBalloons - keysAmount));
       if (!isLandOrLot && basis === 'income' && income > 0) { const mr = $('#rateBasis').value === 'nominal' ? annual / 12 : Math.pow(1 + annual, 1 / 12) - 1, max = income * (Number(org.income_limit_pct) || 30) / 100, maxPrincipal = mr === 0 ? max * term : max * (1 - Math.pow(1 + mr, -term)) / mr; amount = round2(Math.min(Math.max(0, property - entry - totalBalloons - keysAmount), maxPrincipal)) }
       if (amount <= 0) throw Error('Informe valor e entrada para calcular (o saldo financiado mensal deve ser maior que zero).');
       const { rows, sumInterest, sumCorrection, sumPayments, minAmort } = computeAmortizationSchedule({ amount, term, monthly, index, correctionMonths, method, insurance, balloonsActive, balloonFreq, balloonCount, balloonAmount, keysActive, keysAmount, keysMonth });
