@@ -130,10 +130,40 @@ Toda a lógica específica do Mercado Pago está isolada em `supabase/functions/
 
 ---
 
-## 6. Checklist para Fase 5 (Ativação em Produção — Somente com Autorização)
+## 6. Extensão da Aba Master: Papéis, Autorizações, Suporte e Central de Dúvidas
 
-1. Aplicar as migrações `202612180001` e `202612180002` no projeto Supabase de produção (`dfckbmhbrorfkejufori`);
-2. Publicar as Edge Functions (`auth-access-logger`, `platform-master-api`, `billing-checkout-gateway`, `billing-webhook`, `billing-reconciliation`);
+### 6.1. Papéis da Plataforma (`super_admin` e `support_agent`)
+- **`super_admin`** (`carlloslluzjr@gmail.com`): controle integral da plataforma (todas as 5 abas Master: *Visão geral*, *Logins e acessos*, *Planos e autorizações*, *Suporte* e *Central de dúvidas*).
+- **`support_agent`** (atendente de suporte): permissão reduzida aplicada no servidor (RLS + Edge Functions) — acessa apenas **Suporte**, **Central de dúvidas** e o modo **"Ver como" exclusivamente em somente leitura** vinculado a chamados. Não altera planos, preços, cobranças, aprovações de empresa nem outros administradores.
+- **Como adicionar atendentes ou administradores**: pela aba **Planos e autorizações → Equipe Master / Atendentes** (exclusivo `super_admin` com 2FA) ou via SQL no servidor (`insert into public.platform_admins ...`). Ambos exigem 2FA TOTP (`aal2`).
+
+### 6.2. Logins de Todos os Planos e Ações Auditadas
+- Diretório unificado de todos os usuários (Corretor autônomo, Imobiliárias/Incorporadoras/Loteadoras e Master) com nome, e-mail, empresa, plano, papel, situação (`ativo`, `suspenso`, `aguardando autorização`), cadastro e último acesso.
+- Ações auditadas com confirmação: suspender/reativar usuário, encerrar sessões ativas, forçar redefinição de senha (link oficial, nunca vê senha), reenviar convite e corrigir e-mail.
+- Alerta adicional de comportamento suspeito: `account_sharing_detected` (≥ 3 IPs ou ≥ 3 dispositivos distintos com sucesso na mesma conta em 24h).
+
+### 6.3. Autorizações por Plano e por Empresa (Aplicadas no Servidor)
+- **Fila de aprovação manual (`organization_access_requests`)**: aprovar, recusar (com motivo) ou pedir mais informações, com e-mail automático ao cliente (pode ser alternada para liberação automática em `platform_settings`).
+- **Módulos por plano e ajustes por empresa (`organization_module_overrides`)**: liberar ou bloquear módulos individuais por empresa com data de término e motivo, validados no servidor via `public.has_org_module_access(org_id, module_key)`.
+
+### 6.4. Suporte ao Cliente (Chamados + Chat ao Vivo + SLA + LGPD 12 meses)
+- **Canais**: chamados com histórico + chat ao vivo via **Supabase Realtime**, no horário **Seg–Sex, 08h às 18h (Horário de Brasília)** (fora do horário, o sistema exibe recado automático e registra a mensagem para atendimento no próximo dia útil).
+- **SLA**: igual para todos os planos — padrão **4h úteis (1ª resposta)** e **24h úteis (resolução)**, configurável no Master.
+- **Anexos**: armazenados no bucket privado `support-attachments` por empresa, validados para **PNG, JPEG, WEBP e PDF até 10 MB**, servidos por **URLs assinadas de curta duração (5 min)**.
+- **Notas internas**: coluna `is_internal = true` oculta para clientes diretamente no PostgreSQL (RLS).
+- **Retenção LGPD**: chamados, mensagens e sessões de chat são anonimizados automaticamente **12 meses (365 dias)** após o encerramento (`anonymize_expired_support_records()`).
+
+### 6.5. Central de Dúvidas e Assistente Seguro
+- **Versão interna + pública (`ajuda.html`)**: artigos gerados exclusivamente a partir das telas reais do CalcuLar, busca, botão **`?` contextual** em cada tela, avaliação *"Isto ajudou?"* e métricas de buscas sem resultado.
+- **Como escrever e publicar artigos**: acesse **Master → Central de dúvidas → Artigos e categorias → ＋ Novo artigo** (ou **Editar**). Defina categoria, título, resumo, passo a passo, link de vídeo (`https://`), telas contextuais `?` (ex.: `simulator, rates`), visibilidade por plano (`corretor`, `empresas`, `master`) e se aparece na página pública (`ajuda.html`). Cada edição cria uma versão automática em `help_article_versions`.
+- **Assistente de Dúvidas**: opera por padrão em modo **`local_search`** (busca determinística local na base de artigos, custo zero, zero envio a terceiros), cita a fonte e oferece abrir chamado preenchido quando não encontra resposta. O modo opcional **`external_ai`** (OpenAI/Gemini) permanece desligado até ativação explícita com consentimento, teto mensal e secret no servidor (`HELP_OPENAI_API_KEY`), enviando apenas a pergunta e trechos públicos dos artigos (nunca dados de clientes ou empresas).
+
+---
+
+## 7. Checklist para Fase 5 / Produção (Somente com Autorização)
+
+1. Aplicar as migrações `202612180001`, `202612180002`, `202612200001`, `202612200002` e `202612200003` no projeto Supabase de produção (`dfckbmhbrorfkejufori`);
+2. Publicar as Edge Functions (`auth-access-logger`, `platform-master-api`, `support-gateway`, `help-center-api`, `billing-checkout-gateway`, `billing-webhook`, `billing-reconciliation`);
 3. Fazer login com `carlloslluzjr@gmail.com` e ativar o 2FA (TOTP) no aplicativo autenticador (recomendado cadastrar um 2º fator backup);
 4. Definir os preços e limites finais dos planos diretamente no Painel Master;
 5. Configurar os secrets de produção do Mercado Pago (`MP_ENV=production`, `MP_PROD_ACCESS_TOKEN`, `MP_PROD_WEBHOOK_SECRET`) e a URL do webhook no MP Developers;

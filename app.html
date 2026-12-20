@@ -1722,10 +1722,13 @@
     media="print" onload="this.media='all'">
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./master-panel.css">
+  <link rel="stylesheet" href="./support-help-client.css">
   <script src="./ui-theme-auth.js" defer></script>
   <script src="./ui-shell.js" defer></script>
   <script src="./billing-plans.js"></script>
+  <script src="./support-help-client.js" defer></script>
   <script src="./master-panel.js" defer></script>
+  <script src="./master-hub-extensions.js" defer></script>
 </head>
 
 <body>
@@ -1869,10 +1872,11 @@
       </div>
       <div class="navgroup hidden" id="masterNavGroup"><label>Master · Plataforma</label>
         <nav class="nav">
-          <button data-view="masterOverview"><span class="ico">◈</span>Visão Geral Master</button>
-          <button data-view="masterOrgs"><span class="ico">🏢</span>Empresas e Assinaturas</button>
-          <button data-view="masterAccess"><span class="ico">🛡</span>Acessos (Logins)</button>
-          <button data-view="masterBilling"><span class="ico">💳</span>Planos, MP e Auditoria</button>
+          <button data-view="masterOverview"><span class="ico">◈</span>Visão geral</button>
+          <button data-view="masterAccess"><span class="ico">🛡</span>Logins e acessos</button>
+          <button data-view="masterPlansAuth"><span class="ico">💳</span>Planos e autorizações</button>
+          <button data-view="masterSupport"><span class="ico">🎧</span>Suporte</button>
+          <button data-view="masterHelp"><span class="ico">📚</span>Central de dúvidas</button>
         </nav>
       </div>
       <div class="sidebar-foot"><span id="userLabel"></span><br><button id="signOut">Sair da conta</button></div>
@@ -3592,6 +3596,9 @@
         <section class="view hidden" id="masterOrgsView"></section>
         <section class="view hidden" id="masterAccessView"></section>
         <section class="view hidden" id="masterBillingView"></section>
+        <section class="view hidden" id="masterPlansAuthView"></section>
+        <section class="view hidden" id="masterSupportView"></section>
+        <section class="view hidden" id="masterHelpView"></section>
       </div>
     </main>
   </div>
@@ -9295,7 +9302,7 @@ ______________________________________________
       renderIndexStatus();
     }
     $$('[data-goto]').forEach(b => b.onclick = () => navigate(b.dataset.goto)); $$('[data-view]').forEach(b => b.onclick = () => navigate(b.dataset.view));
-    function navigate(view) { if (window.__CALCULAR_MASTER__?.isMasterView?.(view) && !window.__CALCULAR_MASTER__.canAccessMasterView()) { toast('Acesso negado: restrito ao super administrador da plataforma.'); view = 'dashboard'; } if (window.__CALCULAR_BILLING__ && !window.__CALCULAR_MASTER__?.isMasterView?.(view) && !window.__CALCULAR_BILLING__.checkNavigationRestriction(view)) { view = 'plans'; } if (String(view).startsWith('finance') && !hasFinancialAccess()) { toast('Acesso restrito: somente proprietários, administradores ou perfil financeiro.'); view = 'dashboard'; } lastView = view; $$('.view').forEach(x => x.classList.add('hidden')); $('#' + view + 'View')?.classList.remove('hidden'); $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view)); $('#crumb').textContent = ({ dashboard: 'Visão geral', simulator: 'Simulador', units: 'Unidades e Vendas', reservations: 'Reservas e Interesses', contracts: 'Contratos', media: 'Mídias dos Empreendimentos', crm: 'CRM e Funil de Vendas', crmInbox: 'Conversas (WhatsApp / Direct)', customers: 'Clientes e leads', proposals: 'Propostas', financeReceivables: 'Financeiro / Contas a receber e Boletos', financePayables: 'Financeiro / Contas a pagar', financeCashflow: 'Financeiro / Contas a vencer e Fluxo', financeCostCenters: 'Financeiro / Centros de custo', financeFiscal: 'Financeiro / Fiscal e Contábil', financeSetup: 'Financeiro / Cadastros financeiros', rates: 'Taxas e métodos', developments: 'Empreendimentos', pricing: 'Preços e Regras Comerciais', branches: 'Filiais', team: 'Usuários e equipe', profile: 'Meu perfil', crmIntegrations: 'Configuração / Integrações (Meta, WhatsApp e IA)', settings: 'Configurações', plans: 'Planos CalcuLar', masterOverview: 'Master / Visão Geral', masterOrgs: 'Master / Empresas e Assinaturas', masterAccess: 'Master / Acessos (Logins)', masterBilling: 'Master / Planos, Mercado Pago e Auditoria' })[view] || view; if (window.__CALCULAR_MASTER__?.isMasterView?.(view)) { window.__CALCULAR_MASTER__.paintView(view); } if (view === 'simulator') { updateSimulatorFields(); populateSelects(); renderIndexStatus(); updateIndicesOnline(); if (window.__CALCULAR_MORTGAGE_AUTO__?.paint) window.__CALCULAR_MORTGAGE_AUTO__.paint(); } if (view === 'reservations') { paintReservations(); } if (view === 'contracts') { paintContractsModule(); } if (view === 'media') { paintMediaModule(); } if (view === 'crm' && window.__CALCULAR_CRM__?.paint) { window.__CALCULAR_CRM__.paint(); if (window.__CALCULAR_CRM_PHASE4__?.paint) window.__CALCULAR_CRM_PHASE4__.paint(); } if (view === 'crmIntegrations' && window.__CALCULAR_CRM_INTEGRATIONS__?.paint) { window.__CALCULAR_CRM_INTEGRATIONS__.paint(); if (window.__CALCULAR_AI_INTEGRATIONS__?.paint) window.__CALCULAR_AI_INTEGRATIONS__.paint(); } if (view === 'crmInbox' && window.__CALCULAR_CRM_INBOX__?.paint) { window.__CALCULAR_CRM_INBOX__.paint(); } if (view === 'rates' && window.__CALCULAR_MORTGAGE_ADMIN__?.paint) { window.__CALCULAR_MORTGAGE_ADMIN__.paint(); } if (view === 'plans' && window.__CALCULAR_BILLING__?.paint) { window.__CALCULAR_BILLING__.paint(); } if (String(view).startsWith('finance') && typeof paintFinanceModule === 'function') { paintFinanceModule(); } $('#sidebar')?.classList.remove('mobile-open') }
+    function navigate(view) { if (window.__CALCULAR_MASTER__?.isMasterView?.(view) && !window.__CALCULAR_MASTER__.canAccessMasterView(view)) { toast('Acesso negado: restrito à administração autorizada da plataforma.'); view = 'dashboard'; } if (window.__CALCULAR_BILLING__ && !window.__CALCULAR_MASTER__?.isMasterView?.(view) && !window.__CALCULAR_BILLING__.checkNavigationRestriction(view)) { view = 'plans'; } if (String(view).startsWith('finance') && !hasFinancialAccess()) { toast('Acesso restrito: somente proprietários, administradores ou perfil financeiro.'); view = 'dashboard'; } lastView = view; $$('.view').forEach(x => x.classList.add('hidden')); $('#' + view + 'View')?.classList.remove('hidden'); $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view)); $('#crumb').textContent = ({ dashboard: 'Visão geral', simulator: 'Simulador', units: 'Unidades e Vendas', reservations: 'Reservas e Interesses', contracts: 'Contratos', media: 'Mídias dos Empreendimentos', crm: 'CRM e Funil de Vendas', crmInbox: 'Conversas (WhatsApp / Direct)', customers: 'Clientes e leads', proposals: 'Propostas', financeReceivables: 'Financeiro / Contas a receber e Boletos', financePayables: 'Financeiro / Contas a pagar', financeCashflow: 'Financeiro / Contas a vencer e Fluxo', financeCostCenters: 'Financeiro / Centros de custo', financeFiscal: 'Financeiro / Fiscal e Contábil', financeSetup: 'Financeiro / Cadastros financeiros', rates: 'Taxas e métodos', developments: 'Empreendimentos', pricing: 'Preços e Regras Comerciais', branches: 'Filiais', team: 'Usuários e equipe', profile: 'Meu perfil', crmIntegrations: 'Configuração / Integrações (Meta, WhatsApp e IA)', settings: 'Configurações', plans: 'Planos CalcuLar', masterOverview: 'Master / Visão geral', masterOrgs: 'Master / Empresas e Assinaturas', masterAccess: 'Master / Logins e acessos', masterBilling: 'Master / Planos, MP e Auditoria', masterPlansAuth: 'Master / Planos e autorizações', masterSupport: 'Master / Suporte ao cliente', masterHelp: 'Master / Central de dúvidas' })[view] || view; if (window.__CALCULAR_MASTER__?.isMasterView?.(view)) { window.__CALCULAR_MASTER__.paintView(view); } if (view === 'simulator') { updateSimulatorFields(); populateSelects(); renderIndexStatus(); updateIndicesOnline(); if (window.__CALCULAR_MORTGAGE_AUTO__?.paint) window.__CALCULAR_MORTGAGE_AUTO__.paint(); } if (view === 'reservations') { paintReservations(); } if (view === 'contracts') { paintContractsModule(); } if (view === 'media') { paintMediaModule(); } if (view === 'crm' && window.__CALCULAR_CRM__?.paint) { window.__CALCULAR_CRM__.paint(); if (window.__CALCULAR_CRM_PHASE4__?.paint) window.__CALCULAR_CRM_PHASE4__.paint(); } if (view === 'crmIntegrations' && window.__CALCULAR_CRM_INTEGRATIONS__?.paint) { window.__CALCULAR_CRM_INTEGRATIONS__.paint(); if (window.__CALCULAR_AI_INTEGRATIONS__?.paint) window.__CALCULAR_AI_INTEGRATIONS__.paint(); } if (view === 'crmInbox' && window.__CALCULAR_CRM_INBOX__?.paint) { window.__CALCULAR_CRM_INBOX__.paint(); } if (view === 'rates' && window.__CALCULAR_MORTGAGE_ADMIN__?.paint) { window.__CALCULAR_MORTGAGE_ADMIN__.paint(); } if (view === 'plans' && window.__CALCULAR_BILLING__?.paint) { window.__CALCULAR_BILLING__.paint(); } if (String(view).startsWith('finance') && typeof paintFinanceModule === 'function') { paintFinanceModule(); } $('#sidebar')?.classList.remove('mobile-open') }
     $('#mobileMenu').onclick = () => $('#sidebar')?.classList.toggle('mobile-open'); $('#orgSwitch').onclick = () => { };
     $('#productTabs').onclick = e => { const b = e.target.closest('[data-product]'); if (!b) return; product = b.dataset.product; $$('#productTabs button').forEach(x => x.classList.toggle('active', x === b)); updateSimulatorFields(); populateSelects() };
     if ($('#propertySubtypeTabs')) {
@@ -9639,47 +9646,6 @@ ______________________________________________
       }
       return { rows, sumInterest, sumCorrection, sumPayments, minAmort };
     }
-    function calc() {
-      const isLandOrLot = ['loteamento', 'terreno'].includes(product);
-      const property = val($('#simValue').value), entry = val($('#simDown').value), term = Math.min(480, Math.max(1, Number($('#simTerm').value) || 1)), income = isLandOrLot ? 0 : val($('#simIncome').value), insurance = isLandOrLot ? 0 : val($('#insurance').value), index = Math.max(0, Number($('#indexRate').value) || 0) / 100, correctionMonths = Math.min(120, Math.max(1, Number($('#correctionMonths').value) || 12)), method = $('#method').value;
-
-      const inputRate = Math.max(0, Number($('#annualRate').value) || 0);
-      let monthly = 0;
-      let annual = 0;
-
-      if (isLandOrLot) {
-        // Em loteamento e terreno, a base informada é o juros mensal (% a.m.)
-        monthly = inputRate / 100;
-        // Taxa anual equivalente correspondente
-        annual = Math.pow(1 + monthly, 12) - 1;
-      } else {
-        // Em financiamento habitacional, a taxa informada é anual (% a.a.)
-        annual = inputRate / 100;
-        monthly = annual === 0 ? 0 : ($('#rateBasis').value === 'nominal' ? annual / 12 : Math.pow(1 + annual, 1 / 12) - 1);
-      }
-
-      // Balões e Parcela de Chaves (com validação contra o prazo da simulação — CRIT-05)
-      const round2 = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
-      const balloonsActive = Boolean($('#chkEnableBalloons')?.checked);
-      const balloonFreq = Math.max(1, Number($('#balloonFreq')?.value) || 12);
-      const balloonCount = balloonsActive ? (Number($('#balloonCount')?.value) || 0) : 0;
-      const balloonAmount = balloonsActive ? (val($('#balloonAmount')?.value) || 0) : 0;
-      if (balloonsActive && balloonAmount > 0 && balloonCount > 0) {
-        const maxBalloons = Math.floor(term / balloonFreq);
-        if (balloonCount > maxBalloons) {
-          throw Error(`A quantidade de balões (${balloonCount}x a cada ${balloonFreq} meses) ultrapassa o prazo de ${term} meses. Máximo permitido: ${maxBalloons} balão(ões).`);
-        }
-      }
-      const totalBalloons = round2(balloonCount * balloonAmount);
-
-      const keysActive = Boolean($('#chkEnableKeys')?.checked);
-      const keysAmount = keysActive ? (val($('#keysAmount')?.value) || 0) : 0;
-      const keysMonth = keysActive ? (Number($('#keysMonth')?.value) || Math.min(term, 36)) : 0;
-      if (keysActive && keysAmount > 0 && (keysMonth < 1 || keysMonth > term)) {
-        throw Error(`O mês de vencimento das chaves (mês ${keysMonth}) não pode ultrapassar o prazo da simulação (${term} meses).`);
-      }
-
-      let amount = round2(Math.max(0, property - entry - totalBalloons - keysAmount));
       if (!isLandOrLot && basis === 'income' && income > 0) { const mr = $('#rateBasis').value === 'nominal' ? annual / 12 : Math.pow(1 + annual, 1 / 12) - 1, max = income * (Number(org.income_limit_pct) || 30) / 100, maxPrincipal = mr === 0 ? max * term : max * (1 - Math.pow(1 + mr, -term)) / mr; amount = round2(Math.min(Math.max(0, property - entry - totalBalloons - keysAmount), maxPrincipal)) }
       if (amount <= 0) throw Error('Informe valor e entrada para calcular (o saldo financiado mensal deve ser maior que zero).');
       const { rows, sumInterest, sumCorrection, sumPayments, minAmort } = computeAmortizationSchedule({ amount, term, monthly, index, correctionMonths, method, insurance, balloonsActive, balloonFreq, balloonCount, balloonAmount, keysActive, keysAmount, keysMonth });

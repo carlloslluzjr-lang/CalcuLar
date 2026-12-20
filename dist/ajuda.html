@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Central de Dúvidas — CalcuLar</title>
+  <link rel="icon" href="./calcular-mark.svg" type="image/svg+xml">
+  <style>
+    :root { --bg:#071122; --card:#0e1f38; --border:rgba(148,163,184,0.22); --ink:#f1f5f9; --muted:#94a3b8; --accent:#28c9df; --primary:#1769d2; }
+    * { box-sizing:border-box; }
+    body { margin:0; font:15px/1.6 system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); }
+    .wrap { max-width:980px; margin:0 auto; padding:28px 20px 64px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:28px; }
+    .brand { display:inline-flex; align-items:center; gap:10px; color:var(--ink); text-decoration:none; font-weight:800; font-size:19px; }
+    .brand span { color:var(--accent); }
+    .btn { display:inline-flex; align-items:center; gap:6px; padding:9px 16px; border-radius:10px; border:1px solid var(--border); color:var(--ink); text-decoration:none; font-weight:600; font-size:13.5px; background:transparent; cursor:pointer; }
+    .btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+    h1 { font-size:32px; line-height:1.15; margin:0 0 8px; }
+    .lead { color:var(--muted); margin:0 0 22px; }
+    .search-box { display:flex; gap:10px; margin-bottom:24px; }
+    .search-box input { flex:1; padding:13px 16px; border-radius:12px; border:1px solid var(--border); background:var(--card); color:var(--ink); font-size:15px; }
+    .cats { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+    .cat-btn { padding:7px 13px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--muted); font-size:13px; font-weight:600; cursor:pointer; }
+    .cat-btn.active { background:var(--primary); border-color:var(--primary); color:#fff; }
+    .grid { display:grid; gap:14px; }
+    article { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px 20px; }
+    article h2 { font-size:18px; margin:0 0 6px; }
+    .meta { font-size:12px; color:var(--accent); font-weight:700; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.04em; }
+    .body { white-space:pre-line; color:#cbd5e1; margin-top:10px; font-size:14.5px; }
+    .faq { margin-top:12px; padding-top:10px; border-top:1px solid var(--border); font-size:13.5px; color:var(--muted); }
+    .faq strong { color:var(--ink); display:block; margin-top:6px; }
+    .empty { text-align:center; padding:32px; color:var(--muted); border:1px dashed var(--border); border-radius:14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="./index.html"><img src="./calcular-mark.svg" alt="" width="32" height="32">Calcu<span>Lar</span></a>
+      <div style="display:flex;gap:8px">
+        <a class="btn" href="./index.html">← Página inicial</a>
+        <a class="btn primary" href="./app.html">Entrar no sistema</a>
+      </div>
+    </header>
+
+    <h1>Central de Dúvidas CalcuLar</h1>
+    <p class="lead">Artigos práticos e perguntas frequentes sobre os módulos do sistema. Clientes logados também contam com ajuda contextual (?), chat ao vivo e abertura de chamados.</p>
+
+    <div class="search-box">
+      <input id="pubHelpSearch" type="search" placeholder="Busque por Simulador, Mapa, Reservas, WhatsApp, Financeiro, Mercado Pago…">
+    </div>
+
+    <div class="cats" id="pubHelpCats"></div>
+    <div class="grid" id="pubHelpList"></div>
+  </div>
+
+  <script src="./supabase-config.js"></script>
+  <script>
+    (function () {
+      const FALLBACK = [
+        { cat: 'Primeiros passos', title: 'Primeiros passos no CalcuLar: empresa, equipe e atalhos', summary: 'Navegação, busca rápida Ctrl+K, configurações e papéis de equipe.', body: '1. Na tela Visão geral acompanhe o resumo da operação.\n2. Use Ctrl+K para navegar rapidamente.\n3. Em Configurações personalize nome, cor e logotipo.\n4. Em Usuários e equipe convide gerentes, corretores e visualizadores.', faq: [{ q: 'Como recuperar minha senha?', a: 'Clique em "Esqueci minha senha" na tela de login para receber um link seguro.' }] },
+        { cat: 'Simulador', title: 'Como simular financiamentos (SAC, Price, SACOQ e Multi-banco)', summary: 'Cálculos habitacionais e de loteamento com memória mês a mês e proposta.', body: '1. Acesse Operação > Simulador.\n2. Escolha o produto (Casa, Imóvel, Terreno, Loteamento ou Comercial).\n3. Selecione banco ou tabela própria em Taxas e métodos.\n4. Calcule parcelas, juros, correção e salve como Proposta.', faq: [{ q: 'O simulador calcula SACOQ?', a: 'Sim, suporta SAC, Price, SACOQ e modalidades indexadas.' }] },
+        { cat: 'Unidades e Mapa', title: 'Espelho de vendas ao vivo e Mapa Interativo de lotes', summary: 'Disponibilidade em tempo real, importação de plantas e vitrine pública.', body: '1. Cadastre empreendimentos e tabelas de preço.\n2. Em Unidades e Vendas acompanhe disponibilidade com trava de 15 min.\n3. Use o Mapa Interativo para vincular lotes à disponibilidade ao vivo.', faq: [] },
+        { cat: 'Reservas e Contratos', title: 'Reservas com documentos e Contratos automáticos', summary: 'Aprovação de reservas, conferência documental e geração de contratos.', body: '1. Receba solicitações e revise documentos privados.\n2. Aprove a reserva e gere o contrato automaticamente usando o modelo da empresa.', faq: [] },
+        { cat: 'CRM e WhatsApp', title: 'CRM, Funil de vendas, WhatsApp API Oficial e Instagram Direct', summary: 'Gestão de leads, distribuição e atendimento centralizado.', body: '1. Organize leads no funil em CRM / Funil.\n2. Conecte WhatsApp API oficial e Instagram em Integrações (planos Empresas e Master) e atenda em Conversas.', faq: [] },
+        { cat: 'Financeiro', title: 'Financeiro: fluxo de caixa, boletos, DIMOB e EFD-Contribuições', summary: 'Contas a pagar/receber, boletos bancários e declarações fiscais.', body: '1. Visível apenas para Proprietário, Administrador ou perfil Financeiro.\n2. Controle fluxo, boletos, centros de custo e gere arquivos DIMOB e EFD.', faq: [] },
+        { cat: 'Planos e Mercado Pago', title: 'Planos CalcuLar, Mercado Pago, NFS-e e política de inadimplência', summary: '3 dias grátis, Cartão recorrente, Pix e Boleto via Mercado Pago.', body: '1. 3 dias de teste gratuito sem cartão na entrada.\n2. Pagamentos processados no checkout seguro do Mercado Pago (zero dados de cartão no CalcuLar).\n3. Inadimplência gradual sem apagar dados: 1–2d aviso, 3–6d somente leitura, 7d+ acesso restrito a Planos até regularizar.', faq: [{ q: 'Meus dados são apagados se atrasar?', a: 'Nunca. Todos os dados permanecem preservados.' }] }
+      ];
+
+      let items = FALLBACK;
+      let activeCat = 'Todas';
+      const searchEl = document.getElementById('pubHelpSearch');
+      const catsEl = document.getElementById('pubHelpCats');
+      const listEl = document.getElementById('pubHelpList');
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+      function render() {
+        const cats = ['Todas', ...new Set(items.map((x) => x.cat))];
+        catsEl.innerHTML = cats.map((c) => `<button type="button" class="cat-btn ${c === activeCat ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+        catsEl.querySelectorAll('[data-cat]').forEach((b) => { b.onclick = () => { activeCat = b.dataset.cat; render(); }; });
+
+        const q = (searchEl.value || '').trim().toLowerCase();
+        const filtered = items.filter((a) => {
+          if (activeCat !== 'Todas' && a.cat !== activeCat) return false;
+          if (!q) return true;
+          return `${a.title} ${a.summary} ${a.body} ${a.cat}`.toLowerCase().includes(q);
+        });
+
+        listEl.innerHTML = filtered.length ? filtered.map((a) => `
+          <article>
+            <div class="meta">${esc(a.cat)}</div>
+            <h2>${esc(a.title)}</h2>
+            <div style="color:#94a3b8;font-size:14px">${esc(a.summary)}</div>
+            <div class="body">${esc(a.body)}</div>
+            ${(a.faq || []).length ? `<div class="faq">${a.faq.map((f) => `<strong>${esc(f.q)}</strong><div>${esc(f.a)}</div>`).join('')}</div>` : ''}
+          </article>
+        `).join('') : '<div class="empty">Nenhum artigo encontrado para sua busca. <a class="btn primary" href="./app.html" style="margin-left:10px">Entrar para abrir chamado</a></div>';
+      }
+
+      searchEl.addEventListener('input', render);
+      render();
+
+      const cfg = window.CALCULAR_SUPABASE || {};
+      if (cfg.url && cfg.key) {
+        fetch(`${cfg.url.replace(/\/$/, '')}/rest/v1/help_articles?select=title,summary,body_markdown,faq_json,help_categories(name)&status=eq.published&is_public=eq.true&order=views_count.desc`, {
+          headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` }
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((rows) => {
+            if (Array.isArray(rows) && rows.length) {
+              items = rows.map((r) => ({ cat: r.help_categories?.name || 'Geral', title: r.title, summary: r.summary, body: r.body_markdown, faq: r.faq_json || [] }));
+              render();
+            }
+          })
+          .catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>

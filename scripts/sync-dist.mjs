@@ -17,7 +17,8 @@ const PUBLIC_HTML = [
   'captacao.html',
   'privacidade.html',
   'termos.html',
-  'styleguide.html'
+  'styleguide.html',
+  'ajuda.html'
 ];
 
 const PUBLIC_ASSETS = [
@@ -30,6 +31,9 @@ const PUBLIC_ASSETS = [
   'billing-plans.js',
   'master-panel.css',
   'master-panel.js',
+  'master-hub-extensions.js',
+  'support-help-client.css',
+  'support-help-client.js',
   'xlsx.full.min.js',
   'finance-boletos.js',
   'finance-dimob.js',
