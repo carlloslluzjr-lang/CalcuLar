@@ -124,9 +124,10 @@ export interface SuperAdminContext {
   };
 }
 
-export async function requireSuperAdmin(req: Request, opts: { requireAal2?: boolean } = { requireAal2: true }): Promise<
-  { ok: true; ctx: SuperAdminContext } | { ok: false; response: Response }
-> {
+export async function requirePlatformStaff(
+  req: Request,
+  opts: { allowSupportAgent?: boolean; requireAal2?: boolean } = { allowSupportAgent: false, requireAal2: true }
+): Promise<{ ok: true; ctx: SuperAdminContext } | { ok: false; response: Response }> {
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -149,23 +150,31 @@ export async function requireSuperAdmin(req: Request, opts: { requireAal2?: bool
   const aal = String(jwtPayload.aal || 'aal1');
   const admin = createClient(supabaseUrl, serviceRoleKey);
 
+  const allowedRoles = opts.allowSupportAgent ? ['super_admin', 'support_agent'] : ['super_admin'];
   const { data: adminRow } = await admin
     .from('platform_admins')
     .select('id, email, role, active, allowed_ips, notify_on_login')
     .eq('user_id', userData.user.id)
     .eq('active', true)
-    .eq('role', 'super_admin')
+    .in('role', allowedRoles)
     .maybeSingle();
 
   if (!adminRow) {
-    return { ok: false, response: jsonResponse({ error: 'Acesso negado: restrito ao super administrador da plataforma.' }, 403) };
+    return {
+      ok: false,
+      response: jsonResponse({
+        error: opts.allowSupportAgent
+          ? 'Acesso negado: restrito à equipe autorizada da plataforma.'
+          : 'Acesso negado: restrito ao super administrador da plataforma.'
+      }, 403)
+    };
   }
 
   if (opts.requireAal2 !== false && aal !== 'aal2') {
     return {
       ok: false,
       response: jsonResponse({
-        error: 'Autenticação em dois fatores (2FA) obrigatória para acessar o Painel Master.',
+        error: 'Autenticação em dois fatores (2FA) obrigatória para acessar a área Master.',
         code: 'MFA_REQUIRED',
         aal
       }, 403)
@@ -177,7 +186,7 @@ export async function requireSuperAdmin(req: Request, opts: { requireAal2?: bool
   if (allowedIps.length > 0 && (!ip || !allowedIps.includes(ip))) {
     return {
       ok: false,
-      response: jsonResponse({ error: 'Acesso bloqueado pela restrição de IP configurada para o super administrador.' }, 403)
+      response: jsonResponse({ error: 'Acesso bloqueado pela restrição de IP configurada para esta conta.' }, 403)
     };
   }
 
@@ -198,6 +207,12 @@ export async function requireSuperAdmin(req: Request, opts: { requireAal2?: bool
       }
     }
   };
+}
+
+export async function requireSuperAdmin(req: Request, opts: { requireAal2?: boolean } = { requireAal2: true }): Promise<
+  { ok: true; ctx: SuperAdminContext } | { ok: false; response: Response }
+> {
+  return await requirePlatformStaff(req, { allowSupportAgent: false, requireAal2: opts.requireAal2 });
 }
 
 export async function writeAuditLog(
@@ -244,7 +259,15 @@ export async function enqueuePlatformEmail(
       | 'subscription_canceled'
       | 'subscription_refunded'
       | 'webhook_failure_alert'
-      | 'impersonation_notice';
+      | 'impersonation_notice'
+      | 'org_approved'
+      | 'org_rejected'
+      | 'org_more_info'
+      | 'user_suspended'
+      | 'user_reactivated'
+      | 'support_ticket_created'
+      | 'support_ticket_reply'
+      | 'support_ticket_resolved';
     subject: string;
     bodyPreview: string;
     htmlBody?: string;

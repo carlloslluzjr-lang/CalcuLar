@@ -29,7 +29,8 @@
   const FLAG_LABELS = {
     brute_force_failures: 'Múltiplas falhas seguidas',
     impossible_travel: 'Logins em locais distantes',
-    users_over_plan_limit: 'Acima do limite de usuários'
+    users_over_plan_limit: 'Acima do limite de usuários',
+    account_sharing_detected: 'Compartilhamento suspeito de conta'
   };
 
   const state = {

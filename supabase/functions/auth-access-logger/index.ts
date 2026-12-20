@@ -128,6 +128,26 @@ Deno.serve(async (req) => {
       }
     }
 
+    if (result === 'success' && userId) {
+      // Detecta compartilhamento suspeito de conta (múltiplos IPs / dispositivos em 24h)
+      const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { data: recentLogins } = await admin
+        .from('auth_access_logs')
+        .select('ip_address, device_type, browser, os')
+        .eq('user_id', userId)
+        .eq('result', 'success')
+        .gte('occurred_at', since24h)
+        .limit(50);
+
+      const distinctIps = new Set((recentLogins || []).map((r) => r.ip_address).filter(Boolean));
+      const distinctDevices = new Set((recentLogins || []).map((r) => `${r.device_type || ''}:${r.browser || ''}:${r.os || ''}`));
+      if (ip) distinctIps.add(ip);
+      distinctDevices.add(`${parsedUa.deviceType}:${parsedUa.browser}:${parsedUa.os}`);
+      if (distinctIps.size >= 3 || distinctDevices.size >= 3) {
+        suspiciousFlags.push('account_sharing_detected');
+      }
+    }
+
     if (result === 'success' && organizationId) {
       const { data: sub } = await admin
         .from('organization_subscriptions')

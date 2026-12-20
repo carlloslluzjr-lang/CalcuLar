@@ -7,7 +7,7 @@
 import {
   corsHeaders,
   jsonResponse,
-  requireSuperAdmin,
+  requirePlatformStaff,
   writeAuditLog,
   enqueuePlatformEmail
 } from '../_shared/platform-auth.ts';
@@ -22,15 +22,22 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return jsonResponse({ error: 'Método não permitido.' }, 405);
 
-  const auth = await requireSuperAdmin(req, { requireAal2: true });
+  const body = await req.json().catch(() => ({}));
+  const action = String(body.action || 'overview').trim();
+
+  // Atendentes (support_agent) só podem usar "Ver como" (em modo estrito somente leitura) e encerrá-lo.
+  // Todas as demais rotas da API Master exigem exclusivamente super_admin + aal2.
+  const staffAllowedActions = ['start_impersonation', 'end_impersonation'];
+  const auth = await requirePlatformStaff(req, {
+    allowSupportAgent: staffAllowedActions.includes(action),
+    requireAal2: true
+  });
   if (!auth.ok) return auth.response;
 
   const { admin, user, ip, userAgent, adminRow } = auth.ctx;
   const mpCfg = getMpConfig();
 
   try {
-    const body = await req.json().catch(() => ({}));
-    const action = String(body.action || 'overview').trim();
 
     // =========================================================================
     // 1. VISÃO GERAL (KPIs, SÉRIES DIÁRIAS E ALERTAS)
@@ -749,12 +756,18 @@ Deno.serve(async (req) => {
     if (action === 'start_impersonation') {
       const orgId = String(body.organization_id || '').trim();
       const targetUserId = body.target_user_id ? String(body.target_user_id) : null;
-      const mode = body.mode === 'write_confirmed' ? 'write_confirmed' : 'read_only';
+      const supportTicketId = body.support_ticket_id ? String(body.support_ticket_id) : null;
+      const isAgent = adminRow.role === 'support_agent';
+      // Atendente de suporte é restrito no servidor ao modo somente leitura
+      const mode = !isAgent && body.mode === 'write_confirmed' ? 'write_confirmed' : 'read_only';
       const reason = String(body.reason || '').trim();
       const notifyOwner = Boolean(body.notify_owner);
       const durationMin = Math.min(60, Math.max(5, Number(body.duration_minutes || 30)));
 
       if (!orgId) return jsonResponse({ error: 'organization_id obrigatório.' }, 400);
+      if (isAgent && body.mode === 'write_confirmed') {
+        return jsonResponse({ error: 'Atendentes de suporte só podem usar o modo "Ver como" em somente leitura.' }, 403);
+      }
       if (reason.length < 5) return jsonResponse({ error: 'Informe um motivo detalhado (mínimo 5 caracteres) para iniciar o modo "ver como".' }, 400);
       if (mode === 'write_confirmed' && !body.confirm_write_risk) {
         return jsonResponse({ error: 'Confirmação extra obrigatória para modo de edição.' }, 400);
@@ -764,19 +777,22 @@ Deno.serve(async (req) => {
       if (!targetOrg) return jsonResponse({ error: 'Empresa alvo não encontrada.' }, 404);
 
       const expiresAt = new Date(Date.now() + durationMin * 60 * 1000).toISOString();
+      const impInsert: Record<string, unknown> = {
+        admin_user_id: user.id,
+        target_organization_id: orgId,
+        target_user_id: targetUserId,
+        mode,
+        reason,
+        notify_owner: notifyOwner,
+        expires_at: expiresAt,
+        ip_address: ip,
+        user_agent: userAgent
+      };
+      if (supportTicketId) impInsert.support_ticket_id = supportTicketId;
+
       const { data: impSession, error: impErr } = await admin
         .from('support_impersonation_sessions')
-        .insert({
-          admin_user_id: user.id,
-          target_organization_id: orgId,
-          target_user_id: targetUserId,
-          mode,
-          reason,
-          notify_owner: notifyOwner,
-          expires_at: expiresAt,
-          ip_address: ip,
-          user_agent: userAgent
-        })
+        .insert(impInsert)
         .select()
         .single();
 
@@ -902,6 +918,381 @@ Deno.serve(async (req) => {
         metadata: { allowed_ips_count: cleanIps.length, notify_on_login: notifyOnLogin }, ip, userAgent
       });
       return jsonResponse({ ok: true, allowed_ips: cleanIps, notify_on_login: notifyOnLogin });
+    }
+
+    // =========================================================================
+    // 9. DIRETÓRIO UNIFICADO DE TODOS OS USUÁRIOS + AÇÕES AUDITADAS (FASE 2)
+    // =========================================================================
+    if (action === 'list_all_users') {
+      const [memsRes, orgsRes, subsRes, profsRes, ctrlRes, reqsRes, logsRes] = await Promise.all([
+        admin.from('organization_members').select('organization_id, user_id, email, role, created_at').order('created_at', { ascending: false }),
+        admin.from('organizations').select('id, name'),
+        admin.from('organization_subscriptions').select('organization_id, plan_code, status'),
+        admin.from('profiles').select('user_id, full_name, phone, job_title'),
+        admin.from('user_access_controls').select('*'),
+        admin.from('organization_access_requests').select('organization_id, status'),
+        admin.from('auth_access_logs').select('user_id, occurred_at, result').eq('result', 'success').order('occurred_at', { ascending: false }).limit(2000)
+      ]);
+
+      const orgMap = new Map((orgsRes.data || []).map((o) => [o.id, o.name]));
+      const subMap = new Map((subsRes.data || []).map((s) => [s.organization_id, s]));
+      const profMap = new Map((profsRes.data || []).map((p) => [p.user_id, p]));
+      const ctrlMap = new Map((ctrlRes.data || []).map((c) => [c.user_id, c]));
+      const reqMap = new Map((reqsRes.data || []).map((r) => [r.organization_id, r.status]));
+      const lastLoginMap = new Map<string, string>();
+      for (const l of logsRes.data || []) {
+        if (l.user_id && !lastLoginMap.has(l.user_id)) lastLoginMap.set(l.user_id, l.occurred_at);
+      }
+
+      const items = (memsRes.data || []).map((m) => {
+        const sub = subMap.get(m.organization_id);
+        const ctrl = ctrlMap.get(m.user_id);
+        const reqSt = reqMap.get(m.organization_id);
+        let status = ctrl?.status || 'active';
+        if (status === 'active' && reqSt && reqSt !== 'approved') status = 'pending_approval';
+        return {
+          user_id: m.user_id,
+          full_name: profMap.get(m.user_id)?.full_name || m.email?.split('@')[0] || 'Usuário',
+          email: m.email || '',
+          organization_id: m.organization_id,
+          organization_name: orgMap.get(m.organization_id) || '—',
+          plan_code: sub?.plan_code || 'empresas',
+          role: m.role,
+          status,
+          suspended_reason: ctrl?.suspended_reason || null,
+          created_at: m.created_at,
+          last_access_at: lastLoginMap.get(m.user_id) || null
+        };
+      });
+
+      return jsonResponse({ ok: true, items });
+    }
+
+    if (action === 'user_action') {
+      const op = String(body.op || '').trim();
+      const targetUserId = body.user_id ? String(body.user_id) : null;
+      const targetOrgId = body.organization_id ? String(body.organization_id) : null;
+      const targetEmail = body.email ? String(body.email).trim().toLowerCase() : '';
+      const reason = String(body.reason || '').trim();
+
+      if (!op || reason.length < 3) return jsonResponse({ error: 'Operação e motivo (mín. 3 caracteres) são obrigatórios.' }, 400);
+      if (targetUserId && targetUserId === user.id && ['suspend_user', 'revoke_sessions'].includes(op)) {
+        return jsonResponse({ error: 'Você não pode suspender nem revogar sua própria conta master por esta ação.' }, 400);
+      }
+
+      const nowIso = new Date().toISOString();
+
+      if (op === 'suspend_user' || op === 'reactivate_user') {
+        if (!targetUserId) return jsonResponse({ error: 'user_id obrigatório.' }, 400);
+        const isSusp = op === 'suspend_user';
+        await admin.from('user_access_controls').upsert({
+          user_id: targetUserId,
+          status: isSusp ? 'suspended' : 'active',
+          suspended_at: isSusp ? nowIso : null,
+          suspended_reason: isSusp ? reason : null,
+          suspended_by: isSusp ? user.id : null,
+          updated_by: user.id
+        }, { onConflict: 'user_id' });
+
+        if (isSusp) {
+          await admin.auth.admin.updateUserById(targetUserId, { ban_duration: '876000h' }).catch(() => {});
+        } else {
+          await admin.auth.admin.updateUserById(targetUserId, { ban_duration: 'none' }).catch(() => {});
+        }
+
+        if (targetEmail) {
+          await enqueuePlatformEmail(admin, {
+            organizationId: targetOrgId,
+            recipientEmail: targetEmail,
+            templateKey: isSusp ? 'user_suspended' : 'user_reactivated',
+            subject: isSusp ? 'CalcuLar — Acesso temporariamente suspenso' : 'CalcuLar — Seu acesso foi reativado',
+            bodyPreview: isSusp ? `Seu acesso foi suspenso pela administração da plataforma. Motivo: ${reason}` : `Seu acesso ao CalcuLar foi reativado. Motivo: ${reason}`
+          });
+        }
+
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: `master_${op}`,
+          entityType: 'user_access_controls', entityId: targetUserId,
+          targetOrganizationId: targetOrgId, targetUserId, reason, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: isSusp ? 'Usuário suspenso e sessões bloqueadas.' : 'Usuário reativado com sucesso.' });
+      }
+
+      if (op === 'revoke_sessions') {
+        if (!targetUserId) return jsonResponse({ error: 'user_id obrigatório.' }, 400);
+        await admin.auth.admin.signOut(targetUserId, 'global').catch(() => {});
+        await admin.from('user_access_controls').upsert({
+          user_id: targetUserId,
+          sessions_revoked_at: nowIso,
+          updated_by: user.id
+        }, { onConflict: 'user_id' });
+
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_revoke_user_sessions',
+          entityType: 'auth_sessions', entityId: targetUserId,
+          targetOrganizationId: targetOrgId, targetUserId, reason, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: 'Todas as sessões ativas do usuário foram encerradas.' });
+      }
+
+      if (op === 'force_password_reset') {
+        if (!targetEmail) return jsonResponse({ error: 'email obrigatório.' }, 400);
+        const { error: recErr } = await admin.auth.resetPasswordForEmail(targetEmail, {
+          redirectTo: `${mpCfg.appBaseUrl}/app.html?type=recovery`
+        });
+        if (recErr) return jsonResponse({ error: recErr.message }, 400);
+        if (targetUserId) await admin.auth.admin.signOut(targetUserId, 'global').catch(() => {});
+
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_force_password_reset',
+          entityType: 'auth_user', entityId: targetUserId || targetEmail,
+          targetOrganizationId: targetOrgId, targetUserId, reason, metadata: { email: targetEmail }, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: `Link de redefinição enviado para ${targetEmail} e sessões encerradas (sem exposição de senha).` });
+      }
+
+      if (op === 'resend_invite') {
+        if (!targetEmail) return jsonResponse({ error: 'email obrigatório.' }, 400);
+        await admin.auth.admin.inviteUserByEmail(targetEmail, {
+          redirectTo: `${mpCfg.appBaseUrl}/app.html`
+        }).catch(() => {});
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_resend_invite',
+          entityType: 'auth_user', entityId: targetUserId || targetEmail,
+          targetOrganizationId: targetOrgId, targetUserId, reason, metadata: { email: targetEmail }, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: `Convite reenviado para ${targetEmail}.` });
+      }
+
+      if (op === 'update_user_email') {
+        const newEmail = String(body.new_email || '').trim().toLowerCase();
+        if (!targetUserId || !newEmail.includes('@')) return jsonResponse({ error: 'user_id e new_email válidos são obrigatórios.' }, 400);
+        const { error: updErr } = await admin.auth.admin.updateUserById(targetUserId, { email: newEmail, email_confirm: true });
+        if (updErr) return jsonResponse({ error: updErr.message }, 400);
+        await admin.from('organization_members').update({ email: newEmail }).eq('user_id', targetUserId);
+
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_update_user_email',
+          entityType: 'auth_user', entityId: targetUserId,
+          targetOrganizationId: targetOrgId, targetUserId, reason,
+          metadata: { old_email: targetEmail, new_email: newEmail }, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: `E-mail atualizado para ${newEmail}.` });
+      }
+
+      return jsonResponse({ error: `Ação de usuário "${op}" inválida.` }, 400);
+    }
+
+    // =========================================================================
+    // 10. FILA DE AUTORIZAÇÃO, MÓDULOS POR EMPRESA, SETTINGS E EQUIPE (FASE 3)
+    // =========================================================================
+    if (action === 'list_authorizations_hub') {
+      const [reqsRes, orgsRes, subsRes, plansRes, modsRes, settingsRes, staffRes] = await Promise.all([
+        admin.from('organization_access_requests').select('*').order('created_at', { ascending: false }).limit(100),
+        admin.from('organizations').select('id, name, slug, cnpj, created_at'),
+        admin.from('organization_subscriptions').select('*'),
+        admin.from('subscription_plans').select('*').order('display_order', { ascending: true }),
+        admin.from('organization_module_overrides').select('*').order('created_at', { ascending: false }),
+        admin.from('platform_settings').select('*').eq('id', 1).maybeSingle(),
+        admin.from('platform_admins').select('id, user_id, email, role, active, notify_on_login, created_at').order('created_at', { ascending: true })
+      ]);
+
+      const orgMap = new Map((orgsRes.data || []).map((o) => [o.id, o]));
+      const subMap = new Map((subsRes.data || []).map((s) => [s.organization_id, s]));
+
+      const requests = (reqsRes.data || []).map((r) => ({
+        ...r,
+        organization_name: orgMap.get(r.organization_id)?.name || '—',
+        organization_cnpj: orgMap.get(r.organization_id)?.cnpj || null,
+        subscription_status: subMap.get(r.organization_id)?.status || 'trialing'
+      }));
+
+      const overrides = (modsRes.data || []).map((ov) => ({
+        ...ov,
+        organization_name: orgMap.get(ov.organization_id)?.name || '—'
+      }));
+
+      return jsonResponse({
+        ok: true,
+        mp_environment: mpCfg.environment,
+        settings: settingsRes.data || {},
+        requests,
+        plans: plansRes.data || [],
+        module_overrides: overrides,
+        staff: staffRes.data || []
+      });
+    }
+
+    if (action === 'decide_access_request') {
+      const reqId = String(body.request_id || '').trim();
+      const decision = String(body.decision || '').trim();
+      const reason = String(body.reason || '').trim();
+      if (!reqId || !['approved', 'rejected', 'more_info_requested'].includes(decision)) {
+        return jsonResponse({ error: 'request_id e decision válidos são obrigatórios.' }, 400);
+      }
+      if (decision !== 'approved' && reason.length < 3) {
+        return jsonResponse({ error: 'Informe o motivo ou as informações solicitadas.' }, 400);
+      }
+
+      const { data: reqRow } = await admin.from('organization_access_requests').select('*').eq('id', reqId).single();
+      if (!reqRow) return jsonResponse({ error: 'Solicitação não encontrada.' }, 404);
+
+      const nowIso = new Date().toISOString();
+      await admin.from('organization_access_requests').update({
+        status: decision,
+        decision_reason: reason || 'Cadastro aprovado pelo super administrador.',
+        more_info_prompt: decision === 'more_info_requested' ? reason : null,
+        decided_by: user.id,
+        decided_at: nowIso
+      }).eq('id', reqId);
+
+      // Notifica proprietário da empresa por e-mail
+      const { data: owners } = await admin
+        .from('organization_members')
+        .select('email')
+        .eq('organization_id', reqRow.organization_id)
+        .eq('role', 'owner');
+
+      const tplMap: Record<string, { key: 'org_approved' | 'org_rejected' | 'org_more_info'; subj: string; msg: string }> = {
+        approved: { key: 'org_approved', subj: 'CalcuLar — Seu cadastro foi aprovado!', msg: `O acesso da sua empresa ao plano ${reqRow.requested_plan_code} foi liberado. Você já pode usar todos os recursos contratados.` },
+        rejected: { key: 'org_rejected', subj: 'CalcuLar — Atualização sobre sua solicitação de acesso', msg: `Sua solicitação não foi aprovada no momento. Motivo: ${reason}` },
+        more_info_requested: { key: 'org_more_info', subj: 'CalcuLar — Precisamos de informações adicionais', msg: `Para concluir a liberação do seu cadastro, envie as informações solicitadas: ${reason}` }
+      };
+      const info = tplMap[decision];
+      for (const ow of owners || []) {
+        if (ow.email) {
+          await enqueuePlatformEmail(admin, {
+            organizationId: reqRow.organization_id,
+            recipientEmail: ow.email,
+            templateKey: info.key,
+            subject: info.subj,
+            bodyPreview: info.msg
+          });
+        }
+      }
+
+      await writeAuditLog(admin, {
+        adminUserId: user.id, adminEmail: user.email, action: `master_access_request_${decision}`,
+        entityType: 'organization_access_requests', entityId: reqId,
+        targetOrganizationId: reqRow.organization_id, reason: reason || 'Aprovado', ip, userAgent
+      });
+      return jsonResponse({ ok: true, message: `Solicitação atualizada para "${decision}" e cliente notificado.` });
+    }
+
+    if (action === 'set_org_module_override') {
+      const orgId = String(body.organization_id || '').trim();
+      const moduleKey = String(body.module_key || '').trim();
+      const effect = body.effect === 'deny' ? 'deny' : 'allow';
+      const expiresAt = body.expires_at ? String(body.expires_at) : null;
+      const reason = String(body.reason || '').trim();
+      if (!orgId || !moduleKey || reason.length < 3) {
+        return jsonResponse({ error: 'Empresa, módulo e motivo (mín. 3 caracteres) são obrigatórios.' }, 400);
+      }
+
+      const { data: saved, error: ovErr } = await admin
+        .from('organization_module_overrides')
+        .upsert({
+          organization_id: orgId,
+          module_key: moduleKey,
+          effect,
+          expires_at: expiresAt,
+          reason,
+          created_by: user.id
+        }, { onConflict: 'organization_id,module_key' })
+        .select()
+        .single();
+
+      if (ovErr) return jsonResponse({ error: ovErr.message }, 400);
+
+      await writeAuditLog(admin, {
+        adminUserId: user.id, adminEmail: user.email, action: 'master_set_module_override',
+        entityType: 'organization_module_overrides', entityId: saved.id,
+        targetOrganizationId: orgId, reason, metadata: { module_key: moduleKey, effect, expires_at: expiresAt }, ip, userAgent
+      });
+      return jsonResponse({ ok: true, override: saved });
+    }
+
+    if (action === 'remove_org_module_override') {
+      const ovId = String(body.override_id || '').trim();
+      const reason = String(body.reason || 'Remoção de ajuste excepcional de módulo').trim();
+      if (!ovId) return jsonResponse({ error: 'override_id obrigatório.' }, 400);
+      const { data: old } = await admin.from('organization_module_overrides').delete().eq('id', ovId).select().maybeSingle();
+      await writeAuditLog(admin, {
+        adminUserId: user.id, adminEmail: user.email, action: 'master_remove_module_override',
+        entityType: 'organization_module_overrides', entityId: ovId,
+        targetOrganizationId: old?.organization_id || null, reason, metadata: old || {}, ip, userAgent
+      });
+      return jsonResponse({ ok: true });
+    }
+
+    if (action === 'update_platform_settings') {
+      const patch: Record<string, unknown> = { updated_by: user.id };
+      if (typeof body.require_manual_org_approval === 'boolean') patch.require_manual_org_approval = body.require_manual_org_approval;
+      if (body.support_hours_json && typeof body.support_hours_json === 'object') patch.support_hours_json = body.support_hours_json;
+      if (body.support_sla_first_response_hours) patch.support_sla_first_response_hours = Number(body.support_sla_first_response_hours);
+      if (body.support_sla_resolution_hours) patch.support_sla_resolution_hours = Number(body.support_sla_resolution_hours);
+      if (['disabled', 'local_search', 'external_ai'].includes(body.help_assistant_mode)) patch.help_assistant_mode = body.help_assistant_mode;
+      if (body.help_assistant_ai_provider === null || ['openai', 'gemini'].includes(body.help_assistant_ai_provider)) patch.help_assistant_ai_provider = body.help_assistant_ai_provider;
+      if (body.help_assistant_monthly_limit) patch.help_assistant_monthly_limit = Number(body.help_assistant_monthly_limit);
+      if (body.access_log_retention_days) patch.access_log_retention_days = Number(body.access_log_retention_days);
+      if (body.support_retention_days) patch.support_retention_days = Number(body.support_retention_days);
+
+      const { data: saved, error: sErr } = await admin.from('platform_settings').update(patch).eq('id', 1).select().single();
+      if (sErr) return jsonResponse({ error: sErr.message }, 400);
+
+      await writeAuditLog(admin, {
+        adminUserId: user.id, adminEmail: user.email, action: 'master_update_platform_settings',
+        entityType: 'platform_settings', entityId: '1',
+        reason: String(body.reason || 'Atualização de configurações globais da plataforma.'),
+        metadata: patch, ip, userAgent
+      });
+      return jsonResponse({ ok: true, settings: saved });
+    }
+
+    if (action === 'manage_platform_staff') {
+      const op = String(body.op || '').trim();
+      const targetEmail = String(body.email || '').trim().toLowerCase();
+      const targetRole = body.role === 'super_admin' ? 'super_admin' : 'support_agent';
+      const reason = String(body.reason || '').trim();
+      if (!targetEmail.includes('@') || reason.length < 3) {
+        return jsonResponse({ error: 'E-mail válido e motivo (mín. 3 caracteres) são obrigatórios.' }, 400);
+      }
+
+      if (op === 'upsert') {
+        const { data: usersList } = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
+        const foundUser = (usersList?.users || []).find((u) => String(u.email || '').toLowerCase() === targetEmail);
+        if (!foundUser) {
+          return jsonResponse({ error: 'Usuário ainda não possui conta cadastrada no CalcuLar. Peça para criar a conta primeiro.' }, 404);
+        }
+        await admin.from('platform_admins').upsert({
+          user_id: foundUser.id,
+          email: targetEmail,
+          role: targetRole,
+          active: true,
+          created_by: user.id,
+          notes: reason
+        }, { onConflict: 'user_id' });
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_grant_staff_role',
+          entityType: 'platform_admins', entityId: foundUser.id, targetUserId: foundUser.id,
+          reason, metadata: { email: targetEmail, role: targetRole }, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: `${targetEmail} autorizado como ${targetRole} (2FA obrigatório no próximo acesso).` });
+      }
+
+      if (op === 'revoke') {
+        if (targetEmail === user.email.toLowerCase()) {
+          return jsonResponse({ error: 'Você não pode revogar seu próprio acesso de super administrador.' }, 400);
+        }
+        await admin.from('platform_admins').update({ active: false }).ilike('email', targetEmail);
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_revoke_staff_role',
+          entityType: 'platform_admins', entityId: targetEmail, reason, metadata: { email: targetEmail }, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: `Acesso administrativo de ${targetEmail} revogado.` });
+      }
+
+      return jsonResponse({ error: 'Operação de equipe inválida.' }, 400);
     }
 
     return jsonResponse({ error: `Ação "${action}" desconhecida.` }, 400);
