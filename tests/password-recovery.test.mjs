@@ -13,16 +13,41 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-function loadResetPasswordModule() {
+function loadResetPasswordModule(supaCfg) {
   const src = fs.readFileSync(path.join(ROOT, 'reset-password.js'), 'utf8');
+  const win = supaCfg ? { CALCULAR_SUPABASE: supaCfg } : {};
   const sb = {
-    window: {},
+    window: win,
     location: { origin: 'https://calcular-nine-sigma.vercel.app', hostname: 'calcular-nine-sigma.vercel.app', pathname: '/redefinir-senha.html', search: '', hash: '' },
     URLSearchParams, String, Boolean, Array, Object, Number, Math, Date, JSON, encodeURIComponent
   };
   vm.createContext(sb);
   vm.runInContext(src, sb);
-  return sb.window.__CALCULAR_RESET_PASSWORD__;
+  return { RP: sb.window.__CALCULAR_RESET_PASSWORD__, win: sb.window };
+}
+
+function loadDesignSystemModule() {
+  const src = fs.readFileSync(path.join(ROOT, 'ui-theme-auth.js'), 'utf8');
+  const win = {
+    matchMedia: () => ({ matches: false, addEventListener: () => {} })
+  };
+  const sb = {
+    window: win,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    document: {
+      documentElement: { dataset: {} },
+      readyState: 'loading',
+      addEventListener: () => {},
+      getElementById: () => null,
+      querySelector: () => null
+    },
+    location: { origin: 'https://calcular-nine-sigma.vercel.app', hostname: 'calcular-nine-sigma.vercel.app', pathname: '/app.html', search: '', hash: '' },
+    URLSearchParams, String, Boolean, Array, Object, Number, Math, Date, JSON, encodeURIComponent
+  };
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  return sb.window.__CALCULAR_DESIGN_SYSTEM__;
 }
 
 function runIndexRedirectGuard(search, hash) {
@@ -62,7 +87,7 @@ test('1. index.html encaminha links de recuperação para /redefinir-senha.html 
 });
 
 test('2. reset-password.js interpreta corretamente fluxo implícito, token_hash, PKCE e erros', () => {
-  const RP = loadResetPasswordModule();
+  const { RP } = loadResetPasswordModule();
 
   assert.equal(RP.getResetRedirectUrl('https://calcular-nine-sigma.vercel.app'), 'https://calcular-nine-sigma.vercel.app/redefinir-senha.html');
   assert.equal(RP.getResetRedirectUrl('http://127.0.0.1:8787/'), 'http://127.0.0.1:8787/redefinir-senha.html');
@@ -94,11 +119,75 @@ test('3. ui-theme-auth.js envia redirect_to na query string e no body para /rede
   assert.match(src, /redirect_to:\s*resetUrl/);
 });
 
-test('4. Segurança: zero logs de console com tokens/senhas e sintaxe válida em reset-password.js e redefinir-senha.html', () => {
+test('4. Segurança: zero logs de console com tokens/senhas e sintaxe válida em reset-password.js, ui-theme-auth.js e redefinir-senha.html', () => {
   const rpJs = fs.readFileSync(path.join(ROOT, 'reset-password.js'), 'utf8');
+  const uiJs = fs.readFileSync(path.join(ROOT, 'ui-theme-auth.js'), 'utf8');
   const rpHtml = fs.readFileSync(path.join(ROOT, 'redefinir-senha.html'), 'utf8');
   assert.doesNotThrow(() => new vm.Script(rpJs, { filename: 'reset-password.js' }));
+  assert.doesNotThrow(() => new vm.Script(uiJs, { filename: 'ui-theme-auth.js' }));
   assert.doesNotMatch(rpJs, /console\.(log|debug|info|warn|error)\s*\(/, 'reset-password.js não deve gravar logs no console');
+  assert.doesNotMatch(uiJs, /console\.(log|debug|info|warn|error)\s*\(/, 'ui-theme-auth.js não deve gravar logs no console');
   assert.match(rpHtml, /src="\.\/reset-password\.js"/);
   assert.match(rpHtml, /src="\.\/supabase-config\.js"/);
+});
+
+test('5. Envio de e-mail trata 200 (genérico), 429 rate-limit, SMTP/email_address_not_authorized e erro de rede sem falso sucesso', async () => {
+  const { RP, win } = loadResetPasswordModule({ url: 'https://exemplo.supabase.co', key: 'sb_publishable_test', databaseReady: true });
+  const DS = loadDesignSystemModule();
+
+  // 200 OK (inclui e-mail inexistente no Supabase Auth): mensagem genérica, sem revelar existência
+  const r200 = await RP.requestPasswordRecoveryEmail('inexistente@teste.com', async () => ({
+    ok: true, status: 200, headers: { get: () => null }, json: async () => ({})
+  }));
+  assert.equal(r200.ok, true);
+  assert.equal(r200.kind, 'sent');
+  assert.match(r200.message, /se o e-mail estiver cadastrado/i);
+
+  // 429 over_email_send_rate_limit: NÃO mostra sucesso; informa limite e tempo de espera
+  const r429 = await RP.requestPasswordRecoveryEmail('teste@teste.com', async () => ({
+    ok: false, status: 429, headers: { get: (k) => (k === 'retry-after' ? '75' : null) },
+    json: async () => ({ error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' })
+  }));
+  assert.equal(r429.ok, false);
+  assert.equal(r429.kind, 'rate_limit');
+  assert.equal(r429.retryAfterSec, 75);
+  assert.match(r429.message, /limite temporário/i);
+  assert.equal(win.__CALCULAR_AUTH_EMAIL_DIAG__.errorCode, 'over_email_send_rate_limit');
+  assert.equal(win.__CALCULAR_AUTH_EMAIL_DIAG__.status, 429);
+  assert.equal('email' in win.__CALCULAR_AUTH_EMAIL_DIAG__, false, 'diagnóstico não pode armazenar e-mail ou PII');
+
+  // email_address_not_authorized (SMTP padrão do Supabase): NÃO mente dizendo que enviou
+  const rUnauth = RP.classifyAuthEmailResponse(400, { error_code: 'email_address_not_authorized', msg: 'Email address not authorized' });
+  assert.equal(rUnauth.ok, false);
+  assert.equal(rUnauth.kind, 'delivery_error');
+  assert.match(rUnauth.message, /não foi possível enviar/i);
+  assert.doesNotMatch(rUnauth.message, /smtp|supabase/i);
+
+  // 500 falha SMTP: mensagem útil e segura, sem detalhes técnicos internos
+  const r500 = RP.classifyAuthEmailResponse(500, { error_code: 'unexpected_failure', msg: 'Error sending recovery email' });
+  assert.equal(r500.ok, false);
+  assert.equal(r500.kind, 'delivery_error');
+  assert.match(r500.message, /não foi possível enviar/i);
+
+  // Falha de rede: retorna erro de conexão sem falso positivo
+  const rNet = await RP.requestPasswordRecoveryEmail('teste@teste.com', async () => { throw new Error('network down'); });
+  assert.equal(rNet.ok, false);
+  assert.equal(rNet.kind, 'network');
+  assert.match(rNet.message, /conectar/i);
+
+  // ui-theme-auth.js: classificador de recuperação e sanitização de erros de cadastro/login
+  const ui429 = DS.classifyRecoverResponse(429, { error_code: 'over_email_send_rate_limit', msg: 'For security purposes, you can only request this after 48 seconds.' });
+  assert.equal(ui429.ok, false);
+  assert.equal(ui429.retryAfterSec, 48);
+  assert.match(DS.sanitizeAuthError('email rate limit exceeded', 'signup', { status: 429, code: 'over_email_send_rate_limit' }), /limite temporário/i);
+  assert.match(DS.sanitizeAuthError('Email address not authorized', 'signup', { status: 400, code: 'email_address_not_authorized' }), /não foi possível enviar/i);
+  assert.match(DS.sanitizeAuthError('User already registered', 'signup', { status: 422 }), /não foi possível concluir o cadastro/i);
+});
+
+test('6. platform-master-api não engole erros de convite/recuperação e app.html envia redirect_to no cadastro', () => {
+  const edgeSrc = fs.readFileSync(path.join(ROOT, 'supabase', 'functions', 'platform-master-api', 'index.ts'), 'utf8');
+  const appHtml = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+  assert.match(edgeSrc, /function formatAuthEmailServerError/);
+  assert.doesNotMatch(edgeSrc, /inviteUserByEmail\([\s\S]{0,120}\)\.catch\(\(\) => \{\}\)/, 'resend_invite não deve engolir erros');
+  assert.match(appHtml, /signup\?redirect_to=/, 'signup deve informar redirect_to para /app.html');
 });

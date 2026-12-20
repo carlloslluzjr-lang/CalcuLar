@@ -18,6 +18,21 @@ import {
   createMpCheckoutPreference
 } from '../_shared/billing-adapters/mercadopago.ts';
 
+function formatAuthEmailServerError(op: string, err: { message?: string; status?: number; code?: string }) {
+  const status = Number(err?.status || 0);
+  const code = String(err?.code || '').toLowerCase();
+  const lower = String(err?.message || '').toLowerCase();
+  // Registra apenas código/status seguros no servidor (sem e-mail, token, link ou senha)
+  console.error('[platform-master-api][auth-email]', JSON.stringify({ op, status, code: code || 'unknown' }));
+  if (status === 429 || code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' || lower.includes('rate limit')) {
+    return jsonResponse({ error: 'Limite temporário de envio de e-mails do Supabase Auth atingido. Aguarde ou configure um provedor SMTP próprio no painel do Supabase.', error_code: code || 'over_email_send_rate_limit' }, 429);
+  }
+  if (code === 'email_address_not_authorized' || lower.includes('not authorized')) {
+    return jsonResponse({ error: 'O envio padrão do Supabase Auth só entrega para e-mails da equipe do projeto. Configure um SMTP próprio em Authentication > SMTP no painel do Supabase.', error_code: 'email_address_not_authorized' }, 400);
+  }
+  return jsonResponse({ error: 'Não foi possível enviar o e-mail de autenticação agora. Verifique as configurações de SMTP no painel do Supabase.', error_code: code || 'email_delivery_failed' }, status >= 500 ? 502 : 400);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return jsonResponse({ error: 'Método não permitido.' }, 405);
@@ -572,7 +587,7 @@ Deno.serve(async (req) => {
         const { error: recErr } = await admin.auth.resetPasswordForEmail(targetEmail, {
           redirectTo: `${mpCfg.appBaseUrl}/redefinir-senha.html`
         });
-        if (recErr) return jsonResponse({ error: recErr.message }, 400);
+        if (recErr) return formatAuthEmailServerError('send_password_reset', recErr);
 
         await writeAuditLog(admin, {
           adminUserId: user.id, adminEmail: user.email, action: 'master_send_password_reset',
@@ -1040,7 +1055,7 @@ Deno.serve(async (req) => {
         const { error: recErr } = await admin.auth.resetPasswordForEmail(targetEmail, {
           redirectTo: `${mpCfg.appBaseUrl}/redefinir-senha.html`
         });
-        if (recErr) return jsonResponse({ error: recErr.message }, 400);
+        if (recErr) return formatAuthEmailServerError('force_password_reset', recErr);
         if (targetUserId) await admin.auth.admin.signOut(targetUserId, 'global').catch(() => {});
 
         await writeAuditLog(admin, {
@@ -1053,9 +1068,10 @@ Deno.serve(async (req) => {
 
       if (op === 'resend_invite') {
         if (!targetEmail) return jsonResponse({ error: 'email obrigatório.' }, 400);
-        await admin.auth.admin.inviteUserByEmail(targetEmail, {
+        const { error: invErr } = await admin.auth.admin.inviteUserByEmail(targetEmail, {
           redirectTo: `${mpCfg.appBaseUrl}/app.html`
-        }).catch(() => {});
+        });
+        if (invErr) return formatAuthEmailServerError('resend_invite', invErr);
         await writeAuditLog(admin, {
           adminUserId: user.id, adminEmail: user.email, action: 'master_resend_invite',
           entityType: 'auth_user', entityId: targetUserId || targetEmail,

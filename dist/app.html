@@ -6343,7 +6343,7 @@ ______________________________________________
       if (!r.ok) throw Error(data?.message || data?.msg || data?.error_description || `Supabase respondeu ${r.status}`);
       return data;
     }
-    async function auth(path, body) { const c = cfg(); const r = await fetch(`${c.url.replace(/\/$/, '')}/auth/v1/${path}`, { method: 'POST', headers: { apikey: c.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let d; try { d = await r.json() } catch { d = {} } if (!r.ok) throw Error(d.msg || d.message || d.error_description || `Autenticação respondeu ${r.status}`); return d }
+    async function auth(path, body) { const c = cfg(); const r = await fetch(`${c.url.replace(/\/$/, '')}/auth/v1/${path}`, { method: 'POST', headers: { apikey: c.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let d; try { d = await r.json() } catch { d = {} } if (!r.ok) { const err = Error(d.msg || d.message || d.error_description || `Autenticação respondeu ${r.status}`); err.status = r.status; err.code = String(d.error_code || d.code || '').toLowerCase(); if (r.status === 429 || r.status >= 500 || err.code === 'email_address_not_authorized') { window.__CALCULAR_AUTH_EMAIL_DIAG__ = { at: new Date().toISOString(), flow: String(path).split('?')[0], status: r.status, errorCode: err.code }; } throw err; } return d }
     function setSession(s) { session = s?.access_token ? s : null; localStorage.setItem(KEY, JSON.stringify(session)); }
     function showAuth() {
       $('#authScreen').classList.remove('hidden');
@@ -6464,7 +6464,8 @@ ______________________________________________
             await loginWithCredentials(emailInput, fullName || 'Usuário CalcuLar', 'owner');
             return;
           }
-          d = await auth('signup', { email: emailInput, password: passInput, data: { full_name: fullName || emailInput.split('@')[0], phone: ($('#signupPhone')?.value || '').trim() || null } });
+          const signupRedirect = `${location.origin.replace(/\/+$/, '')}/app.html`;
+          d = await auth(`signup?redirect_to=${encodeURIComponent(signupRedirect)}`, { email: emailInput, password: passInput, data: { full_name: fullName || emailInput.split('@')[0], phone: ($('#signupPhone')?.value || '').trim() || null } });
           if (d?.access_token) {
             setSession(d);
             try { sessionStorage.setItem('calcular_authenticated', '1'); } catch { }
@@ -6486,7 +6487,7 @@ ______________________________________________
         if (authMode === 'email') {
           window.__CALCULAR_MASTER__?.logAuthAccessEvent?.({ result: 'failure', email: ($('#email')?.value || '').trim().toLowerCase(), auth_method: 'password', failure_reason: 'credenciais_invalidas' });
         }
-        msg.textContent = ds?.sanitizeAuthError ? ds.sanitizeAuthError(e.message, authMode) : e.message
+        msg.textContent = ds?.sanitizeAuthError ? ds.sanitizeAuthError(e.message, authMode, e) : e.message
       } finally { if (btn && btn.dataset.prevText) { btn.disabled = false; btn.textContent = btn.dataset.prevText; } }
     }
     $('#authSubmit').onclick = authSubmit;

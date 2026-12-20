@@ -8,8 +8,10 @@
 
   const THEME_KEY = 'calcular_theme';
   const ATTEMPTS_KEY = 'calcular_auth_attempts_v1';
+  const REC_COOLDOWN_KEY = 'calcular_recovery_cooldown_until_v1';
   const MAX_ATTEMPTS = 5;
   const LOCK_MS = 5 * 60 * 1000;
+  const DEFAULT_REC_COOLDOWN_SEC = 60;
 
   // --------------------------------------------------------------------------
   // 1. TEMA CLARO / ESCURO / SISTEMA (respeita preferência do aparelho)
@@ -89,9 +91,120 @@
     return Math.max(0, Math.ceil((LOCK_MS - (Date.now() - oldest)) / 1000));
   }
 
+  function getRecoveryCooldownSec() {
+    try {
+      const until = Number(sessionStorage.getItem(REC_COOLDOWN_KEY) || 0);
+      if (!until || Number.isNaN(until)) return 0;
+      return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    } catch { return 0; }
+  }
+  function setRecoveryCooldownSec(seconds) {
+    const sec = Math.max(1, Math.min(900, Number(seconds) || DEFAULT_REC_COOLDOWN_SEC));
+    try { sessionStorage.setItem(REC_COOLDOWN_KEY, String(Date.now() + sec * 1000)); } catch {}
+    return sec;
+  }
+
+  function recordSafeAuthEmailDiag(flow, status, errorCode) {
+    window.__CALCULAR_AUTH_EMAIL_DIAG__ = {
+      at: new Date().toISOString(),
+      flow: String(flow || 'auth'),
+      status: Number(status || 0),
+      errorCode: String(errorCode || '')
+    };
+  }
+
+  function classifyRecoverResponse(status, payload, retryAfterHeader) {
+    const code = String(payload?.error_code || payload?.code || '').toLowerCase();
+    const rawMsg = String(payload?.msg || payload?.message || payload?.error_description || payload?.error || '');
+    const lower = rawMsg.toLowerCase();
+
+    if (status >= 200 && status < 300) {
+      return {
+        ok: true,
+        kind: 'sent',
+        status,
+        errorCode: '',
+        cooldownSec: DEFAULT_REC_COOLDOWN_SEC,
+        message: 'Se o e-mail estiver cadastrado, enviaremos um link para redefinir sua senha. Confira também a caixa de spam.'
+      };
+    }
+
+    if (
+      status === 429 ||
+      code === 'over_email_send_rate_limit' ||
+      code === 'over_request_rate_limit' ||
+      lower.includes('rate limit') ||
+      lower.includes('for security purposes') ||
+      lower.includes('too many requests')
+    ) {
+      const hdr = Number(retryAfterHeader);
+      const m = rawMsg.match(/after\s+(\d+)\s*seconds?/i);
+      const retryAfterSec = (Number.isFinite(hdr) && hdr > 0)
+        ? Math.min(900, Math.ceil(hdr))
+        : (m ? Math.min(900, Math.max(1, Number(m[1]))) : DEFAULT_REC_COOLDOWN_SEC);
+      return {
+        ok: false,
+        kind: 'rate_limit',
+        status,
+        errorCode: code || 'over_email_send_rate_limit',
+        retryAfterSec,
+        message: `Limite temporário de envio de e-mails atingido. Aguarde ${retryAfterSec}s antes de solicitar um novo link.`
+      };
+    }
+
+    if (
+      code === 'email_address_not_authorized' ||
+      status >= 500 ||
+      code === 'unexpected_failure' ||
+      lower.includes('smtp') ||
+      lower.includes('error sending') ||
+      lower.includes('mailer') ||
+      lower.includes('email provider')
+    ) {
+      return {
+        ok: false,
+        kind: 'delivery_error',
+        status,
+        errorCode: code || (status >= 500 ? 'smtp_server_error' : 'email_delivery_failed'),
+        message: 'Não foi possível enviar o e-mail de recuperação agora. Tente novamente em alguns minutos.'
+      };
+    }
+
+    return {
+      ok: false,
+      kind: 'request_error',
+      status,
+      errorCode: code || `http_${status || 0}`,
+      message: 'Não foi possível concluir o envio agora. Tente novamente em alguns minutos.'
+    };
+  }
+
   // Sanitiza mensagens de erro para nunca revelar se um e-mail existe no banco
-  function sanitizeAuthError(rawMsg, mode) {
+  function sanitizeAuthError(rawMsg, mode, errObj) {
     const s = String(rawMsg || '').toLowerCase();
+    const code = String(errObj?.code || '').toLowerCase();
+    const status = Number(errObj?.status || 0);
+
+    if (
+      status === 429 ||
+      code === 'over_email_send_rate_limit' ||
+      code === 'over_request_rate_limit' ||
+      s.includes('rate limit') ||
+      s.includes('for security purposes') ||
+      s.includes('too many requests')
+    ) {
+      return 'Limite temporário de envio atingido. Aguarde alguns instantes e tente novamente.';
+    }
+    if (
+      code === 'email_address_not_authorized' ||
+      status >= 500 ||
+      code === 'unexpected_failure' ||
+      s.includes('error sending') ||
+      s.includes('smtp') ||
+      s.includes('mailer')
+    ) {
+      return 'Não foi possível enviar o e-mail de autenticação agora. Tente novamente em alguns minutos.';
+    }
     if (mode === 'email' && (s.includes('invalid login') || s.includes('user not found') || s.includes('email not confirmed') || s.includes('invalid credentials'))) {
       return 'E-mail ou senha inválidos. Confira seus dados ou use "Esqueci minha senha".';
     }
@@ -260,37 +373,97 @@
         btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
       };
 
+      let recCooldownTimer = null;
+      const startRecCooldown = (btn, seconds, prefixLabel) => {
+        if (!btn) return;
+        if (recCooldownTimer) { clearInterval(recCooldownTimer); recCooldownTimer = null; }
+        setRecoveryCooldownSec(seconds);
+        const tick = () => {
+          const rem = getRecoveryCooldownSec();
+          if (rem <= 0) {
+            if (recCooldownTimer) { clearInterval(recCooldownTimer); recCooldownTimer = null; }
+            btn.disabled = false;
+            btn.textContent = 'Enviar link de recuperação';
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = `${prefixLabel} (${rem}s)`;
+        };
+        tick();
+        recCooldownTimer = setInterval(tick, 1000);
+      };
+
       document.getElementById('btnSendRecovery').onclick = async () => {
         const email = (document.getElementById('recEmail').value || '').trim().toLowerCase();
         const msg = document.getElementById('recMsg');
         const btn = document.getElementById('btnSendRecovery');
         msg.className = 'error';
         msg.textContent = '';
+
+        const coolSec = getRecoveryCooldownSec();
+        if (coolSec > 0) {
+          msg.textContent = `Aguarde ${coolSec}s antes de solicitar um novo link.`;
+          startRecCooldown(btn, coolSec, 'Aguarde');
+          return;
+        }
+        const lockSec = getLockRemainingSec();
+        if (lockSec > 0) {
+          msg.textContent = `Muitas tentativas seguidas. Aguarde ${lockSec}s e tente novamente.`;
+          return;
+        }
         if (!email || !email.includes('@')) {
           msg.textContent = 'Informe um endereço de e-mail válido.';
           return;
         }
         btn.disabled = true;
         btn.textContent = 'Enviando…';
+        let keepDisabledForCooldown = false;
         try {
           const cfg = getSupaCfg();
           const resetUrl = `${location.origin.replace(/\/+$/, '')}/redefinir-senha.html`;
           if (cfg.url && cfg.key && cfg.databaseReady !== false) {
-            await fetch(`${cfg.url.replace(/\/+$/, '')}/auth/v1/recover?redirect_to=${encodeURIComponent(resetUrl)}`, {
+            const res = await fetch(`${cfg.url.replace(/\/+$/, '')}/auth/v1/recover?redirect_to=${encodeURIComponent(resetUrl)}`, {
               method: 'POST',
               headers: { apikey: cfg.key, 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 email,
                 redirect_to: resetUrl
               })
-            }).catch(() => {});
+            });
+            const payload = await res.json().catch(() => ({}));
+            const retryAfter = res.headers?.get?.('retry-after') || null;
+            const classified = classifyRecoverResponse(res.status, payload, retryAfter);
+            if (!classified.ok) {
+              recordSafeAuthEmailDiag('recover', classified.status, classified.errorCode);
+              msg.className = 'error';
+              msg.textContent = classified.message;
+              if (classified.kind === 'rate_limit') {
+                keepDisabledForCooldown = true;
+                startRecCooldown(btn, classified.retryAfterSec || DEFAULT_REC_COOLDOWN_SEC, 'Aguarde');
+              }
+              return;
+            }
+            // 2xx: mensagem sempre genérica por segurança (não revela se o e-mail existe)
+            msg.className = 'ok';
+            msg.textContent = classified.message;
+            keepDisabledForCooldown = true;
+            startRecCooldown(btn, classified.cooldownSec || DEFAULT_REC_COOLDOWN_SEC, 'Reenviar em');
+            return;
           }
-          // Mensagem sempre genérica por segurança (não revela se o e-mail existe)
+          // Ambiente local sem Supabase remoto configurado
           msg.className = 'ok';
-          msg.textContent = 'Se o e-mail estiver cadastrado, enviaremos um link para redefinir sua senha.';
+          msg.textContent = 'Se o e-mail estiver cadastrado, enviaremos um link para redefinir sua senha. Confira também a caixa de spam.';
+          keepDisabledForCooldown = true;
+          startRecCooldown(btn, DEFAULT_REC_COOLDOWN_SEC, 'Reenviar em');
+        } catch {
+          recordSafeAuthEmailDiag('recover', 0, 'network_error');
+          msg.className = 'error';
+          msg.textContent = 'Não foi possível conectar ao serviço de e-mail agora. Confira sua conexão e tente novamente.';
         } finally {
-          btn.disabled = false;
-          btn.textContent = 'Enviar link de recuperação';
+          if (!keepDisabledForCooldown) {
+            btn.disabled = false;
+            btn.textContent = 'Enviar link de recuperação';
+          }
         }
       };
 
@@ -414,6 +587,7 @@
     getLockRemainingSec,
     recordFailedAttempt,
     clearAttempts,
-    sanitizeAuthError
+    sanitizeAuthError,
+    classifyRecoverResponse
   };
 })();
