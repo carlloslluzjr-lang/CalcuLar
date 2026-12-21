@@ -783,7 +783,8 @@
       <div class="crm-tabs" id="crmSubTabs">
         <button type="button" class="crm-tab-btn active" data-crm-subtab="kanban">📋 Kanban do Funil</button>
         <button type="button" class="crm-tab-btn" data-crm-subtab="list">📑 Lista de Leads</button>
-        <button type="button" class="crm-tab-btn" data-crm-subtab="tasks">📆 Tarefas e Agenda de Visitas</button>
+        <button type="button" class="crm-tab-btn" data-crm-subtab="visits">📅 Agenda de Visitas</button>
+        <button type="button" class="crm-tab-btn" data-crm-subtab="tasks">📆 Tarefas e Lembretes</button>
       </div>
 
       <div class="crm-kpis" id="crmKpis"></div>
@@ -841,6 +842,8 @@
           <div id="crmListPagination" style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:8px"></div>
         </div>
       </div>
+
+      <div id="crmVisitsPane" class="hidden"></div>
 
       <div id="crmTasksPane" class="hidden">
         <div class="card cardpad">
@@ -972,6 +975,7 @@
     view.querySelectorAll('[data-crm-subtab]').forEach(b => b.classList.toggle('active', b.dataset.crmSubtab === uiState.subTab));
     document.getElementById('crmKanbanPane').classList.toggle('hidden', uiState.subTab !== 'kanban');
     document.getElementById('crmListPane').classList.toggle('hidden', uiState.subTab !== 'list');
+    document.getElementById('crmVisitsPane')?.classList.toggle('hidden', uiState.subTab !== 'visits');
     document.getElementById('crmTasksPane').classList.toggle('hidden', uiState.subTab !== 'tasks');
 
     const filteredLeads = getFilteredLeads(ctx, funnel, stages);
@@ -1020,6 +1024,8 @@
       paintKanban({ B, stages, filteredLeads, devById, memberById, nextTaskByLead, simsByLead, resvByLead, canWrite, nowTs });
     } else if (uiState.subTab === 'list') {
       paintList({ B, filteredLeads, stageById, stages, devById, memberById, canWrite });
+    } else if (uiState.subTab === 'visits') {
+      window.__CALCULAR_GOOGLE_CALENDAR__?.paintVisitsCalendar?.(document.getElementById('crmVisitsPane'));
     } else {
       paintTasks({ B, pendingTasks, allActivities, leads: filterLeadsByRole(ctx.customers || [], ctx), memberById, nowTs, canWrite });
     }
@@ -1085,9 +1091,11 @@
                     ${simsByLead?.get(String(l.id)) ? `<span class="crm-pill ok" title="Simulações vinculadas">▦ ${simsByLead.get(String(l.id))} sim.</span>` : ''}
                     ${resvByLead?.get(String(l.id)) ? `<span class="crm-pill warn" title="Solicitação de reserva vinculada">⏳ Reserva</span>` : ''}
                   </div>
+                  ${window.__CALCULAR_GOOGLE_CALENDAR__?.renderLeadCardVisitBadge ? window.__CALCULAR_GOOGLE_CALENDAR__.renderLeadCardVisitBadge(l.id) : ''}
                   ${nextTask ? `<div style="margin-top:6px;font-size:11px;color:${taskOverdue ? '#b91c1c' : '#334155'};font-weight:${taskOverdue ? '700' : '500'}">${ACTIVITY_ICONS[nextTask.activity_type] || '✅'} ${esc(nextTask.title)}${nextTask.due_at ? ` (${fmtDateTimeBr(nextTask.due_at)})` : ''}</div>` : ''}
                   <div class="crm-card-foot">
                     <button type="button" class="btn small" style="padding:4px 8px;font-size:11px" data-crm-open="${esc(l.id)}">Abrir ficha</button>
+                    ${canWrite ? `<button type="button" class="btn small" style="padding:4px 8px;font-size:11px" data-crm-visit="${esc(l.id)}" title="Agendar ou remarcar visita">📅 Visita</button>` : ''}
                     ${canWrite ? `<button type="button" class="btn small" style="padding:4px 8px;font-size:11px" data-crm-move="${esc(l.id)}">⇄ Mover</button>` : ''}
                   </div>
                 </article>`;
@@ -1118,6 +1126,7 @@
     });
 
     board.querySelectorAll('[data-crm-open]').forEach(b => b.onclick = () => openLeadDetailModal(b.dataset.crmOpen));
+    board.querySelectorAll('[data-crm-visit]').forEach(b => b.onclick = () => window.__CALCULAR_GOOGLE_CALENDAR__?.openScheduleVisitModal?.(b.dataset.crmVisit));
     board.querySelectorAll('[data-crm-move]').forEach(b => b.onclick = () => openQuickMoveModal(b.dataset.crmMove));
     board.querySelectorAll('[data-crm-more]').forEach(b => b.onclick = () => {
       const sid = b.dataset.crmMore;
@@ -1252,14 +1261,21 @@
         const reasonKey = document.getElementById('crmLostReason').value;
         if (!reasonKey) throw Error('Informe o motivo obrigatório da perda.');
         const detail = document.getElementById('crmLostDetail').value.trim();
+        const lossText = `${LOST_REASONS[reasonKey]}${detail ? ' — ' + detail : ''}`;
         await commitStageMove(lead, fromStage, targetStage, {
           lead_status: 'lost',
           lost_reason: reasonKey,
           lost_reason_detail: detail || null,
           closed_at: new Date().toISOString(),
-          reason: `${LOST_REASONS[reasonKey]}${detail ? ' — ' + detail : ''}`
+          reason: lossText
         });
+        await window.__CALCULAR_GOOGLE_CALENDAR__?.handleLeadMarkedLost?.(lead, lossText);
       });
+      return;
+    }
+
+    // Intercepta "Visita agendada" (abre janela obrigatória; cancelar mantém etapa) e "Visita realizada"
+    if (window.__CALCULAR_GOOGLE_CALENDAR__?.interceptStageMove?.(lead, fromStage, targetStage, (extra) => commitStageMove(lead, fromStage, targetStage, extra))) {
       return;
     }
 
@@ -1450,7 +1466,8 @@
 
     const html = `
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
-        ${canWrite ? `<button type="button" class="btn small primary" id="ldAddTaskBtn">＋ Tarefa / Visita</button>` : ''}
+        ${canWrite ? `<button type="button" class="btn small primary" id="ldScheduleVisitBtn">📅 Agendar / Remarcar Visita</button>` : ''}
+        ${canWrite ? `<button type="button" class="btn small" id="ldAddTaskBtn">＋ Tarefa</button>` : ''}
         ${canWrite ? `<button type="button" class="btn small" id="ldAddNoteBtn">📝 Anotação / Ligação</button>` : ''}
         ${canWrite ? `<button type="button" class="btn small" id="ldOpenSimBtn">▦ Simular para este Lead</button>` : ''}
         ${canWrite ? `<button type="button" class="btn small" id="ldAttachSimBtn">📎 Anexar Simulação</button>` : ''}
@@ -1543,6 +1560,8 @@
     }, { wide: true });
 
     setTimeout(() => {
+      const btnVisit = document.getElementById('ldScheduleVisitBtn');
+      if (btnVisit) btnVisit.onclick = () => window.__CALCULAR_GOOGLE_CALENDAR__?.openScheduleVisitModal?.(lead.id);
       const btnTask = document.getElementById('ldAddTaskBtn');
       if (btnTask) btnTask.onclick = () => openActivityModal(lead.id, 'task');
       const btnNote = document.getElementById('ldAddNoteBtn');
@@ -1949,6 +1968,19 @@
     return res;
   }
 
+  async function commitStageMoveDirect(lead, targetStage, reason) {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    const ctx = B.getContext();
+    const fromStage = (ctx.crmStages || []).find(s => String(s.id) === String(lead.stage_id));
+    await commitStageMove(lead, fromStage, targetStage, {
+      lead_status: targetStage.stage_type === 'won' ? 'won' : targetStage.stage_type === 'lost' ? 'lost' : 'open',
+      closed_at: null,
+      lost_reason: null,
+      lost_reason_detail: null,
+      reason: reason || 'Atualizado automaticamente'
+    });
+  }
+
   window.__CALCULAR_CRM__ = {
     SOURCE_LABELS,
     LOST_REASONS,
@@ -1962,6 +1994,7 @@
     paint,
     openLeadDetailModal,
     requestMoveLeadToStage,
+    commitStageMoveDirect,
     convertInboundToCrm
   };
 })();

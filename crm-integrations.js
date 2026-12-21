@@ -707,6 +707,9 @@
       alertBox.innerHTML = '';
     }
 
+    // 1.5 Cartão Google Agenda (conexão pessoal + status da equipe para gestores)
+    window.__CALCULAR_GOOGLE_CALENDAR__?.mountInIntegrationsView?.();
+
     // 2. Cartões de Integração (WhatsApp, Facebook/Instagram, Meta Lead Ads)
     const providers = ['whatsapp_cloud', 'facebook_instagram', 'meta_lead_ads'];
     document.getElementById('crmIntCardsGrid').innerHTML = providers.map(pKey => {

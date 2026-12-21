@@ -43,6 +43,7 @@ const PUBLIC_ASSETS = [
   'finance-efd.js',
   'crm-core.js',
   'crm-integrations.js',
+  'crm-google-calendar.js',
   'crm-inbox.js',
   'crm-analytics-automations.js',
   'crm-phase5-integrations.js',

@@ -1004,6 +1004,7 @@
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
         <button type="button" class="btn small primary" id="btnInbOpenLead360">🎯 Ficha 360°</button>
+        <button type="button" class="btn small" id="btnInbScheduleVisit">📅 Agendar visita</button>
         ${!optOut ? `<button type="button" class="btn small danger" id="btnInbMarkOptOut">🚫 Opt-out</button>` : ''}
       </div>
       <h4 style="margin:8px 0 6px;font-size:12px;text-transform:uppercase;color:#64748b">Próximas Tarefas (${leadTasks.length})</h4>
@@ -1014,6 +1015,8 @@
     if (stSel && lead) stSel.onchange = () => window.__CALCULAR_CRM__?.requestMoveLeadToStage(lead.id, stSel.value);
     const btn360 = document.getElementById('btnInbOpenLead360');
     if (btn360 && lead) btn360.onclick = () => window.__CALCULAR_CRM__?.openLeadDetailModal(lead.id);
+    const btnInbVisit = document.getElementById('btnInbScheduleVisit');
+    if (btnInbVisit && lead) btnInbVisit.onclick = () => window.__CALCULAR_GOOGLE_CALENDAR__?.openScheduleVisitModal?.(lead.id);
     const btnOpt = document.getElementById('btnInbMarkOptOut');
     if (btnOpt && lead) btnOpt.onclick = async () => {
       if (!confirm('Registrar opt-out para este contato? Ele deixará de receber mensagens ativas do sistema.')) return;
