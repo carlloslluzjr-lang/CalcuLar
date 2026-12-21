@@ -32,18 +32,52 @@
   const PLAN_NAMES = {
     corretor: 'Corretor autônomo',
     empresas: 'Imobiliárias / Incorporadoras / Loteadoras',
-    master: 'Master'
+    master: 'Master',
+    sem_plano: 'Sem plano'
+  };
+
+  const USER_STATUS_META = {
+    active: { label: 'Ativo', cls: '' },
+    trialing: { label: 'Em teste', cls: 'blue' },
+    awaiting_payment: { label: 'Aguardando pagamento', cls: 'amber' },
+    email_unconfirmed: { label: 'E-mail não confirmado', cls: 'amber' },
+    incomplete_registration: { label: 'Cadastro incompleto', cls: 'amber' },
+    no_plan: { label: 'Sem plano escolhido', cls: 'amber' },
+    pending_approval: { label: 'Aguardando autorização', cls: 'amber' },
+    suspended: { label: 'Suspenso', cls: 'red' },
+    blocked: { label: 'Bloqueado', cls: 'red' },
+    trash_pending_purge: { label: 'Na lixeira (30d)', cls: 'red' }
+  };
+
+  const PAY_STATUS_LABELS = {
+    active: 'Em dia',
+    trialing: 'Teste grátis',
+    awaiting_payment: 'Aguardando pagamento',
+    past_due: 'Atrasado (aviso)',
+    read_only: 'Somente leitura (3d+)',
+    restricted: 'Bloqueado (7d+)',
+    canceled: 'Cancelado',
+    no_plan: 'Sem plano',
+    incomplete: 'Incompleto'
   };
 
   const extState = {
     accessSubTab: 'users',
-    userFilters: { q: '', plan: '', status: '' },
-    plansAuthTab: 'queue',
+    userFilters: { q: '', plan: '', status: '', payment: '', days: '', onlyOrphans: false, showTrash: true },
+    selectedUserIds: new Set(),
+    plansAuthTab: 'plans_mp',
     supportTab: 'tickets',
     supportFilters: { status: '', plan: '', priority: '', ticketType: '', ownerKind: '' },
     selectedTicketId: null,
     helpTab: 'articles'
   };
+
+  function fmtCentsLocal(cents) {
+    if (cents === null || cents === undefined || cents === '') return 'Sob consulta';
+    const n = Number(cents) / 100;
+    if (!Number.isFinite(n)) return '—';
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
+  }
 
   function getLocalAuthHubStore() {
     const KEY = 'calcular_master_auth_hub_v1';
@@ -69,12 +103,13 @@
         support_retention_days: 365
       },
       users: [
-        { user_id: 'u-h1', full_name: 'Ana Souza', email: 'ana@horizonte.demo', organization_id: 'org-demo-1', organization_name: 'Horizonte Incorporadora Ltda', plan_code: 'empresas', role: 'owner', status: 'active', created_at: dAgo(42), last_access_at: dAgo(0) },
-        { user_id: 'u-h2', full_name: 'Marcos Silva', email: 'marcos@horizonte.demo', organization_id: 'org-demo-1', organization_name: 'Horizonte Incorporadora Ltda', plan_code: 'empresas', role: 'broker', status: 'active', created_at: dAgo(35), last_access_at: dAgo(1) },
-        { user_id: 'u-c1', full_name: 'Carlos Lima', email: 'carlos@corretor.demo', organization_id: 'org-demo-2', organization_name: 'Carlos Lima Corretor', plan_code: 'corretor', role: 'owner', status: 'active', created_at: dAgo(12), last_access_at: dAgo(0) },
-        { user_id: 'u-v1', full_name: 'Roberto Mendes', email: 'roberto@vertice.demo', organization_id: 'org-demo-3', organization_name: 'Grupo Vértice Urbanismo', plan_code: 'master', role: 'owner', status: 'active', created_at: dAgo(85), last_access_at: dAgo(0) },
-        { user_id: 'u-s1', full_name: 'Fernanda Dias', email: 'fernanda@solar.demo', organization_id: 'org-demo-4', organization_name: 'Solar Imóveis Teste', plan_code: 'empresas', role: 'owner', status: 'pending_approval', created_at: dAgo(1), last_access_at: dAgo(1) },
-        { user_id: 'u-a1', full_name: 'Eduardo Rocha', email: 'eduardo@aurora.demo', organization_id: 'org-demo-5', organization_name: 'Loteadora Aurora', plan_code: 'empresas', role: 'owner', status: 'suspended', suspended_reason: 'Solicitação temporária de bloqueio', created_at: dAgo(60), last_access_at: dAgo(19) }
+        { user_id: 'u-h1', full_name: 'Ana Souza', email: 'ana@horizonte.demo', phone: '(11) 99911-2233', organization_id: 'org-demo-1', organization_name: 'Horizonte Incorporadora Ltda', plan_code: 'empresas', role: 'owner', status: 'active', payment_status: 'active', email_confirmed: true, is_orphan: false, orphan_reasons: [], is_sole_owner: true, has_active_mp_subscription: true, access_count: 42, created_at: dAgo(42), last_access_at: dAgo(0) },
+        { user_id: 'u-h2', full_name: 'Marcos Silva', email: 'marcos@horizonte.demo', phone: '(11) 98844-5566', organization_id: 'org-demo-1', organization_name: 'Horizonte Incorporadora Ltda', plan_code: 'empresas', role: 'broker', status: 'active', payment_status: 'active', email_confirmed: true, is_orphan: false, orphan_reasons: [], is_sole_owner: false, has_active_mp_subscription: false, access_count: 19, created_at: dAgo(35), last_access_at: dAgo(1) },
+        { user_id: 'u-c1', full_name: 'Carlos Lima', email: 'carlos@corretor.demo', phone: '(31) 99123-4567', organization_id: 'org-demo-2', organization_name: 'Carlos Lima Corretor', plan_code: 'corretor', role: 'owner', status: 'awaiting_payment', payment_status: 'awaiting_payment', email_confirmed: true, is_orphan: false, orphan_reasons: [], is_sole_owner: true, has_active_mp_subscription: false, last_checkout_url: 'https://sandbox.mercadopago.com.br/checkout/demo', access_count: 7, created_at: dAgo(12), last_access_at: dAgo(0) },
+        { user_id: 'u-v1', full_name: 'Roberto Mendes', email: 'roberto@vertice.demo', phone: '(11) 97700-1122', organization_id: 'org-demo-3', organization_name: 'Grupo Vértice Urbanismo', plan_code: 'master', role: 'owner', status: 'active', payment_status: 'active', email_confirmed: true, is_orphan: false, orphan_reasons: [], is_sole_owner: true, has_active_mp_subscription: true, access_count: 85, created_at: dAgo(85), last_access_at: dAgo(0) },
+        { user_id: 'u-orphan-1', full_name: 'Usuário Incompleto Demo', email: 'incompleto@teste.demo', phone: null, organization_id: null, organization_name: '— Sem empresa —', plan_code: 'sem_plano', role: 'sem_vinculo', status: 'incomplete_registration', payment_status: 'incomplete', email_confirmed: true, is_orphan: true, orphan_reasons: ['sem_empresa'], is_sole_owner: false, has_active_mp_subscription: false, access_count: 1, created_at: dAgo(2), last_access_at: dAgo(2) },
+        { user_id: 'u-s1', full_name: 'Fernanda Dias', email: 'fernanda@solar.demo', phone: '(48) 99654-3210', organization_id: 'org-demo-4', organization_name: 'Solar Imóveis Teste', plan_code: 'empresas', role: 'owner', status: 'trialing', payment_status: 'trialing', email_confirmed: true, is_orphan: false, orphan_reasons: [], is_sole_owner: true, has_active_mp_subscription: false, access_count: 4, created_at: dAgo(1), last_access_at: dAgo(1) },
+        { user_id: 'u-a1', full_name: 'Eduardo Rocha', email: 'eduardo@aurora.demo', phone: '(19) 98111-2200', organization_id: 'org-demo-5', organization_name: 'Loteadora Aurora', plan_code: 'empresas', role: 'owner', status: 'blocked', payment_status: 'read_only', email_confirmed: true, is_orphan: false, orphan_reasons: [], is_sole_owner: true, has_active_mp_subscription: false, access_count: 14, suspended_reason: 'Bloqueio preventivo administrativo', created_at: dAgo(60), last_access_at: dAgo(19) }
       ],
       requests: [
         { id: 'req-1', organization_id: 'org-demo-4', organization_name: 'Solar Imóveis Teste', organization_cnpj: '45.111.222/0001-33', requested_plan_code: 'empresas', status: 'pending_approval', payment_status_snapshot: 'trialing (3 dias grátis)', created_at: dAgo(1), decision_reason: null },
@@ -137,14 +172,25 @@
       return;
     }
 
-    // Sub-aba: Diretório unificado de todos os usuários de todos os planos
+    // Sub-aba: Diretório COMPLETO de todos os usuários (auth.users + CalcuLar + Órfãos)
     let users = [];
+    let summary = { total: 0, orphans_count: 0, unconfirmed_count: 0, awaiting_payment_count: 0, blocked_count: 0, trash_count: 0 };
     if (B.isAdminSession()) {
       users = getLocalAuthHubStore().users;
+      summary = {
+        total: users.length,
+        orphans_count: users.filter((u) => u.is_orphan).length,
+        unconfirmed_count: users.filter((u) => u.email_confirmed === false).length,
+        awaiting_payment_count: users.filter((u) => u.payment_status === 'awaiting_payment').length,
+        blocked_count: users.filter((u) => ['blocked', 'suspended'].includes(u.status)).length,
+        trash_count: users.filter((u) => u.status === 'trash_pending_purge').length
+      };
     } else {
+      view.innerHTML = '<div class="card cardpad"><p>Carregando todos os usuários da plataforma (incluindo cadastros incompletos)…</p></div>';
       try {
         const res = await B.callEdgeFunction('platform-master-api', { action: 'list_all_users' });
         users = res.items || [];
+        summary = res.summary || summary;
       } catch (err) {
         view.innerHTML = `<div class="card cardpad"><div class="error">${B.esc(err.message)}</div></div>`;
         return;
@@ -152,72 +198,166 @@
     }
 
     const f = extState.userFilters;
+    const nowMs = Date.now();
     const filtered = users.filter((u) => {
-      if (f.q && !`${u.full_name} ${u.email} ${u.organization_name}`.toLowerCase().includes(f.q.toLowerCase())) return false;
+      if (!f.showTrash && u.status === 'trash_pending_purge') return false;
+      if (f.onlyOrphans && !u.is_orphan) return false;
+      if (f.q && !`${u.full_name} ${u.email} ${u.phone || ''} ${u.organization_name}`.toLowerCase().includes(f.q.toLowerCase())) return false;
       if (f.plan && u.plan_code !== f.plan) return false;
       if (f.status && u.status !== f.status) return false;
+      if (f.payment && u.payment_status !== f.payment) return false;
+      if (f.days) {
+        const cut = nowMs - Number(f.days) * 86400000;
+        if (!u.created_at || new Date(u.created_at).getTime() < cut) return false;
+      }
       return true;
     });
+
+    const selectedCount = [...extState.selectedUserIds].filter((id) => users.some((u) => u.user_id === id)).length;
 
     view.innerHTML = `
       <div class="heading">
         <div>
-          <div class="eyebrow">Master · Logins e Acessos</div>
-          <h1>Todos os logins e usuários de todos os planos</h1>
-          <p>Visão unificada de Corretor autônomo, Imobiliárias/Incorporadoras/Loteadoras e Master — senhas nunca são exibidas.</p>
+          <div class="eyebrow">Master · Controle Total de Usuários</div>
+          <h1>Todos os usuários de todos os planos</h1>
+          <p>Lista 100% dos usuários da autenticação (inclusive cadastros incompletos/órfãos), com controle total auditado no servidor — senhas nunca são exibidas.</p>
         </div>
         <div class="actions">
           <span class="master-env-badge sandbox">🔒 2FA (aal2) · Sem senhas</span>
+          <button type="button" class="btn small" id="btnReloadAllUsers">↻ Atualizar</button>
         </div>
       </div>
 
       <div class="master-tabs" id="masterAccessSwitchTabs">
-        <button type="button" class="active" data-acc-sub="users">👥 Todos os usuários (${users.length})</button>
-        <button type="button" data-acc-sub="logs">🔐 Histórico de logins, alertas e LGPD</button>
+        <button type="button" class="active" data-acc-sub="users">👥 Usuários (${users.length})</button>
+        <button type="button" data-acc-sub="logs">🔐 Histórico de logins, alertas e CSV/PDF</button>
+      </div>
+
+      ${summary.orphans_count > 0 ? `
+        <div class="card cardpad" style="margin-bottom:14px;border-color:#f59e0b;background:#fffbeb;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div>
+            <strong>⚠️ ${summary.orphans_count} cadastro(s) incompleto(s) / órfão(s) detectado(s) na autenticação</strong>
+            <div class="mini" style="color:#92400e">Usuários que criaram login em <code>auth.users</code> mas estão sem perfil, empresa ou assinatura vinculada.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn small" id="btnFilterOrphansQuick">Filtrar órfãos</button>
+            <button type="button" class="btn small primary" id="btnReconcileAllOrphans">⚡ Reconciliar todos os órfãos</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="master-kpis" style="margin-bottom:14px">
+        <div class="master-kpi"><span>Total em auth.users</span><strong>${summary.total}</strong><small>Todos os planos</small></div>
+        <div class="master-kpi"><span>Incompletos / Órfãos</span><strong style="color:${summary.orphans_count ? '#b45309' : 'inherit'}">${summary.orphans_count}</strong><small>Sem empresa/perfil/plano</small></div>
+        <div class="master-kpi"><span>E-mail não confirmado</span><strong>${summary.unconfirmed_count}</strong><small>Pode reenviar confirmação</small></div>
+        <div class="master-kpi"><span>Aguardando pagamento</span><strong>${summary.awaiting_payment_count}</strong><small>Link Mercado Pago</small></div>
+        <div class="master-kpi"><span>Bloqueados / Suspensos</span><strong style="color:${summary.blocked_count ? '#b91c1c' : 'inherit'}">${summary.blocked_count}</strong><small>Dados preservados</small></div>
+        <div class="master-kpi"><span>Na lixeira (30d)</span><strong>${summary.trash_count}</strong><small>Recuperável até 30 dias</small></div>
       </div>
 
       <div class="master-filters">
-        <div class="field"><label for="muSearch">Buscar nome, e-mail ou empresa</label><input id="muSearch" type="search" value="${B.esc(f.q)}" placeholder="Nome, e-mail ou empresa…"></div>
+        <div class="field"><label for="muSearch">Buscar nome, e-mail, telefone ou empresa</label><input id="muSearch" type="search" value="${B.esc(f.q)}" placeholder="Ex.: Gustavo, e-mail, empresa…"></div>
         <div class="field"><label for="muPlan">Plano</label><select id="muPlan">
           <option value="">Todos os planos</option>
           <option value="corretor" ${f.plan === 'corretor' ? 'selected' : ''}>Corretor autônomo</option>
-          <option value="empresas" ${f.plan === 'empresas' ? 'selected' : ''}>Imobiliárias / Incorporadoras / Loteadoras</option>
+          <option value="empresas" ${f.plan === 'empresas' ? 'selected' : ''}>Imobiliárias / Inc. / Lot.</option>
           <option value="master" ${f.plan === 'master' ? 'selected' : ''}>Master</option>
+          <option value="sem_plano" ${f.plan === 'sem_plano' ? 'selected' : ''}>Sem plano</option>
         </select></div>
-        <div class="field"><label for="muStatus">Situação</label><select id="muStatus">
+        <div class="field"><label for="muStatus">Situação da conta</label><select id="muStatus">
           <option value="">Todas</option>
-          <option value="active" ${f.status === 'active' ? 'selected' : ''}>Ativo</option>
-          <option value="suspended" ${f.status === 'suspended' ? 'selected' : ''}>Suspenso</option>
-          <option value="pending_approval" ${f.status === 'pending_approval' ? 'selected' : ''}>Aguardando autorização</option>
+          ${Object.entries(USER_STATUS_META).map(([k, m]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${B.esc(m.label)}</option>`).join('')}
         </select></div>
+        <div class="field"><label for="muPay">Pagamento</label><select id="muPay">
+          <option value="">Todos</option>
+          ${Object.entries(PAY_STATUS_LABELS).map(([k, lbl]) => `<option value="${k}" ${f.payment === k ? 'selected' : ''}>${B.esc(lbl)}</option>`).join('')}
+        </select></div>
+        <div class="field"><label for="muDays">Cadastro</label><select id="muDays">
+          <option value="">Qualquer data</option>
+          <option value="7" ${f.days === '7' ? 'selected' : ''}>Últimos 7 dias</option>
+          <option value="30" ${f.days === '30' ? 'selected' : ''}>Últimos 30 dias</option>
+          <option value="90" ${f.days === '90' ? 'selected' : ''}>Últimos 90 dias</option>
+        </select></div>
+        <div class="field" style="display:flex;align-items:flex-end;gap:12px">
+          <label class="check"><input type="checkbox" id="muOnlyOrphans" ${f.onlyOrphans ? 'checked' : ''}><span>Só incompletos</span></label>
+          <label class="check"><input type="checkbox" id="muShowTrash" ${f.showTrash ? 'checked' : ''}><span>Ver lixeira</span></label>
+        </div>
       </div>
+
+      ${selectedCount > 0 ? `
+        <div class="card cardpad" style="margin-bottom:12px;background:#eff6ff;border-color:#93c5fd;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <strong>${selectedCount} usuário(s) selecionado(s) para ação em lote</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn small danger" id="btnBulkBlock">🔒 Bloquear selecionados</button>
+            <button type="button" class="btn small" id="btnBulkUnblock">🔓 Desbloquear selecionados</button>
+            <button type="button" class="btn small danger" id="btnBulkDelete">🗑 Mover selecionados p/ lixeira (30d)</button>
+            <button type="button" class="btn small" id="btnBulkClear">Limpar seleção</button>
+          </div>
+        </div>
+      ` : ''}
 
       <div class="card cardpad">
         <div class="tablewrap"><table class="table">
-          <thead><tr><th>Usuário</th><th>Empresa</th><th>Plano</th><th>Papel</th><th>Situação</th><th>Cadastro</th><th>Último acesso</th><th>Ações auditadas</th></tr></thead>
+          <thead>
+            <tr>
+              <th style="width:28px"><input type="checkbox" id="muSelectAll" aria-label="Selecionar todos"></th>
+              <th>Usuário / Telefone</th>
+              <th>Empresa</th>
+              <th>Plano / Papel</th>
+              <th>Situação</th>
+              <th>Pagamento</th>
+              <th>Cadastro</th>
+              <th>Último acesso / Qtd.</th>
+              <th>Ações auditadas</th>
+            </tr>
+          </thead>
           <tbody>
-            ${filtered.map((u) => `
-              <tr>
-                <td><b>${B.esc(u.full_name)}</b><div class="mini">${B.esc(u.email)}</div></td>
-                <td>${B.esc(u.organization_name)}</td>
-                <td><span class="tag blue">${B.esc(PLAN_NAMES[u.plan_code] || u.plan_code)}</span></td>
-                <td>${B.esc(u.role)}</td>
-                <td><span class="tag ${u.status === 'active' ? '' : u.status === 'suspended' ? 'red' : 'amber'}">${u.status === 'active' ? 'Ativo' : u.status === 'suspended' ? 'Suspenso' : 'Aguardando autorização'}</span></td>
-                <td>${fmtDate(u.created_at)}</td>
-                <td>${fmtDateTime(u.last_access_at)}</td>
-                <td>
-                  <div style="display:flex;gap:4px;flex-wrap:wrap">
-                    ${u.status === 'suspended'
-                      ? `<button type="button" class="btn small" data-uact="reactivate_user" data-uid="${B.esc(u.user_id)}">Reativar</button>`
-                      : `<button type="button" class="btn small danger" data-uact="suspend_user" data-uid="${B.esc(u.user_id)}">Suspender</button>`}
-                    <button type="button" class="btn small" data-uact="revoke_sessions" data-uid="${B.esc(u.user_id)}">Encerrar sessões</button>
-                    <button type="button" class="btn small" data-uact="force_password_reset" data-uid="${B.esc(u.user_id)}">Redefinir senha</button>
-                    <button type="button" class="btn small" data-uact="resend_invite" data-uid="${B.esc(u.user_id)}">Reenviar convite</button>
-                    <button type="button" class="btn small" data-uact="update_user_email" data-uid="${B.esc(u.user_id)}">Corrigir e-mail</button>
-                  </div>
-                </td>
-              </tr>
-            `).join('') || '<tr><td colspan="8" class="empty">Nenhum usuário encontrado.</td></tr>'}
+            ${filtered.map((u) => {
+              const sm = USER_STATUS_META[u.status] || { label: u.status, cls: 'gray' };
+              const payLbl = PAY_STATUS_LABELS[u.payment_status] || u.payment_status || '—';
+              const payCls = u.payment_status === 'active' ? '' : ['past_due', 'awaiting_payment', 'incomplete', 'no_plan'].includes(u.payment_status) ? 'amber' : ['read_only', 'restricted'].includes(u.payment_status) ? 'red' : 'blue';
+              const checked = extState.selectedUserIds.has(u.user_id) ? 'checked' : '';
+              return `
+                <tr style="${u.is_orphan ? 'background:#fffbeb55' : ''}">
+                  <td><input type="checkbox" class="muRowChk" data-uid="${B.esc(u.user_id)}" ${checked} ${u.is_platform_admin ? 'disabled title="Conta administrativa protegida"' : ''}></td>
+                  <td>
+                    <b>${B.esc(u.full_name)}</b> ${u.is_platform_admin ? '<span class="tag blue">MASTER</span>' : ''}
+                    <div class="mini">${B.esc(u.email)}</div>
+                    ${u.phone ? `<div class="mini">📞 ${B.esc(u.phone)}</div>` : ''}
+                  </td>
+                  <td>
+                    ${B.esc(u.organization_name)}
+                    ${u.is_orphan ? `<div class="mini" style="color:#b45309">Órfão: ${B.esc((u.orphan_reasons || []).join(', '))}</div>` : ''}
+                  </td>
+                  <td>
+                    <span class="tag blue">${B.esc(PLAN_NAMES[u.plan_code] || u.plan_code)}</span>
+                    <div class="mini">${B.esc(u.role)}</div>
+                  </td>
+                  <td>
+                    <span class="tag ${sm.cls}">${B.esc(sm.label)}</span>
+                    ${u.purge_after ? `<div class="mini" style="color:#b91c1c">Expurgo: ${fmtDate(u.purge_after)}</div>` : ''}
+                  </td>
+                  <td><span class="tag ${payCls}">${B.esc(payLbl)}</span></td>
+                  <td>${fmtDate(u.created_at)}</td>
+                  <td>
+                    <div>${fmtDateTime(u.last_access_at)}</div>
+                    <div class="mini">${Number(u.access_count || 0)} acesso(s)</div>
+                  </td>
+                  <td>
+                    <div style="display:flex;gap:4px;flex-wrap:wrap">
+                      ${u.is_orphan ? `<button type="button" class="btn small primary" data-uact="reconcile" data-uid="${B.esc(u.user_id)}">⚡ Completar cadastro</button>` : ''}
+                      ${u.status === 'trash_pending_purge'
+                        ? `<button type="button" class="btn small primary" data-uact="restore_deleted_user" data-uid="${B.esc(u.user_id)}">↩ Restaurar</button>`
+                        : (['blocked', 'suspended'].includes(u.status)
+                          ? `<button type="button" class="btn small" data-uact="unblock_user" data-uid="${B.esc(u.user_id)}">🔓 Desbloquear</button>`
+                          : `<button type="button" class="btn small danger" data-uact="block_user" data-uid="${B.esc(u.user_id)}" ${u.is_platform_admin ? 'disabled' : ''}>🔒 Bloquear</button>`)}
+                      <button type="button" class="btn small" data-uact="manage_modal" data-uid="${B.esc(u.user_id)}">⚙ Gerenciar</button>
+                      <button type="button" class="btn small danger" data-uact="delete_modal" data-uid="${B.esc(u.user_id)}" ${u.is_platform_admin ? 'disabled' : ''}>🗑 Excluir</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('') || '<tr><td colspan="9" class="empty">Nenhum usuário encontrado com os filtros atuais.</td></tr>'}
           </tbody>
         </table></div>
       </div>
@@ -226,45 +366,393 @@
     view.querySelectorAll('[data-acc-sub]').forEach((b) => {
       b.onclick = () => { extState.accessSubTab = b.dataset.accSub; paintEnhancedAccessView(basePaintLogs); };
     });
+    document.getElementById('btnReloadAllUsers')?.addEventListener('click', () => paintEnhancedAccessView(basePaintLogs));
     document.getElementById('muSearch')?.addEventListener('input', (e) => { extState.userFilters.q = e.target.value; paintEnhancedAccessView(basePaintLogs); });
     document.getElementById('muPlan')?.addEventListener('change', (e) => { extState.userFilters.plan = e.target.value; paintEnhancedAccessView(basePaintLogs); });
     document.getElementById('muStatus')?.addEventListener('change', (e) => { extState.userFilters.status = e.target.value; paintEnhancedAccessView(basePaintLogs); });
+    document.getElementById('muPay')?.addEventListener('change', (e) => { extState.userFilters.payment = e.target.value; paintEnhancedAccessView(basePaintLogs); });
+    document.getElementById('muDays')?.addEventListener('change', (e) => { extState.userFilters.days = e.target.value; paintEnhancedAccessView(basePaintLogs); });
+    document.getElementById('muOnlyOrphans')?.addEventListener('change', (e) => { extState.userFilters.onlyOrphans = e.target.checked; paintEnhancedAccessView(basePaintLogs); });
+    document.getElementById('muShowTrash')?.addEventListener('change', (e) => { extState.userFilters.showTrash = e.target.checked; paintEnhancedAccessView(basePaintLogs); });
+
+    document.getElementById('btnFilterOrphansQuick')?.addEventListener('click', () => {
+      extState.userFilters.onlyOrphans = true;
+      paintEnhancedAccessView(basePaintLogs);
+    });
+
+    document.getElementById('btnReconcileAllOrphans')?.addEventListener('click', async () => {
+      if (!confirm(`Reconciliar todos os ${summary.orphans_count} usuário(s) órfão(s), criando perfil, empresa e assinatura faltantes?`)) return;
+      if (B.isAdminSession()) {
+        const st = getLocalAuthHubStore();
+        st.users.forEach((u) => {
+          if (u.is_orphan) {
+            u.is_orphan = false;
+            u.orphan_reasons = [];
+            u.organization_id = `org-rec-${Date.now()}`;
+            u.organization_name = `Espaço ${u.full_name}`;
+            u.plan_code = 'empresas';
+            u.role = 'owner';
+            u.status = 'trialing';
+            u.payment_status = 'trialing';
+          }
+        });
+        saveLocalAuthHubStore(st);
+        B.toast('Todos os órfãos locais reconciliados!');
+      } else {
+        try {
+          const res = await B.callEdgeFunction('platform-master-api', { action: 'reconcile_all_orphans', reason: 'Reconciliação em lote acionada no Painel Master' });
+          B.toast(`${res.reconciled_count || 0} cadastro(s) reconciliado(s) com sucesso!`);
+        } catch (err) { return B.toast(err.message); }
+      }
+      paintEnhancedAccessView(basePaintLogs);
+    });
+
+    // Seleção em lote
+    document.getElementById('muSelectAll')?.addEventListener('change', (e) => {
+      filtered.forEach((u) => {
+        if (u.is_platform_admin) return;
+        if (e.target.checked) extState.selectedUserIds.add(u.user_id);
+        else extState.selectedUserIds.delete(u.user_id);
+      });
+      paintEnhancedAccessView(basePaintLogs);
+    });
+    view.querySelectorAll('.muRowChk').forEach((chk) => {
+      chk.onchange = () => {
+        if (chk.checked) extState.selectedUserIds.add(chk.dataset.uid);
+        else extState.selectedUserIds.delete(chk.dataset.uid);
+        paintEnhancedAccessView(basePaintLogs);
+      };
+    });
+    document.getElementById('btnBulkClear')?.addEventListener('click', () => {
+      extState.selectedUserIds.clear();
+      paintEnhancedAccessView(basePaintLogs);
+    });
+
+    const runBulk = async (op) => {
+      const ids = [...extState.selectedUserIds];
+      const isDel = op === 'soft_delete_user';
+      B.openModal(
+        `Ação em lote (${ids.length} usuário(s))`,
+        isDel ? 'Move os usuários selecionados para a lixeira (30 dias) e encerra sessões.' : 'Bloqueia/desbloqueia os usuários selecionados mantendo dados preservados.',
+        `
+          ${isDel ? '<div class="field"><label>Digite exatamente <b>EXCLUIR LOTE</b> para confirmar *</label><input id="blkConfirm" placeholder="EXCLUIR LOTE"></div>' : ''}
+          <div class="field"><label>Motivo (obrigatório para auditoria imutável) *</label><input id="blkReason" placeholder="Ex.: Revisão administrativa de contas"></div>
+        `,
+        async () => {
+          const reason = document.getElementById('blkReason').value.trim();
+          const confirmPhrase = document.getElementById('blkConfirm')?.value.trim() || '';
+          if (reason.length < 3) throw new Error('Informe o motivo.');
+          if (isDel && confirmPhrase.toUpperCase() !== 'EXCLUIR LOTE') throw new Error('Digite exatamente EXCLUIR LOTE.');
+          if (B.isAdminSession()) {
+            const st = getLocalAuthHubStore();
+            st.users.forEach((u) => {
+              if (!ids.includes(u.user_id)) return;
+              if (op === 'block_user') u.status = 'blocked';
+              if (op === 'unblock_user') u.status = 'active';
+              if (op === 'soft_delete_user') u.status = 'trash_pending_purge';
+            });
+            saveLocalAuthHubStore(st);
+            B.toast(`${ids.length} usuário(s) processado(s) em lote!`);
+          } else {
+            const res = await B.callEdgeFunction('platform-master-api', { action: 'bulk_user_action', op, user_ids: ids, confirm_phrase: confirmPhrase, reason });
+            B.toast(res.message || 'Lote processado!');
+          }
+          extState.selectedUserIds.clear();
+          paintEnhancedAccessView(basePaintLogs);
+        }
+      );
+    };
+    document.getElementById('btnBulkBlock')?.addEventListener('click', () => runBulk('block_user'));
+    document.getElementById('btnBulkUnblock')?.addEventListener('click', () => runBulk('unblock_user'));
+    document.getElementById('btnBulkDelete')?.addEventListener('click', () => runBulk('soft_delete_user'));
+
+    const execUserOp = async (u, op, extra = {}) => {
+      if (B.isAdminSession()) {
+        const st = getLocalAuthHubStore();
+        const idx = st.users.findIndex((x) => x.user_id === u.user_id);
+        if (idx >= 0) {
+          const target = st.users[idx];
+          if (op === 'block_user') target.status = 'blocked';
+          else if (op === 'unblock_user' || op === 'reactivate_user' || op === 'restore_deleted_user') { target.status = 'active'; target.purge_after = null; }
+          else if (op === 'soft_delete_user') { target.status = 'trash_pending_purge'; target.purge_after = new Date(Date.now() + 30 * 86400000).toISOString(); }
+          else if (op === 'hard_delete_user') st.users.splice(idx, 1);
+          else if (op === 'edit_user_profile') {
+            if (extra.full_name) target.full_name = extra.full_name;
+            if (extra.phone !== undefined) target.phone = extra.phone;
+            if (extra.new_email) target.email = extra.new_email;
+          } else if (op === 'change_user_plan') {
+            target.plan_code = extra.plan_code || target.plan_code;
+          } else if (op === 'reconcile') {
+            target.is_orphan = false; target.orphan_reasons = []; target.organization_id = `org-rec-${Date.now()}`;
+            target.organization_name = extra.organization_name || `Espaço ${target.full_name}`;
+            target.plan_code = extra.plan_code || 'empresas'; target.role = 'owner'; target.status = 'trialing'; target.payment_status = 'trialing';
+          }
+        }
+        saveLocalAuthHubStore(st);
+        B.toast(`Ação "${op}" executada em ${u.email} e gravada na auditoria!`);
+        return { ok: true };
+      }
+
+      if (op === 'reconcile') {
+        const res = await B.callEdgeFunction('platform-master-api', {
+          action: 'reconcile_orphan_user', user_id: u.user_id, ...extra
+        });
+        B.toast(res.message || 'Cadastro reconciliado!');
+        return res;
+      }
+
+      const res = await B.callEdgeFunction('platform-master-api', {
+        action: 'user_action', op, user_id: u.user_id, organization_id: u.organization_id,
+        email: u.email, ...extra
+      });
+      B.toast(res.message || 'Ação concluída!');
+      return res;
+    };
+
+    const openDeleteUserModal = (u) => {
+      const sameOrgMembers = users.filter((x) => x.organization_id && x.organization_id === u.organization_id && x.user_id !== u.user_id);
+      B.openModal(
+        `Excluir usuário · ${u.full_name}`,
+        'Ação irreversível quando definitiva. Prefira a lixeira de 30 dias para segurança.',
+        `
+          <div class="notice" style="margin-bottom:12px;border-color:#fca5a5;background:#fef2f2;color:#991b1b">
+            ⚠️ <b>Impacto da exclusão:</b> remove acesso de login (<code>auth.users</code>), perfil e vínculos de <b>${B.esc(u.email)}</b>. Registros fiscais/pagamentos e auditoria permanecem anonimizados (LGPD).
+            ${u.is_sole_owner ? `<br><b>Atenção:</b> este usuário é o <u>único proprietário</u> da empresa <b>${B.esc(u.organization_name)}</b> (${u.org_members_count} membro(s)). Escolha abaixo o destino da empresa.` : ''}
+            ${u.has_active_mp_subscription ? '<br><b>Assinatura ativa no Mercado Pago:</b> marque abaixo para cancelar antes e evitar cobranças futuras!' : ''}
+          </div>
+          <div class="field">
+            <label for="duMode">Tipo de exclusão *</label>
+            <select id="duMode">
+              <option value="soft_delete_user" selected>Mover para lixeira (30 dias para recuperação — Recomendado)</option>
+              <option value="hard_delete_user">Excluir definitivamente agora (apaga login da autenticação)</option>
+            </select>
+          </div>
+          ${u.is_sole_owner ? `
+            <div class="field">
+              <label for="duOrgAction">Destino dos dados da empresa (${B.esc(u.organization_name)}) *</label>
+              <select id="duOrgAction">
+                <option value="archive">Arquivar empresa (mantém histórico seguro)</option>
+                ${sameOrgMembers.length ? '<option value="transfer">Transferir propriedade para outro membro da empresa</option>' : ''}
+                <option value="delete_org">Excluir a empresa inteira junto com o usuário</option>
+                <option value="keep">Manter empresa sem alterar</option>
+              </select>
+            </div>
+            ${sameOrgMembers.length ? `
+              <div class="field hidden" id="duTransferWrap">
+                <label for="duTransferTo">Novo proprietário da empresa</label>
+                <select id="duTransferTo">${sameOrgMembers.map((m) => `<option value="${B.esc(m.user_id)}">${B.esc(m.full_name)} (${B.esc(m.email)})</option>`).join('')}</select>
+              </div>
+            ` : ''}
+          ` : ''}
+          ${u.has_active_mp_subscription ? '<label class="check" style="margin-bottom:10px"><input type="checkbox" id="duCancelMp" checked><span>Cancelar assinatura ativa no Mercado Pago antes de excluir</span></label>' : ''}
+          <div class="field">
+            <label for="duConfirmEmail">Confirmação digitada — digite exatamente <b>${B.esc(u.email)}</b> *</label>
+            <input id="duConfirmEmail" type="email" autocomplete="off" placeholder="${B.esc(u.email)}">
+          </div>
+          <div class="field">
+            <label for="duReason">Motivo (auditoria imutável) *</label>
+            <input id="duReason" placeholder="Ex.: Solicitação de exclusão LGPD / conta duplicada">
+          </div>
+        `,
+        async () => {
+          const mode = document.getElementById('duMode').value;
+          const confirmEmail = document.getElementById('duConfirmEmail').value.trim().toLowerCase();
+          const reason = document.getElementById('duReason').value.trim();
+          if (confirmEmail !== String(u.email || '').toLowerCase()) throw new Error(`Digite exatamente "${u.email}" para confirmar.`);
+          if (reason.length < 3) throw new Error('Informe o motivo.');
+          await execUserOp(u, mode, {
+            confirm_email: confirmEmail,
+            company_action: document.getElementById('duOrgAction')?.value || 'keep',
+            transfer_to_user_id: document.getElementById('duTransferTo')?.value || null,
+            cancel_mp_first: Boolean(document.getElementById('duCancelMp')?.checked),
+            reason
+          });
+          paintEnhancedAccessView(basePaintLogs);
+        }
+      );
+      setTimeout(() => {
+        const sel = document.getElementById('duOrgAction');
+        const wrap = document.getElementById('duTransferWrap');
+        if (sel && wrap) sel.onchange = () => wrap.classList.toggle('hidden', sel.value !== 'transfer');
+      }, 30);
+    };
+
+    const openManageUserModal = (u) => {
+      B.openModal(
+        `Gerenciar usuário · ${u.full_name}`,
+        `${u.email} · ${u.organization_name} · Plano ${PLAN_NAMES[u.plan_code] || u.plan_code}`,
+        `
+          <div class="master-action-grid" style="margin-bottom:14px">
+            ${u.is_orphan ? '<button type="button" class="btn small primary" data-um="reconcile">⚡ Completar cadastro</button>' : ''}
+            <button type="button" class="btn small" data-um="revoke_sessions">⏏ Encerrar sessões</button>
+            <button type="button" class="btn small" data-um="force_password_reset">🔑 Link redefinição de senha</button>
+            <button type="button" class="btn small" data-um="resend_confirmation_email">✉️ Reenviar confirmação</button>
+            <button type="button" class="btn small" data-um="resend_invite">📨 Reenviar convite</button>
+            ${u.organization_id ? '<button type="button" class="btn small" data-um="resend_payment_link">💳 Reenviar link pagamento MP</button>' : ''}
+            ${u.organization_id ? '<button type="button" class="btn small" data-um="impersonate">👁 Ver como usuário</button>' : ''}
+          </div>
+
+          <div class="card cardpad" style="margin-bottom:12px">
+            <h3 style="margin:0 0 8px;font-size:14px">Editar nome, telefone e e-mail</h3>
+            <div class="grid">
+              <div class="field col4"><label>Nome completo</label><input id="umName" value="${B.esc(u.full_name)}"></div>
+              <div class="field col4"><label>Telefone</label><input id="umPhone" value="${B.esc(u.phone || '')}" placeholder="(11) 99999-9999"></div>
+              <div class="field col4"><label>E-mail</label><input id="umEmail" type="email" value="${B.esc(u.email)}"></div>
+            </div>
+            <button type="button" class="btn small primary" id="btnUmSaveProfile">Salvar dados cadastrais</button>
+          </div>
+
+          ${u.organization_id ? `
+            <div class="card cardpad">
+              <h3 style="margin:0 0 8px;font-size:14px">Plano, cortesia e período de teste</h3>
+              <div class="grid">
+                <div class="field col4"><label>Plano</label><select id="umPlan">
+                  <option value="corretor" ${u.plan_code === 'corretor' ? 'selected' : ''}>Corretor autônomo</option>
+                  <option value="empresas" ${u.plan_code === 'empresas' ? 'selected' : ''}>Imobiliárias / Inc. / Lot.</option>
+                  <option value="master" ${u.plan_code === 'master' ? 'selected' : ''}>Master</option>
+                </select></div>
+                <div class="field col4"><label>Ciclo</label><select id="umCycle">
+                  <option value="monthly" ${u.billing_cycle !== 'annual' ? 'selected' : ''}>Mensal</option>
+                  <option value="annual" ${u.billing_cycle === 'annual' ? 'selected' : ''}>Anual</option>
+                </select></div>
+                <div class="field col4"><label>Dias (cortesia/teste)</label><input id="umDays" type="number" min="1" max="365" value="15"></div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn small primary" id="btnUmChangePlan">Aplicar plano</button>
+                <button type="button" class="btn small" id="btnUmCourtesy">🎁 Conceder cortesia</button>
+                <button type="button" class="btn small" id="btnUmTrial">⏱ Estender teste</button>
+              </div>
+            </div>
+          ` : '<div class="message warn">Este usuário ainda não possui empresa vinculada. Clique em <b>⚡ Completar cadastro</b> acima para criar empresa e plano.</div>'}
+        `,
+        async () => {},
+        { wide: true }
+      );
+
+      setTimeout(() => {
+        document.querySelectorAll('[data-um]').forEach((b) => {
+          b.onclick = async () => {
+            const act = b.dataset.um;
+            if (act === 'impersonate') {
+              document.getElementById('modal')?.classList.remove('open');
+              M.openStartImpersonationModal?.({ id: u.organization_id, name: u.organization_name }, { user_id: u.user_id, email: u.email });
+              return;
+            }
+            const reason = prompt(`Motivo auditado para "${act}" em ${u.email}:`, 'Ação administrativa Master');
+            if (!reason || reason.trim().length < 3) return;
+            try {
+              const r = await execUserOp(u, act, { reason: reason.trim() });
+              if (r?.checkout_url) prompt('Link de pagamento Mercado Pago gerado (copie se desejar enviar manualmente):', r.checkout_url);
+              document.getElementById('modal')?.classList.remove('open');
+              paintEnhancedAccessView(basePaintLogs);
+            } catch (err) { B.toast(err.message); }
+          };
+        });
+
+        document.getElementById('btnUmSaveProfile')?.addEventListener('click', async () => {
+          const reason = prompt('Motivo para editar os dados cadastrais do usuário:', 'Correção cadastral solicitada');
+          if (!reason || reason.trim().length < 3) return;
+          try {
+            await execUserOp(u, 'edit_user_profile', {
+              full_name: document.getElementById('umName').value.trim(),
+              phone: document.getElementById('umPhone').value.trim(),
+              new_email: document.getElementById('umEmail').value.trim().toLowerCase(),
+              reason: reason.trim()
+            });
+            document.getElementById('modal')?.classList.remove('open');
+            paintEnhancedAccessView(basePaintLogs);
+          } catch (err) { B.toast(err.message); }
+        });
+
+        document.getElementById('btnUmChangePlan')?.addEventListener('click', async () => {
+          const reason = prompt('Motivo para alterar o plano deste usuário:', 'Ajuste de plano pelo Master');
+          if (!reason || reason.trim().length < 3) return;
+          try {
+            await execUserOp(u, 'change_user_plan', {
+              plan_code: document.getElementById('umPlan').value,
+              billing_cycle: document.getElementById('umCycle').value,
+              reason: reason.trim()
+            });
+            document.getElementById('modal')?.classList.remove('open');
+            paintEnhancedAccessView(basePaintLogs);
+          } catch (err) { B.toast(err.message); }
+        });
+
+        document.getElementById('btnUmCourtesy')?.addEventListener('click', async () => {
+          const days = Math.max(1, parseInt(document.getElementById('umDays').value, 10) || 15);
+          const reason = prompt(`Motivo para conceder ${days} dia(s) de cortesia:`, 'Cortesia comercial');
+          if (!reason || reason.trim().length < 3) return;
+          try {
+            await execUserOp(u, 'grant_user_courtesy', { days, reason: reason.trim() });
+            document.getElementById('modal')?.classList.remove('open');
+            paintEnhancedAccessView(basePaintLogs);
+          } catch (err) { B.toast(err.message); }
+        });
+
+        document.getElementById('btnUmTrial')?.addEventListener('click', async () => {
+          const days = Math.max(1, parseInt(document.getElementById('umDays').value, 10) || 7);
+          const reason = prompt(`Motivo para estender o teste em ${days} dia(s):`, 'Extensão de avaliação');
+          if (!reason || reason.trim().length < 3) return;
+          try {
+            await execUserOp(u, 'grant_user_trial', { days, reason: reason.trim() });
+            document.getElementById('modal')?.classList.remove('open');
+            paintEnhancedAccessView(basePaintLogs);
+          } catch (err) { B.toast(err.message); }
+        });
+      }, 40);
+    };
 
     view.querySelectorAll('[data-uact]').forEach((btn) => {
       btn.onclick = async () => {
         const op = btn.dataset.uact;
         const u = users.find((x) => x.user_id === btn.dataset.uid);
         if (!u) return;
-        let newEmail = '';
-        if (op === 'update_user_email') {
-          newEmail = prompt(`Novo e-mail corrigido para ${u.full_name} (atual: ${u.email}):`, u.email) || '';
-          if (!newEmail.includes('@')) return B.toast('E-mail inválido.');
+
+        if (op === 'delete_modal') return openDeleteUserModal(u);
+        if (op === 'manage_modal') return openManageUserModal(u);
+        if (op === 'reconcile') {
+          B.openModal(
+            `Completar cadastro / Reconciliar · ${u.full_name}`,
+            `Cria perfil, empresa inicial e assinatura para ${u.email} a partir dos dados de auth.users.`,
+            `
+              <div class="field"><label>Nome da empresa a criar</label><input id="recOrgName" value="${B.esc(`Espaço ${u.full_name}`)}"></div>
+              <div class="grid">
+                <div class="field col6"><label>Plano inicial</label><select id="recPlan">
+                  <option value="corretor">Corretor autônomo</option>
+                  <option value="empresas" selected>Imobiliárias / Inc. / Lot.</option>
+                  <option value="master">Master</option>
+                </select></div>
+                <div class="field col6"><label>Situação inicial</label><select id="recInitStatus">
+                  <option value="trialing" selected>Em teste gratuito (3 dias)</option>
+                  <option value="awaiting_payment">Aguardando pagamento</option>
+                  <option value="active">Ativo (cortesia/manual)</option>
+                </select></div>
+              </div>
+              <div class="field"><label>Motivo (auditoria) *</label><input id="recReason" value="Reconciliação de cadastro incompleto pelo Super Admin"></div>
+            `,
+            async () => {
+              const reason = document.getElementById('recReason').value.trim();
+              if (reason.length < 3) throw new Error('Informe o motivo.');
+              await execUserOp(u, 'reconcile', {
+                organization_name: document.getElementById('recOrgName').value.trim(),
+                plan_code: document.getElementById('recPlan').value,
+                initial_status: document.getElementById('recInitStatus').value,
+                reason
+              });
+              paintEnhancedAccessView(basePaintLogs);
+            }
+          );
+          return;
         }
+
         const reason = prompt(`Confirmação auditada (${op} em ${u.email}) — informe o motivo obrigatório:`, '');
         if (!reason || reason.trim().length < 3) return B.toast('Ação cancelada: motivo obrigatório.');
-
-        if (B.isAdminSession()) {
-          const st = getLocalAuthHubStore();
-          const target = st.users.find((x) => x.user_id === u.user_id);
-          if (target) {
-            if (op === 'suspend_user') target.status = 'suspended';
-            else if (op === 'reactivate_user') target.status = 'active';
-            else if (op === 'update_user_email') target.email = newEmail.trim().toLowerCase();
-          }
-          saveLocalAuthHubStore(st);
-          B.toast(`Ação "${op}" executada em ${u.email} e gravada na auditoria imutável!`);
-        } else {
-          try {
-            const res = await B.callEdgeFunction('platform-master-api', {
-              action: 'user_action', op, user_id: u.user_id, organization_id: u.organization_id,
-              email: u.email, new_email: newEmail || undefined, reason: reason.trim()
-            });
-            B.toast(res.message || 'Ação concluída!');
-          } catch (err) {
-            return B.toast(err.message);
-          }
+        try {
+          await execUserOp(u, op, { reason: reason.trim() });
+          paintEnhancedAccessView(basePaintLogs);
+        } catch (err) {
+          B.toast(err.message);
         }
-        paintEnhancedAccessView(basePaintLogs);
       };
     });
   }
@@ -280,12 +768,33 @@
     if (!(await M.ensureMasterMfaVerified())) return;
 
     let hub;
+    let plansMetrics = null;
     if (B.isAdminSession()) {
       hub = getLocalAuthHubStore();
       hub.plans = B.getContext().subscriptionPlans || [];
+      plansMetrics = {
+        mp_environment: 'sandbox',
+        mp_configured: false,
+        delinquency_policy: { warning_days: 1, readonly_days: 3, restrict_days: 7 },
+        plans: hub.plans.map((p) => ({
+          ...p,
+          sale_enabled: p.sale_enabled !== false,
+          max_installments: p.max_installments || 12,
+          payment_methods_json: p.payment_methods_json || { credit_card_recurring: true, pix: true, boleto: true, credit_card_installments: true },
+          metrics: { orgs_count: p.code === 'empresas' ? 3 : 1, users_count: p.code === 'empresas' ? 5 : 1, mrr_cents: p.monthly_price_cents || 0, active_count: 1, trialing_count: p.code === 'empresas' ? 1 : 0, awaiting_payment_count: p.code === 'corretor' ? 1 : 0, overdue_count: p.code === 'empresas' ? 1 : 0, canceled_count: 0 }
+        })),
+        awaiting_payment_orgs: [
+          { organization_id: 'org-demo-2', organization_name: 'Carlos Lima Corretor', payer_email: 'carlos@corretor.demo', plan_code: 'corretor', billing_cycle: 'monthly', payment_method: 'pix', status: 'awaiting_payment', last_checkout_url: 'https://sandbox.mercadopago.com.br/checkout/demo' }
+        ]
+      };
     } else {
       try {
-        hub = await B.callEdgeFunction('platform-master-api', { action: 'list_authorizations_hub' });
+        const [hRes, pmRes] = await Promise.all([
+          B.callEdgeFunction('platform-master-api', { action: 'list_authorizations_hub' }),
+          B.callEdgeFunction('platform-master-api', { action: 'list_plans_metrics' })
+        ]);
+        hub = hRes;
+        plansMetrics = pmRes;
       } catch (err) {
         view.innerHTML = `<div class="card cardpad"><div class="error">${B.esc(err.message)}</div></div>`;
         return;
@@ -294,10 +803,101 @@
 
     const t = extState.plansAuthTab;
     const pendingCount = (hub.requests || []).filter((r) => r.status === 'pending_approval' || r.status === 'more_info_requested').length;
+    const mpEnv = (plansMetrics?.mp_environment || hub.mp_environment || 'sandbox').toUpperCase();
+    const mpConfigured = Boolean(plansMetrics?.mp_configured);
 
     let bodyHtml = '';
 
-    if (t === 'queue') {
+    if (t === 'plans_mp') {
+      const pList = plansMetrics?.plans || hub.plans || [];
+      const awaiting = plansMetrics?.awaiting_payment_orgs || [];
+      const delPol = plansMetrics?.delinquency_policy || { warning_days: 1, readonly_days: 3, restrict_days: 7 };
+      bodyHtml = `
+        <div class="grid" style="margin-bottom:16px">
+          ${pList.map((p) => {
+            const m = p.metrics || {};
+            const pm = p.payment_methods_json || { credit_card_recurring: true, pix: true, boleto: true, credit_card_installments: true };
+            const pmTags = [
+              pm.credit_card_recurring !== false ? 'Cartão recorrente' : null,
+              pm.pix !== false ? 'Pix à vista' : null,
+              pm.boleto !== false ? 'Boleto à vista' : null,
+              pm.credit_card_installments !== false ? `Cartão até ${p.max_installments || 12}x` : null
+            ].filter(Boolean);
+            return `
+              <div class="card cardpad col4" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">
+                    <div>
+                      <h2 style="margin:0;font-size:16px">${B.esc(p.name)}</h2>
+                      <div class="mini"><code>${B.esc(p.code)}</code> · ${p.contact_only ? 'Sob consulta' : 'Checkout Mercado Pago'}</div>
+                    </div>
+                    <span class="tag ${p.sale_enabled === false ? 'red' : ''}">${p.sale_enabled === false ? 'Venda pausada' : 'Venda ativa'}</span>
+                  </div>
+                  <div style="font-size:13px;margin:8px 0">
+                    <b>Mensal:</b> ${fmtCentsLocal(p.monthly_price_cents)} · <b>Anual:</b> ${fmtCentsLocal(p.annual_price_cents)} · <b>Teste:</b> ${p.trial_days ?? 3}d
+                  </div>
+                  <div class="master-kpis" style="grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0">
+                    <div class="master-kpi"><span>Empresas / Usuários</span><strong>${m.orgs_count || 0} / ${m.users_count || 0}</strong></div>
+                    <div class="master-kpi"><span>MRR estimado</span><strong>${fmtCentsLocal(m.mrr_cents || 0)}</strong></div>
+                    <div class="master-kpi"><span>Aguardando / Atraso</span><strong>${m.awaiting_payment_count || 0} / ${m.overdue_count || 0}</strong></div>
+                    <div class="master-kpi"><span>Ativas / Canceladas</span><strong>${m.active_count || 0} / ${m.canceled_count || 0}</strong></div>
+                  </div>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px">
+                    ${pmTags.map((tg) => `<span class="tag blue">${B.esc(tg)}</span>`).join('') || '<span class="mini">Sem forma online</span>'}
+                  </div>
+                </div>
+                <button type="button" class="btn primary small full" data-edit-plan-mp="${B.esc(p.id)}">⚙ Editar plano, preços e pagamentos</button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="card cardpad" style="margin-bottom:16px">
+          <div class="section-head">
+            <div>
+              <h2>Aguardando pagamento e inadimplentes (${awaiting.length})</h2>
+              <p>Clientes que iniciaram cadastro/checkout no Mercado Pago e ainda não concluíram, ou com cobrança em atraso.</p>
+            </div>
+          </div>
+          <div class="tablewrap"><table class="table">
+            <thead><tr><th>Empresa</th><th>E-mail pagador</th><th>Plano / Ciclo</th><th>Forma</th><th>Situação</th><th>Ação</th></tr></thead>
+            <tbody>
+              ${awaiting.map((a) => `
+                <tr>
+                  <td><b>${B.esc(a.organization_name)}</b></td>
+                  <td>${B.esc(a.payer_email || '—')}</td>
+                  <td><span class="tag blue">${B.esc(PLAN_NAMES[a.plan_code] || a.plan_code)}</span> · ${a.billing_cycle === 'annual' ? 'Anual' : 'Mensal'}</td>
+                  <td>${B.esc(a.payment_method || '—')}</td>
+                  <td><span class="tag ${a.status === 'awaiting_payment' ? 'amber' : 'red'}">${B.esc(PAY_STATUS_LABELS[a.status] || a.status)}</span></td>
+                  <td><button type="button" class="btn small primary" data-resend-pay-org="${B.esc(a.organization_id)}" data-resend-pay-email="${B.esc(a.payer_email || '')}">🔗 Reenviar link MP</button></td>
+                </tr>
+              `).join('') || '<tr><td colspan="6" class="empty">Nenhuma empresa aguardando pagamento ou em atraso.</td></tr>'}
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="grid">
+          <div class="card cardpad col6">
+            <div class="section-head"><div><h2>Política global de inadimplência</h2><p>Aplicada gradualmente no servidor sem nunca apagar dados do cliente.</p></div></div>
+            <div class="grid">
+              <div class="field col4"><label>Aviso (dias)</label><input id="gDelWarn" type="number" min="0" max="30" value="${Number(delPol.warning_days ?? 1)}"></div>
+              <div class="field col4"><label>Somente leitura (dias)</label><input id="gDelRo" type="number" min="1" max="60" value="${Number(delPol.readonly_days ?? 3)}"></div>
+              <div class="field col4"><label>Bloqueio total (dias)</label><input id="gDelRes" type="number" min="1" max="90" value="${Number(delPol.restrict_days ?? 7)}"></div>
+            </div>
+            <button type="button" class="btn primary small" id="btnSaveGlobalDelinquency">Salvar política de inadimplência</button>
+          </div>
+          <div class="card cardpad col6">
+            <div class="section-head"><div><h2>Fluxos oficiais do Mercado Pago (${mpEnv})</h2><p>Status das credenciais no servidor: <b>${mpConfigured ? 'Configuradas' : 'Aguardando secrets no Supabase'}</b></p></div></div>
+            <ul style="font-size:12.5px;line-height:1.65;margin:0;padding-left:18px;color:var(--ds-ink-2)">
+              <li><b>Cartão de crédito recorrente:</b> API de Assinaturas (<code>/preapproval</code>) com cobrança automática e retentativas do MP (sem parcelamento por ciclo).</li>
+              <li><b>Pix à vista, Boleto à vista e Cartão parcelado:</b> Checkout Pro hospedado (<code>/checkout/preferences</code>) com máximo de parcelas definido por plano.</li>
+              <li><b>Renovação Pix/Boleto:</b> por limitação do Mercado Pago para cobrança avulsa, o CalcuLar gera novo link e envia lembrete automático antes do vencimento (<code>billing-reconciliation</code>).</li>
+              <li><b>Segurança:</b> dados de cartão nunca passam pelo CalcuLar; webhooks validados via HMAC-SHA256 e confirmados na API do MP antes de liberar o plano.</li>
+            </ul>
+          </div>
+        </div>
+      `;
+    } else if (t === 'queue') {
       bodyHtml = `
         <div class="card cardpad" style="margin-bottom:16px">
           <div class="section-head">
@@ -409,15 +1009,16 @@
           <p>Aprovação manual de cadastros, controle granular de módulos por plano/empresa, assinaturas Mercado Pago e equipe Master.</p>
         </div>
         <div class="actions">
-          <span class="master-env-badge sandbox">🧪 SANDBOX (TESTE)</span>
+          <span class="master-env-badge ${mpEnv === 'PRODUCTION' ? 'prod' : 'sandbox'}">${mpEnv === 'PRODUCTION' ? '🟢 PRODUÇÃO (REAL)' : '🧪 SANDBOX (TESTE)'}</span>
         </div>
       </div>
 
       <div class="master-tabs">
+        <button type="button" class="${t === 'plans_mp' ? 'active' : ''}" data-pa-tab="plans_mp">💳 Planos, KPIs e Pagamentos MP</button>
+        <button type="button" class="${t === 'orgs' ? 'active' : ''}" data-pa-tab="orgs">🏢 Empresas e assinaturas</button>
         <button type="button" class="${t === 'queue' ? 'active' : ''}" data-pa-tab="queue">📋 Fila de autorizações (${pendingCount})</button>
         <button type="button" class="${t === 'modules' ? 'active' : ''}" data-pa-tab="modules">🧩 Módulos por plano e empresa</button>
-        <button type="button" class="${t === 'orgs' ? 'active' : ''}" data-pa-tab="orgs">🏢 Empresas e assinaturas</button>
-        <button type="button" class="${t === 'mp' ? 'active' : ''}" data-pa-tab="mp">💳 Planos, Mercado Pago e Auditoria</button>
+        <button type="button" class="${t === 'mp' ? 'active' : ''}" data-pa-tab="mp">🧾 Webhooks, Conciliação e Auditoria</button>
         <button type="button" class="${t === 'staff' ? 'active' : ''}" data-pa-tab="staff">👑 Equipe Master / Atendentes</button>
       </div>
 
@@ -426,6 +1027,41 @@
 
     view.querySelectorAll('[data-pa-tab]').forEach((b) => {
       b.onclick = () => { extState.plansAuthTab = b.dataset.paTab; paintPlansAndAuthorizations(); };
+    });
+
+    view.querySelectorAll('[data-edit-plan-mp]').forEach((b) => {
+      const p = (plansMetrics?.plans || hub.plans || []).find((x) => String(x.id) === String(b.dataset.editPlanMp));
+      if (p) b.onclick = () => M.openMasterEditPlanModal?.(p, () => paintPlansAndAuthorizations());
+    });
+
+    view.querySelectorAll('[data-resend-pay-org]').forEach((b) => {
+      b.onclick = async () => {
+        const orgId = b.dataset.resendPayOrg;
+        const email = b.dataset.resendPayEmail;
+        const reason = prompt(`Reenviar link de pagamento Mercado Pago para ${email || orgId} — motivo:`, 'Follow-up de pagamento pendente');
+        if (!reason || reason.trim().length < 3) return;
+        if (B.isAdminSession()) {
+          B.toast('Link Mercado Pago (Sandbox) reenviado!');
+          return;
+        }
+        try {
+          const res = await B.callEdgeFunction('platform-master-api', { action: 'user_action', op: 'resend_payment_link', organization_id: orgId, email, reason: reason.trim() });
+          if (res.checkout_url) prompt('Link de pagamento Mercado Pago gerado:', res.checkout_url);
+          B.toast(res.message || 'Link reenviado!');
+        } catch (err) { B.toast(err.message); }
+      };
+    });
+
+    document.getElementById('btnSaveGlobalDelinquency')?.addEventListener('click', async () => {
+      const warn = Number(document.getElementById('gDelWarn').value || 1);
+      const ro = Number(document.getElementById('gDelRo').value || 3);
+      const res = Number(document.getElementById('gDelRes').value || 7);
+      if (B.isAdminSession()) return B.toast(`Política salva (aviso ${warn}d · leitura ${ro}d · bloqueio ${res}d)!`);
+      try {
+        const r = await B.callEdgeFunction('platform-master-api', { action: 'update_delinquency_policy', warning_days: warn, readonly_days: ro, restrict_days: res, reason: 'Ajuste de inadimplência no Painel Master' });
+        B.toast(r.message || 'Política de inadimplência salva!');
+        paintPlansAndAuthorizations();
+      } catch (err) { B.toast(err.message); }
     });
 
     if (t === 'orgs') {

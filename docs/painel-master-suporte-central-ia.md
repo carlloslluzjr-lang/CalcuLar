@@ -71,3 +71,33 @@ Este documento consolidado explica a arquitetura de segurança, operação e gov
   - `(c) auto_allowed_categories`: IA responde apenas nas categorias liberadas.
 - **Regras de ouro imutáveis (aplicadas no servidor):** nunca inventa funções/preços/prazos; nunca decide reembolso, cancelamento, desconto, jurídico, segurança ou LGPD; proteção determinística contra *prompt injection* e abuso; envia ao provedor **apenas** plano, módulo, pergunta e trechos permitidos ao plano do cliente (**nunca** leads, contratos, financeiro ou dados de outras empresas).
 - **Controles de custo e emergência:** limites diários por usuário/empresa, teto mensal de custo (padrão **US\$ 20,00**, alerta em 80%, parada automática em 100% voltando para chamado humano), interruptor geral (Kill Switch) e por plano.
+
+---
+
+## 6. Controle Total de Usuários, Reconciliação de Órfãos e Planos Mercado Pago
+
+### Prevenção e reconciliação de cadastros incompletos ("órfãos")
+- **Causa raiz corrigida:** anteriormente, `handle_new_auth_user()` criava apenas a linha em `public.profiles`, deixando usuários que saíam antes da etapa manual "Crie sua empresa" (como `gutomachadooficial@gmail.com`) sem linha em `organizations`, `organization_members` e `organization_subscriptions`, e portanto invisíveis na antiga listagem baseada apenas em `organization_members`.
+- **Correção estrutural:**
+  1. `handle_new_auth_user()` agora provisiona de forma atômica e tolerante a falhas **perfil + empresa inicial + vínculo `owner` + assinatura inicial** já no `INSERT` de `auth.users` (exceto para usuários convidados por link pendente);
+  2. `platform-master-api` (`list_all_users`) lista **100% de `auth.users`** (paginado via `service_role` no servidor), cruzando perfil, empresa, assinatura, contagem de acessos e status real (`ativo`, `e-mail não confirmado`, `cadastro incompleto`, `sem plano`, `aguardando pagamento`, `em teste`, `suspenso`, `bloqueado`, `lixeira 30d`);
+  3. Ações **Completar cadastro / Reconciliar** (individual e em massa via `reconcile_orphan_user_server`, restrita a `service_role`) criam os registros faltantes sem perda de dados e com auditoria imutável.
+
+### Bloqueio, lixeira (30 dias) e exclusão definitiva LGPD
+- **Bloquear / Desbloquear:** aplica banimento no Supabase Auth (`ban_duration`) + encerramento global de sessões (`signOut(..., 'global')`) mantendo todos os dados intactos.
+- **Excluir usuário ou empresa:**
+  - Exige **confirmação digitada** (e-mail exato do usuário ou nome da empresa; `"EXCLUIR LOTE"` em ações em lote);
+  - Para **único proprietário de empresa**, exige escolher o destino dos dados (`manter`, `transferir propriedade`, `arquivar` ou `excluir empresa`);
+  - Se houver assinatura ativa no Mercado Pago, oferece cancelar antes para impedir novas cobranças;
+  - **Lixeira 30 dias (padrão):** bloqueia acesso e agenda purga em 30 dias, permitindo restauração em 1 clique;
+  - **Exclusão definitiva agora:** remove o usuário de `auth.users`, remove vínculos/perfil e anonimiza PII em `auth_access_logs` e registros arquivados (`platform_deleted_entities_archive`) mantendo trilha legal e fiscal conforme LGPD.
+- **Proteções no servidor (`checkProtectedSuperAdmin`):** impede bloquear, suspender, revogar ou excluir a própria conta Master ou o **último `super_admin` ativo** da plataforma.
+
+### Planos parametrizados e pagamento direto Mercado Pago
+- Todos os planos (`corretor`, `empresas`, `master`) são parametrizados em `public.subscription_plans`: nome, descrição, preços mensal/anual, `sale_enabled`, limites, módulos, política de inadimplência gradual (`warning_days`, `readonly_days`, `restrict_days`, padrão 1d / 3d / 7d sem apagar dados), formas de pagamento habilitadas (`credit_card_recurring`, `pix`, `boleto`, `credit_card_installments`) e `max_installments` (até 24x).
+- **Fluxos oficiais Mercado Pago Brasil (checkout 100% hospedado — zero dados de cartão no CalcuLar):**
+  - **Cartão de crédito recorrente:** `POST /preapproval` (cobrança automática por ciclo, sem parcelamento no ciclo);
+  - **Pix à vista, Boleto à vista e Cartão parcelado:** Checkout Pro (`POST /checkout/preferences`, com `excluded_payment_types` e `installments`).
+  - **Limitação oficial MP:** Pix e Boleto não possuem renovação automática nativa na API de assinaturas recorrentes do Mercado Pago; a renovação é feita por novo link hospedado + lembrete automático gerado por `billing-reconciliation` e pela ação **Reenviar link MP** na aba Master.
+- **Webhooks e conciliação:** `billing-webhook` valida `x-signature` (HMAC-SHA256 oficial), aplica idempotência por `event_id` e consulta a API do Mercado Pago como fonte da verdade antes de alterar qualquer assinatura.
+- **Credenciais (pendentes para ativação em produção/sandbox real):** configure exclusivamente nos Secrets do Supabase (`MP_ENV=sandbox|production`, `MP_SANDBOX_ACCESS_TOKEN`, `MP_SANDBOX_WEBHOOK_SECRET`, e ao ativar produção com autorização: `MP_PROD_ACCESS_TOKEN`, `MP_PROD_WEBHOOK_SECRET`). Nunca grave tokens no repositório ou no navegador.

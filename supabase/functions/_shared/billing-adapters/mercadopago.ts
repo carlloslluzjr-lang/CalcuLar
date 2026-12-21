@@ -195,7 +195,7 @@ export async function createMpPreapprovalSubscription(
   };
 }
 
-// 2. Checkout Pro hospedado (Pix, Boleto ou cobrança por período — POST /checkout/preferences)
+// 2. Checkout Pro hospedado (Pix à vista, Boleto à vista ou Cartão parcelado — POST /checkout/preferences)
 export async function createMpCheckoutPreference(
   cfg: MpRuntimeConfig,
   params: {
@@ -207,16 +207,23 @@ export async function createMpCheckoutPreference(
     cycle: BillingCycle;
     paymentMethod: BillingPaymentMethod;
     amountCents: number;
+    maxInstallments?: number;
     notificationUrl?: string;
   }
 ) {
   const amount = roundBrlFromCents(params.amountCents);
   const excludedTypes: Array<{ id: string }> = [];
+  let installments = 1;
 
   if (params.paymentMethod === 'pix') {
     excludedTypes.push({ id: 'credit_card' }, { id: 'debit_card' }, { id: 'ticket' });
+    installments = 1;
   } else if (params.paymentMethod === 'boleto') {
     excludedTypes.push({ id: 'credit_card' }, { id: 'debit_card' }, { id: 'bank_transfer' });
+    installments = 1;
+  } else if (params.paymentMethod === 'credit_card_installments') {
+    excludedTypes.push({ id: 'ticket' }, { id: 'bank_transfer' }, { id: 'debit_card' });
+    installments = Math.max(1, Math.min(24, Number(params.maxInstallments || 12)));
   }
 
   const body: Record<string, unknown> = {
@@ -236,7 +243,7 @@ export async function createMpCheckoutPreference(
     external_reference: `${params.organizationId}|${params.planCode}|${params.cycle}|${params.paymentMethod}`,
     payment_methods: {
       excluded_payment_types: excludedTypes,
-      installments: 1
+      installments
     },
     back_urls: {
       success: `${cfg.appBaseUrl}/app.html?mp_status=approved&view=plans`,
@@ -264,6 +271,7 @@ export async function createMpCheckoutPreference(
   return {
     preferenceId: String(data.id),
     checkoutUrl,
+    installments,
     raw: { id: data.id, date_created: data.date_created }
   };
 }

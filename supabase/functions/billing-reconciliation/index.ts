@@ -144,21 +144,22 @@ Deno.serve(async (req) => {
         }
       }
 
-      // 4. Lembrete de vencimento próximo (Pix/Boleto vencendo em até 3 dias)
+      // 4. Lembrete de vencimento próximo (Pix/Boleto/Cartão parcelado vencendo em até 3 dias)
       if (
         sub.status === 'active' &&
-        ['pix', 'boleto'].includes(sub.payment_method || '') &&
+        ['pix', 'boleto', 'credit_card_installments'].includes(sub.payment_method || '') &&
         sub.current_period_end &&
         sub.mp_payer_email
       ) {
         const diffDays = Math.ceil((new Date(sub.current_period_end).getTime() - nowMs) / 86400000);
         if (diffDays === 3 || diffDays === 1) {
+          const payLinkNote = sub.last_checkout_url ? ` Link direto: ${sub.last_checkout_url}` : '';
           await enqueuePlatformEmail(admin, {
             organizationId: sub.organization_id,
             recipientEmail: sub.mp_payer_email,
             templateKey: 'payment_due_soon',
             subject: `CalcuLar — Sua assinatura vence em ${diffDays} dia(s)`,
-            bodyPreview: `Renove seu plano ${sub.plan_code} via ${String(sub.payment_method).toUpperCase()} em Planos CalcuLar antes de ${sub.current_period_end.slice(0, 10)}.`
+            bodyPreview: `Renove seu plano ${sub.plan_code} via ${String(sub.payment_method).toUpperCase()} em Planos CalcuLar antes de ${sub.current_period_end.slice(0, 10)}.${payLinkNote}`
           });
         }
       }

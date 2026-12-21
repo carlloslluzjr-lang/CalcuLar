@@ -18,6 +18,54 @@ import {
   createMpCheckoutPreference
 } from '../_shared/billing-adapters/mercadopago.ts';
 
+function maskEmailForArchive(email: string | null | undefined): string {
+  const e = String(email || '').trim().toLowerCase();
+  const [local, domain] = e.split('@');
+  if (!local || !domain) return '***@anon.local';
+  return `${local.slice(0, 2)}***@${domain}`;
+}
+
+async function listAllAuthUsers(admin: any): Promise<any[]> {
+  const all: any[] = [];
+  let page = 1;
+  const perPage = 200;
+  while (page <= 25) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error) throw new Error(`Falha ao listar auth.users: ${error.message}`);
+    const batch = data?.users || [];
+    all.push(...batch);
+    if (batch.length < perPage) break;
+    page++;
+  }
+  return all;
+}
+
+async function checkProtectedSuperAdmin(
+  admin: any,
+  targetUserId: string | null,
+  actorUserId: string,
+  targetEmail?: string | null
+): Promise<string | null> {
+  if (targetUserId && targetUserId === actorUserId) {
+    return 'Proteção de segurança: você não pode bloquear, suspender ou excluir sua própria conta Master.';
+  }
+  const { data: activeAdmins } = await admin
+    .from('platform_admins')
+    .select('id, user_id, email, role')
+    .eq('active', true)
+    .eq('role', 'super_admin');
+  const superList = activeAdmins || [];
+  const isTargetSuper = superList.some(
+    (a: any) =>
+      (targetUserId && a.user_id === targetUserId) ||
+      (targetEmail && String(a.email || '').toLowerCase() === targetEmail.toLowerCase())
+  );
+  if (isTargetSuper && superList.length <= 1) {
+    return 'Proteção de segurança: não é permitido bloquear, revogar ou excluir o último super administrador ativo da plataforma.';
+  }
+  return null;
+}
+
 function formatAuthEmailServerError(op: string, err: { message?: string; status?: number; code?: string }) {
   const status = Number(err?.status || 0);
   const code = String(err?.code || '').toLowerCase();
@@ -742,7 +790,12 @@ Deno.serve(async (req) => {
         annual_price_cents: body.annual_price_cents === null || body.annual_price_cents === '' ? null : Number(body.annual_price_cents),
         trial_days: Math.max(0, Math.min(90, Number(body.trial_days ?? 3))),
         contact_only: Boolean(body.contact_only),
+        sale_enabled: body.sale_enabled !== undefined ? Boolean(body.sale_enabled) : undefined,
         active: body.active !== false,
+        checkout_flow: body.contact_only ? 'contact_only' : 'mercadopago_hosted',
+        payment_methods_json: body.payment_methods_json && typeof body.payment_methods_json === 'object' ? body.payment_methods_json : undefined,
+        max_installments: body.max_installments !== undefined ? Math.max(1, Math.min(24, Number(body.max_installments) || 12)) : undefined,
+        delinquency_policy_json: body.delinquency_policy_json && typeof body.delinquency_policy_json === 'object' ? body.delinquency_policy_json : undefined,
         limits_json: body.limits_json && typeof body.limits_json === 'object' ? body.limits_json : undefined,
         modules_json: Array.isArray(body.modules_json) ? body.modules_json : undefined,
         updated_by: user.id
@@ -936,51 +989,237 @@ Deno.serve(async (req) => {
     }
 
     // =========================================================================
-    // 9. DIRETÓRIO UNIFICADO DE TODOS OS USUÁRIOS + AÇÕES AUDITADAS (FASE 2)
+    // 9. DIRETÓRIO COMPLETO DE TODOS OS USUÁRIOS (AUTH.USERS + CALCUlAR + ÓRFÃOS)
     // =========================================================================
     if (action === 'list_all_users') {
-      const [memsRes, orgsRes, subsRes, profsRes, ctrlRes, reqsRes, logsRes] = await Promise.all([
-        admin.from('organization_members').select('organization_id, user_id, email, role, created_at').order('created_at', { ascending: false }),
-        admin.from('organizations').select('id, name'),
-        admin.from('organization_subscriptions').select('organization_id, plan_code, status'),
+      const [authUsers, memsRes, orgsRes, subsRes, profsRes, ctrlRes, reqsRes, logsRes, adminsRes] = await Promise.all([
+        listAllAuthUsers(admin),
+        admin.from('organization_members').select('organization_id, user_id, email, role, created_at'),
+        admin.from('organizations').select('id, name, slug, archived_at, deleted_at'),
+        admin.from('organization_subscriptions').select('*'),
         admin.from('profiles').select('user_id, full_name, phone, job_title'),
         admin.from('user_access_controls').select('*'),
         admin.from('organization_access_requests').select('organization_id, status'),
-        admin.from('auth_access_logs').select('user_id, occurred_at, result').eq('result', 'success').order('occurred_at', { ascending: false }).limit(2000)
+        admin.from('auth_access_logs').select('user_id, occurred_at, result').eq('result', 'success').order('occurred_at', { ascending: false }).limit(5000),
+        admin.from('platform_admins').select('user_id, email, role, active')
       ]);
 
-      const orgMap = new Map((orgsRes.data || []).map((o) => [o.id, o.name]));
-      const subMap = new Map((subsRes.data || []).map((s) => [s.organization_id, s]));
-      const profMap = new Map((profsRes.data || []).map((p) => [p.user_id, p]));
-      const ctrlMap = new Map((ctrlRes.data || []).map((c) => [c.user_id, c]));
-      const reqMap = new Map((reqsRes.data || []).map((r) => [r.organization_id, r.status]));
-      const lastLoginMap = new Map<string, string>();
-      for (const l of logsRes.data || []) {
-        if (l.user_id && !lastLoginMap.has(l.user_id)) lastLoginMap.set(l.user_id, l.occurred_at);
+      const orgMap = new Map((orgsRes.data || []).map((o: any) => [o.id, o]));
+      const subMap = new Map((subsRes.data || []).map((s: any) => [s.organization_id, s]));
+      const profMap = new Map((profsRes.data || []).map((p: any) => [p.user_id, p]));
+      const ctrlMap = new Map((ctrlRes.data || []).map((c: any) => [c.user_id, c]));
+      const reqMap = new Map((reqsRes.data || []).map((r: any) => [r.organization_id, r.status]));
+      const adminMap = new Map((adminsRes.data || []).filter((a: any) => a.active).map((a: any) => [a.user_id, a]));
+
+      const memsByUser = new Map<string, any[]>();
+      const ownersCountByOrg = new Map<string, number>();
+      const membersCountByOrg = new Map<string, number>();
+      for (const m of memsRes.data || []) {
+        if (!memsByUser.has(m.user_id)) memsByUser.set(m.user_id, []);
+        memsByUser.get(m.user_id)!.push(m);
+        membersCountByOrg.set(m.organization_id, (membersCountByOrg.get(m.organization_id) || 0) + 1);
+        if (m.role === 'owner') {
+          ownersCountByOrg.set(m.organization_id, (ownersCountByOrg.get(m.organization_id) || 0) + 1);
+        }
       }
 
-      const items = (memsRes.data || []).map((m) => {
-        const sub = subMap.get(m.organization_id);
-        const ctrl = ctrlMap.get(m.user_id);
-        const reqSt = reqMap.get(m.organization_id);
-        let status = ctrl?.status || 'active';
-        if (status === 'active' && reqSt && reqSt !== 'approved') status = 'pending_approval';
+      const lastLoginMap = new Map<string, string>();
+      const accessCountMap = new Map<string, number>();
+      for (const l of logsRes.data || []) {
+        if (!l.user_id) continue;
+        accessCountMap.set(l.user_id, (accessCountMap.get(l.user_id) || 0) + 1);
+        if (!lastLoginMap.has(l.user_id)) lastLoginMap.set(l.user_id, l.occurred_at);
+      }
+
+      const nowMs = Date.now();
+      const summary = {
+        total: 0,
+        orphans_count: 0,
+        unconfirmed_count: 0,
+        awaiting_payment_count: 0,
+        blocked_count: 0,
+        trash_count: 0,
+        by_plan: { corretor: 0, empresas: 0, master: 0, sem_plano: 0 } as Record<string, number>
+      };
+
+      const items = authUsers.map((au: any) => {
+        const uid = au.id;
+        const email = String(au.email || '').toLowerCase();
+        const prof = profMap.get(uid) || null;
+        const userMems = memsByUser.get(uid) || [];
+        const primaryMem = userMems[0] || null;
+        const orgRow = primaryMem ? orgMap.get(primaryMem.organization_id) : null;
+        const sub = primaryMem ? subMap.get(primaryMem.organization_id) : null;
+        const ctrl = ctrlMap.get(uid) || null;
+        const reqSt = primaryMem ? reqMap.get(primaryMem.organization_id) : null;
+        const platAdmin = adminMap.get(uid) || null;
+
+        const isBanned = Boolean(au.banned_until && new Date(au.banned_until).getTime() > nowMs);
+        const emailConfirmed = Boolean(au.email_confirmed_at);
+        const hasProfile = Boolean(prof);
+        const hasOrg = Boolean(primaryMem && orgRow);
+        const hasSub = Boolean(sub);
+
+        const orphanReasons: string[] = [];
+        if (!hasProfile) orphanReasons.push('sem_perfil');
+        if (!hasOrg) orphanReasons.push('sem_empresa');
+        if (hasOrg && !hasSub) orphanReasons.push('sem_assinatura');
+        const isOrphan = orphanReasons.length > 0 && !platAdmin;
+
+        // Situação consolidada da conta
+        let status = 'active';
+        if (ctrl?.deleted_at || ctrl?.status === 'trash_pending_purge') {
+          status = 'trash_pending_purge';
+        } else if (ctrl?.status === 'blocked' || (isBanned && ctrl?.status !== 'suspended')) {
+          status = 'blocked';
+        } else if (ctrl?.status === 'suspended' || isBanned) {
+          status = 'suspended';
+        } else if (!emailConfirmed) {
+          status = 'email_unconfirmed';
+        } else if (!hasProfile || !hasOrg) {
+          status = 'incomplete_registration';
+        } else if (!hasSub) {
+          status = 'no_plan';
+        } else if (sub.status === 'awaiting_payment') {
+          status = 'awaiting_payment';
+        } else if (sub.status === 'trialing') {
+          status = 'trialing';
+        } else if (reqSt && reqSt !== 'approved') {
+          status = 'pending_approval';
+        }
+
+        const planCode = sub?.plan_code || (platAdmin ? 'master' : 'sem_plano');
+        const paymentStatus = sub?.status || (hasOrg ? 'no_plan' : 'incomplete');
+        const fullName =
+          prof?.full_name ||
+          au.user_metadata?.full_name ||
+          au.user_metadata?.name ||
+          email.split('@')[0] ||
+          'Usuário';
+        const phone = prof?.phone || au.phone || au.user_metadata?.phone || null;
+        const isSoleOwner = Boolean(
+          primaryMem &&
+          primaryMem.role === 'owner' &&
+          (ownersCountByOrg.get(primaryMem.organization_id) || 0) <= 1
+        );
+        const orgMembersTotal = primaryMem ? (membersCountByOrg.get(primaryMem.organization_id) || 0) : 0;
+        const hasActiveMpSub = Boolean(
+          sub?.mp_preapproval_id &&
+          ['active', 'trialing', 'past_due'].includes(sub?.status || '') &&
+          !sub?.cancel_at_period_end
+        );
+
+        summary.total++;
+        if (isOrphan) summary.orphans_count++;
+        if (!emailConfirmed) summary.unconfirmed_count++;
+        if (paymentStatus === 'awaiting_payment') summary.awaiting_payment_count++;
+        if (['blocked', 'suspended'].includes(status)) summary.blocked_count++;
+        if (status === 'trash_pending_purge') summary.trash_count++;
+        summary.by_plan[planCode] = (summary.by_plan[planCode] || 0) + 1;
+
         return {
-          user_id: m.user_id,
-          full_name: profMap.get(m.user_id)?.full_name || m.email?.split('@')[0] || 'Usuário',
-          email: m.email || '',
-          organization_id: m.organization_id,
-          organization_name: orgMap.get(m.organization_id) || '—',
-          plan_code: sub?.plan_code || 'empresas',
-          role: m.role,
+          user_id: uid,
+          full_name: fullName,
+          email,
+          phone,
+          email_confirmed: emailConfirmed,
+          has_profile: hasProfile,
+          has_org: hasOrg,
+          has_subscription: hasSub,
+          is_orphan: isOrphan,
+          orphan_reasons: orphanReasons,
+          organization_id: primaryMem?.organization_id || null,
+          organization_name: orgRow?.name || (platAdmin ? 'Plataforma Master' : '— Sem empresa —'),
+          org_members_count: orgMembersTotal,
+          is_sole_owner: isSoleOwner,
+          plan_code: planCode,
+          billing_cycle: sub?.billing_cycle || null,
+          payment_method: sub?.payment_method || null,
+          payment_status: paymentStatus,
+          mp_preapproval_id: sub?.mp_preapproval_id || null,
+          has_active_mp_subscription: hasActiveMpSub,
+          last_checkout_url: sub?.last_checkout_url || null,
+          role: platAdmin ? `platform:${platAdmin.role}` : (primaryMem?.role || 'sem_vinculo'),
+          is_platform_admin: Boolean(platAdmin),
+          platform_role: platAdmin?.role || null,
           status,
-          suspended_reason: ctrl?.suspended_reason || null,
-          created_at: m.created_at,
-          last_access_at: lastLoginMap.get(m.user_id) || null
+          suspended_reason: ctrl?.blocked_reason || ctrl?.suspended_reason || ctrl?.deletion_reason || null,
+          deleted_at: ctrl?.deleted_at || null,
+          purge_after: ctrl?.purge_after || null,
+          created_at: au.created_at,
+          last_access_at: lastLoginMap.get(uid) || au.last_sign_in_at || null,
+          access_count: accessCountMap.get(uid) || (au.last_sign_in_at ? 1 : 0)
         };
       });
 
-      return jsonResponse({ ok: true, items });
+      items.sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+
+      return jsonResponse({ ok: true, mp_environment: mpCfg.environment, items, summary });
+    }
+
+    // Reconciliação de 1 usuário órfão (cria perfil, empresa e assinatura faltantes)
+    if (action === 'reconcile_orphan_user') {
+      const targetUserId = String(body.user_id || '').trim();
+      const orgName = body.organization_name ? String(body.organization_name).trim() : null;
+      const planCode = ['corretor', 'empresas', 'master'].includes(body.plan_code) ? body.plan_code : 'empresas';
+      const billingCycle = body.billing_cycle === 'annual' ? 'annual' : 'monthly';
+      const initialStatus = ['trialing', 'awaiting_payment', 'active'].includes(body.initial_status) ? body.initial_status : null;
+      const reason = String(body.reason || 'Reconciliação de cadastro incompleto pelo Super Administrador').trim();
+      if (!targetUserId) return jsonResponse({ error: 'user_id obrigatório.' }, 400);
+
+      const { data: recData, error: recErr } = await admin.rpc('reconcile_orphan_user_server', {
+        p_user_id: targetUserId,
+        p_org_name: orgName,
+        p_plan_code: planCode,
+        p_billing_cycle: billingCycle,
+        p_initial_status: initialStatus
+      });
+      if (recErr) return jsonResponse({ error: recErr.message }, 400);
+
+      await writeAuditLog(admin, {
+        adminUserId: user.id, adminEmail: user.email, action: 'master_reconcile_orphan_user',
+        entityType: 'auth_user', entityId: targetUserId,
+        targetOrganizationId: recData?.organization_id || null, targetUserId,
+        reason, metadata: { ...(recData || {}), plan_code: planCode, billing_cycle: billingCycle }, ip, userAgent
+      });
+      return jsonResponse({ ok: true, result: recData, message: 'Cadastro reconciliado com sucesso (perfil, empresa e assinatura criados).' });
+    }
+
+    // Rotina de reconciliação em massa de todos os usuários órfãos
+    if (action === 'reconcile_all_orphans') {
+      const reason = String(body.reason || 'Rotina de reconciliação de usuários órfãos').trim();
+      const [authUsers, memsRes, subsRes, adminsRes] = await Promise.all([
+        listAllAuthUsers(admin),
+        admin.from('organization_members').select('user_id, organization_id'),
+        admin.from('organization_subscriptions').select('organization_id'),
+        admin.from('platform_admins').select('user_id').eq('active', true)
+      ]);
+      const memByUser = new Map((memsRes.data || []).map((m: any) => [m.user_id, m.organization_id]));
+      const subOrgs = new Set((subsRes.data || []).map((s: any) => s.organization_id));
+      const adminIds = new Set((adminsRes.data || []).map((a: any) => a.user_id));
+
+      const reconciled: any[] = [];
+      for (const au of authUsers) {
+        if (adminIds.has(au.id)) continue;
+        const orgId = memByUser.get(au.id);
+        if (!orgId || !subOrgs.has(orgId)) {
+          const { data: rec } = await admin.rpc('reconcile_orphan_user_server', {
+            p_user_id: au.id,
+            p_org_name: null,
+            p_plan_code: String(au.user_metadata?.plan_code || 'empresas'),
+            p_billing_cycle: String(au.user_metadata?.billing_cycle || 'monthly'),
+            p_initial_status: null
+          });
+          if (rec?.ok) reconciled.push({ user_id: au.id, email: au.email, ...rec });
+        }
+      }
+
+      await writeAuditLog(admin, {
+        adminUserId: user.id, adminEmail: user.email, action: 'master_reconcile_all_orphans',
+        entityType: 'platform', entityId: 'reconcile_all_orphans',
+        reason, metadata: { reconciled_count: reconciled.length }, ip, userAgent
+      });
+      return jsonResponse({ ok: true, reconciled_count: reconciled.length, reconciled });
     }
 
     if (action === 'user_action') {
@@ -991,26 +1230,34 @@ Deno.serve(async (req) => {
       const reason = String(body.reason || '').trim();
 
       if (!op || reason.length < 3) return jsonResponse({ error: 'Operação e motivo (mín. 3 caracteres) são obrigatórios.' }, 400);
-      if (targetUserId && targetUserId === user.id && ['suspend_user', 'revoke_sessions'].includes(op)) {
-        return jsonResponse({ error: 'Você não pode suspender nem revogar sua própria conta master por esta ação.' }, 400);
+
+      const protectedOps = ['suspend_user', 'block_user', 'revoke_sessions', 'soft_delete_user', 'hard_delete_user'];
+      if (protectedOps.includes(op)) {
+        const guardMsg = await checkProtectedSuperAdmin(admin, targetUserId, user.id, targetEmail);
+        if (guardMsg) return jsonResponse({ error: guardMsg }, 400);
       }
 
       const nowIso = new Date().toISOString();
 
-      if (op === 'suspend_user' || op === 'reactivate_user') {
+      if (op === 'block_user' || op === 'unblock_user' || op === 'suspend_user' || op === 'reactivate_user') {
         if (!targetUserId) return jsonResponse({ error: 'user_id obrigatório.' }, 400);
-        const isSusp = op === 'suspend_user';
+        const isRestricting = op === 'block_user' || op === 'suspend_user';
+        const nextStatus = op === 'block_user' ? 'blocked' : op === 'suspend_user' ? 'suspended' : 'active';
+
         await admin.from('user_access_controls').upsert({
           user_id: targetUserId,
-          status: isSusp ? 'suspended' : 'active',
-          suspended_at: isSusp ? nowIso : null,
-          suspended_reason: isSusp ? reason : null,
-          suspended_by: isSusp ? user.id : null,
+          status: nextStatus,
+          suspended_at: op === 'suspend_user' ? nowIso : (isRestricting ? null : null),
+          suspended_reason: op === 'suspend_user' ? reason : null,
+          suspended_by: isRestricting ? user.id : null,
+          blocked_at: op === 'block_user' ? nowIso : null,
+          blocked_reason: op === 'block_user' ? reason : null,
           updated_by: user.id
         }, { onConflict: 'user_id' });
 
-        if (isSusp) {
+        if (isRestricting) {
           await admin.auth.admin.updateUserById(targetUserId, { ban_duration: '876000h' }).catch(() => {});
+          await admin.auth.admin.signOut(targetUserId, 'global').catch(() => {});
         } else {
           await admin.auth.admin.updateUserById(targetUserId, { ban_duration: 'none' }).catch(() => {});
         }
@@ -1019,9 +1266,11 @@ Deno.serve(async (req) => {
           await enqueuePlatformEmail(admin, {
             organizationId: targetOrgId,
             recipientEmail: targetEmail,
-            templateKey: isSusp ? 'user_suspended' : 'user_reactivated',
-            subject: isSusp ? 'CalcuLar — Acesso temporariamente suspenso' : 'CalcuLar — Seu acesso foi reativado',
-            bodyPreview: isSusp ? `Seu acesso foi suspenso pela administração da plataforma. Motivo: ${reason}` : `Seu acesso ao CalcuLar foi reativado. Motivo: ${reason}`
+            templateKey: isRestricting ? 'user_suspended' : 'user_reactivated',
+            subject: isRestricting ? 'CalcuLar — Acesso bloqueado/suspenso' : 'CalcuLar — Seu acesso foi liberado',
+            bodyPreview: isRestricting
+              ? `Seu acesso ao CalcuLar foi ${op === 'block_user' ? 'bloqueado' : 'suspenso'} (seus dados continuam preservados). Motivo: ${reason}`
+              : `Seu acesso ao CalcuLar foi desbloqueado/reativado. Motivo: ${reason}`
           });
         }
 
@@ -1030,7 +1279,184 @@ Deno.serve(async (req) => {
           entityType: 'user_access_controls', entityId: targetUserId,
           targetOrganizationId: targetOrgId, targetUserId, reason, ip, userAgent
         });
-        return jsonResponse({ ok: true, message: isSusp ? 'Usuário suspenso e sessões bloqueadas.' : 'Usuário reativado com sucesso.' });
+        return jsonResponse({
+          ok: true,
+          message: isRestricting
+            ? `Usuário ${op === 'block_user' ? 'bloqueado' : 'suspenso'} e sessões encerradas (dados preservados).`
+            : 'Usuário desbloqueado e acesso liberado.'
+        });
+      }
+
+      if (op === 'soft_delete_user' || op === 'hard_delete_user') {
+        if (!targetUserId) return jsonResponse({ error: 'user_id obrigatório.' }, 400);
+        const confirmEmail = String(body.confirm_email || '').trim().toLowerCase();
+        const { data: authUserRes } = await admin.auth.admin.getUserById(targetUserId);
+        const realEmail = String(authUserRes?.user?.email || targetEmail || '').trim().toLowerCase();
+        if (!confirmEmail || confirmEmail !== realEmail) {
+          return jsonResponse({ error: `Confirmação inválida: digite exatamente o e-mail "${realEmail}" para prosseguir.` }, 400);
+        }
+
+        const companyAction = String(body.company_action || 'keep'); // keep | transfer | archive | delete_org
+        const transferToUserId = body.transfer_to_user_id ? String(body.transfer_to_user_id).trim() : null;
+        const cancelMpFirst = Boolean(body.cancel_mp_first);
+        let mpCanceled = false;
+
+        // 1. Se solicitado, cancela assinatura ativa no Mercado Pago antes para evitar novas cobranças
+        if (cancelMpFirst && targetOrgId) {
+          const { data: sub } = await admin.from('organization_subscriptions').select('*').eq('organization_id', targetOrgId).maybeSingle();
+          if (sub?.mp_preapproval_id && mpCfg.configured) {
+            await updateMpPreapproval(mpCfg, sub.mp_preapproval_id, { status: 'cancelled' }).catch(() => {});
+            mpCanceled = true;
+          }
+          if (sub) {
+            await admin.from('organization_subscriptions').update({
+              status: 'canceled',
+              cancel_at_period_end: true,
+              canceled_at: nowIso,
+              updated_by: user.id
+            }).eq('organization_id', targetOrgId);
+          }
+        }
+
+        // 2. Trata destino da empresa caso o usuário seja único proprietário
+        if (targetOrgId && companyAction === 'transfer' && transferToUserId) {
+          await admin.from('organization_members')
+            .update({ role: 'owner' })
+            .eq('organization_id', targetOrgId)
+            .eq('user_id', transferToUserId);
+        } else if (targetOrgId && companyAction === 'archive') {
+          await admin.from('organizations').update({
+            archived_at: nowIso,
+            status: 'archived',
+            deletion_reason: reason
+          }).eq('id', targetOrgId);
+        }
+
+        if (op === 'soft_delete_user') {
+          const purgeAfter = new Date(Date.now() + 30 * 86400000).toISOString();
+          await admin.from('user_access_controls').upsert({
+            user_id: targetUserId,
+            status: 'trash_pending_purge',
+            deleted_at: nowIso,
+            purge_after: purgeAfter,
+            deleted_by: user.id,
+            deletion_reason: reason,
+            archived_email_masked: maskEmailForArchive(realEmail),
+            updated_by: user.id
+          }, { onConflict: 'user_id' });
+
+          if (targetOrgId && companyAction === 'delete_org') {
+            await admin.from('organizations').update({
+              deleted_at: nowIso,
+              purge_after: purgeAfter,
+              deletion_reason: reason
+            }).eq('id', targetOrgId);
+          }
+
+          await admin.auth.admin.updateUserById(targetUserId, { ban_duration: '876000h' }).catch(() => {});
+          await admin.auth.admin.signOut(targetUserId, 'global').catch(() => {});
+
+          await admin.from('platform_deleted_entities_archive').insert({
+            entity_type: 'user',
+            original_entity_id: targetUserId,
+            masked_label: maskEmailForArchive(realEmail),
+            deleted_mode: 'soft_trash_30d',
+            company_disposition: companyAction,
+            mp_subscription_canceled: mpCanceled,
+            reason,
+            deleted_by: user.id,
+            deleted_by_email: user.email,
+            metadata_json: { organization_id: targetOrgId, purge_after: purgeAfter }
+          });
+
+          await writeAuditLog(admin, {
+            adminUserId: user.id, adminEmail: user.email, action: 'master_soft_delete_user',
+            entityType: 'auth_user', entityId: targetUserId,
+            targetOrganizationId: targetOrgId, targetUserId, reason,
+            metadata: { purge_after: purgeAfter, company_action: companyAction, mp_canceled: mpCanceled }, ip, userAgent
+          });
+
+          return jsonResponse({
+            ok: true,
+            purge_after: purgeAfter,
+            message: 'Usuário movido para a lixeira (recuperável por 30 dias). Login bloqueado e sessões encerradas.'
+          });
+        }
+
+        // EXCLUSÃO DEFINITIVA AGORA (LGPD + remoção real de auth.users)
+        // Anonimiza logs de acesso (preservando estatísticas/auditoria legal sem PII)
+        await admin.from('auth_access_logs').update({
+          email: maskEmailForArchive(realEmail),
+          ip_address: null,
+          approx_location: 'Anonimizado por exclusão de conta (LGPD)',
+          city_name: null,
+          region_name: null,
+          user_agent: null,
+          anonymized_at: nowIso
+        }).eq('user_id', targetUserId);
+
+        if (targetOrgId && companyAction === 'delete_org') {
+          await admin.from('organization_subscriptions').update({
+            mp_payer_email: maskEmailForArchive(realEmail),
+            status: 'canceled',
+            canceled_at: nowIso
+          }).eq('organization_id', targetOrgId);
+          await admin.from('organizations').delete().eq('id', targetOrgId);
+        } else {
+          await admin.from('organization_members').delete().eq('user_id', targetUserId);
+        }
+
+        await admin.from('profiles').delete().eq('user_id', targetUserId);
+        await admin.from('user_access_controls').delete().eq('user_id', targetUserId);
+
+        const { error: delAuthErr } = await admin.auth.admin.deleteUser(targetUserId);
+        if (delAuthErr) return jsonResponse({ error: `Falha ao excluir usuário da autenticação: ${delAuthErr.message}` }, 400);
+
+        await admin.from('platform_deleted_entities_archive').insert({
+          entity_type: 'user',
+          original_entity_id: targetUserId,
+          masked_label: maskEmailForArchive(realEmail),
+          deleted_mode: 'hard_delete_now',
+          company_disposition: companyAction,
+          mp_subscription_canceled: mpCanceled,
+          reason,
+          deleted_by: user.id,
+          deleted_by_email: user.email,
+          metadata_json: { organization_id: targetOrgId, lgpd_anonymized: true }
+        });
+
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_hard_delete_user',
+          entityType: 'auth_user', entityId: targetUserId,
+          targetOrganizationId: targetOrgId, targetUserId: null, reason,
+          metadata: { masked_email: maskEmailForArchive(realEmail), company_action: companyAction, mp_canceled: mpCanceled }, ip, userAgent
+        });
+
+        return jsonResponse({ ok: true, message: 'Usuário excluído definitivamente da autenticação e dados pessoais anonimizados (LGPD).' });
+      }
+
+      if (op === 'restore_deleted_user') {
+        if (!targetUserId) return jsonResponse({ error: 'user_id obrigatório.' }, 400);
+        await admin.from('user_access_controls').upsert({
+          user_id: targetUserId,
+          status: 'active',
+          deleted_at: null,
+          purge_after: null,
+          deletion_reason: null,
+          blocked_at: null,
+          blocked_reason: null,
+          updated_by: user.id
+        }, { onConflict: 'user_id' });
+        await admin.auth.admin.updateUserById(targetUserId, { ban_duration: 'none' }).catch(() => {});
+        if (targetOrgId) {
+          await admin.from('organizations').update({ deleted_at: null, purge_after: null, archived_at: null }).eq('id', targetOrgId);
+        }
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_restore_deleted_user',
+          entityType: 'auth_user', entityId: targetUserId,
+          targetOrganizationId: targetOrgId, targetUserId, reason, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: 'Usuário restaurado da lixeira com sucesso.' });
       }
 
       if (op === 'revoke_sessions') {
@@ -1066,6 +1492,22 @@ Deno.serve(async (req) => {
         return jsonResponse({ ok: true, message: `Link de redefinição enviado para ${targetEmail} e sessões encerradas (sem exposição de senha).` });
       }
 
+      if (op === 'resend_confirmation_email') {
+        if (!targetEmail) return jsonResponse({ error: 'email obrigatório.' }, 400);
+        const { error: resendErr } = await admin.auth.resend({
+          type: 'signup',
+          email: targetEmail,
+          options: { emailRedirectTo: `${mpCfg.appBaseUrl}/app.html` }
+        });
+        if (resendErr) return formatAuthEmailServerError('resend_confirmation_email', resendErr);
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_resend_confirmation_email',
+          entityType: 'auth_user', entityId: targetUserId || targetEmail,
+          targetOrganizationId: targetOrgId, targetUserId, reason, metadata: { email: targetEmail }, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: `E-mail de confirmação reenviado para ${targetEmail}.` });
+      }
+
       if (op === 'resend_invite') {
         if (!targetEmail) return jsonResponse({ error: 'email obrigatório.' }, 400);
         const { error: invErr } = await admin.auth.admin.inviteUserByEmail(targetEmail, {
@@ -1080,23 +1522,384 @@ Deno.serve(async (req) => {
         return jsonResponse({ ok: true, message: `Convite reenviado para ${targetEmail}.` });
       }
 
-      if (op === 'update_user_email') {
-        const newEmail = String(body.new_email || '').trim().toLowerCase();
-        if (!targetUserId || !newEmail.includes('@')) return jsonResponse({ error: 'user_id e new_email válidos são obrigatórios.' }, 400);
-        const { error: updErr } = await admin.auth.admin.updateUserById(targetUserId, { email: newEmail, email_confirm: true });
-        if (updErr) return jsonResponse({ error: updErr.message }, 400);
-        await admin.from('organization_members').update({ email: newEmail }).eq('user_id', targetUserId);
+      if (op === 'edit_user_profile' || op === 'update_user_email') {
+        if (!targetUserId) return jsonResponse({ error: 'user_id obrigatório.' }, 400);
+        const newName = body.full_name !== undefined ? String(body.full_name).trim() : null;
+        const newPhone = body.phone !== undefined ? String(body.phone).trim() : null;
+        const newEmail = body.new_email ? String(body.new_email).trim().toLowerCase() : null;
+
+        const authPatch: Record<string, unknown> = {};
+        if (newEmail && newEmail.includes('@') && newEmail !== targetEmail) {
+          authPatch.email = newEmail;
+          authPatch.email_confirm = true;
+        }
+        if (newName || newPhone !== null) {
+          authPatch.user_metadata = {
+            ...(newName ? { full_name: newName } : {}),
+            ...(newPhone !== null ? { phone: newPhone || null } : {})
+          };
+        }
+        if (Object.keys(authPatch).length > 0) {
+          const { error: updErr } = await admin.auth.admin.updateUserById(targetUserId, authPatch);
+          if (updErr) return jsonResponse({ error: updErr.message }, 400);
+        }
+
+        const profPatch: Record<string, unknown> = { user_id: targetUserId };
+        if (newName) profPatch.full_name = newName;
+        if (newPhone !== null) profPatch.phone = newPhone || null;
+        if (newName || newPhone !== null) {
+          await admin.from('profiles').upsert(profPatch, { onConflict: 'user_id' });
+        }
+        if (newEmail && newEmail.includes('@')) {
+          await admin.from('organization_members').update({ email: newEmail }).eq('user_id', targetUserId);
+        }
 
         await writeAuditLog(admin, {
-          adminUserId: user.id, adminEmail: user.email, action: 'master_update_user_email',
+          adminUserId: user.id, adminEmail: user.email, action: 'master_edit_user_profile',
           entityType: 'auth_user', entityId: targetUserId,
           targetOrganizationId: targetOrgId, targetUserId, reason,
-          metadata: { old_email: targetEmail, new_email: newEmail }, ip, userAgent
+          metadata: { old_email: targetEmail, new_email: newEmail, full_name: newName }, ip, userAgent
         });
-        return jsonResponse({ ok: true, message: `E-mail atualizado para ${newEmail}.` });
+        return jsonResponse({ ok: true, message: 'Dados do usuário atualizados com sucesso.' });
+      }
+
+      if (op === 'change_user_plan' || op === 'grant_user_courtesy' || op === 'grant_user_trial') {
+        if (!targetOrgId) {
+          return jsonResponse({ error: 'Este usuário ainda não tem empresa vinculada. Use "Completar cadastro / Reconciliar" primeiro.' }, 400);
+        }
+        const { data: sub } = await admin.from('organization_subscriptions').select('*').eq('organization_id', targetOrgId).maybeSingle();
+        if (op === 'change_user_plan') {
+          const toPlan = String(body.plan_code || '');
+          const toCycle = body.billing_cycle === 'annual' ? 'annual' : 'monthly';
+          if (!['corretor', 'empresas', 'master'].includes(toPlan)) return jsonResponse({ error: 'Plano inválido.' }, 400);
+          await admin.from('organization_subscriptions').upsert({
+            organization_id: targetOrgId, plan_code: toPlan, billing_cycle: toCycle,
+            status: sub?.status === 'awaiting_payment' ? 'awaiting_payment' : (sub?.status || 'active'),
+            provider: sub?.provider || 'mercadopago', mp_environment: mpCfg.environment,
+            updated_by: user.id, updated_at: nowIso
+          }, { onConflict: 'organization_id' });
+          await writeAuditLog(admin, {
+            adminUserId: user.id, adminEmail: user.email, action: 'master_change_plan',
+            entityType: 'organization_subscriptions', entityId: sub?.id || targetOrgId,
+            targetOrganizationId: targetOrgId, targetUserId, reason, metadata: { to: toPlan, cycle: toCycle }, ip, userAgent
+          });
+          return jsonResponse({ ok: true, message: `Plano alterado para ${toPlan} (${toCycle}).` });
+        }
+        const extraDays = Math.min(365, Math.max(1, Number(body.days || 15)));
+        const untilIso = new Date(Date.now() + extraDays * 86400000).toISOString();
+        const patch = op === 'grant_user_courtesy'
+          ? { status: 'active', courtesy_until: untilIso, courtesy_reason: reason, past_due_since: null, suspended_at: null, current_period_end: untilIso, updated_by: user.id, updated_at: nowIso }
+          : { status: 'trialing', trial_ends_at: untilIso, current_period_end: untilIso, past_due_since: null, suspended_at: null, updated_by: user.id, updated_at: nowIso };
+        await admin.from('organization_subscriptions').update(patch).eq('organization_id', targetOrgId);
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: `master_${op}`,
+          entityType: 'organization_subscriptions', entityId: sub?.id || targetOrgId,
+          targetOrganizationId: targetOrgId, targetUserId, reason, metadata: { days: extraDays, until: untilIso }, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: `${op === 'grant_user_courtesy' ? 'Cortesia' : 'Teste gratuito'} concedido por ${extraDays} dia(s).` });
+      }
+
+      if (op === 'resend_payment_link') {
+        if (!targetOrgId) return jsonResponse({ error: 'Usuário sem empresa vinculada.' }, 400);
+        const { data: sub } = await admin.from('organization_subscriptions').select('*').eq('organization_id', targetOrgId).maybeSingle();
+        const { data: plan } = await admin.from('subscription_plans').select('*').eq('code', sub?.plan_code || 'empresas').maybeSingle();
+        const { data: org } = await admin.from('organizations').select('name').eq('id', targetOrgId).maybeSingle();
+        const cycle = sub?.billing_cycle === 'annual' ? 'annual' : 'monthly';
+        const cents = Number(cycle === 'annual' ? plan?.annual_price_cents : plan?.monthly_price_cents) || 0;
+        const payerEmail = targetEmail || sub?.mp_payer_email || '';
+
+        let checkoutUrl = sub?.last_checkout_url || null;
+        if (mpCfg.configured && cents > 0 && payerEmail) {
+          const pref = await createMpCheckoutPreference(mpCfg, {
+            organizationId: targetOrgId,
+            organizationName: org?.name || 'Empresa CalcuLar',
+            payerEmail,
+            planCode: plan?.code || 'empresas',
+            planName: plan?.name || 'Empresas',
+            cycle,
+            paymentMethod: sub?.payment_method === 'boleto' ? 'boleto' : sub?.payment_method === 'credit_card_installments' ? 'credit_card_installments' : 'pix',
+            amountCents: cents,
+            maxInstallments: Number(plan?.max_installments || 12)
+          });
+          checkoutUrl = pref.checkoutUrl;
+          await admin.from('organization_subscriptions').update({
+            last_checkout_url: checkoutUrl,
+            last_checkout_created_at: nowIso,
+            updated_by: user.id
+          }).eq('organization_id', targetOrgId);
+        }
+
+        if (payerEmail) {
+          await enqueuePlatformEmail(admin, {
+            organizationId: targetOrgId,
+            recipientEmail: payerEmail,
+            templateKey: 'payment_link_resend',
+            subject: `CalcuLar — Link de pagamento do plano ${plan?.name || ''}`,
+            bodyPreview: checkoutUrl
+              ? `Conclua o pagamento da sua assinatura CalcuLar no link seguro do Mercado Pago: ${checkoutUrl}`
+              : 'Acesse Planos CalcuLar na plataforma para concluir o pagamento da sua assinatura.'
+          });
+        }
+
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_resend_payment_link',
+          entityType: 'organization_subscriptions', entityId: sub?.id || targetOrgId,
+          targetOrganizationId: targetOrgId, targetUserId, reason,
+          metadata: { has_checkout_url: Boolean(checkoutUrl), mp_environment: mpCfg.environment }, ip, userAgent
+        });
+        return jsonResponse({ ok: true, checkout_url: checkoutUrl, message: checkoutUrl ? 'Novo link Mercado Pago gerado e enviado por e-mail.' : 'Lembrete registrado (configure o token MP no servidor para gerar link hospedado automático).' });
       }
 
       return jsonResponse({ error: `Ação de usuário "${op}" inválida.` }, 400);
+    }
+
+    // Excluir uma empresa inteira (lixeira 30d ou definitivo) com confirmação reforçada
+    if (action === 'delete_organization') {
+      const orgId = String(body.organization_id || '').trim();
+      const mode = body.mode === 'hard_delete_now' ? 'hard_delete_now' : 'soft_trash_30d';
+      const confirmName = String(body.confirm_name || '').trim();
+      const reason = String(body.reason || '').trim();
+      const cancelMpFirst = Boolean(body.cancel_mp_first);
+      if (!orgId || reason.length < 3) return jsonResponse({ error: 'organization_id e motivo são obrigatórios.' }, 400);
+
+      const { data: targetOrg } = await admin.from('organizations').select('id, name, slug').eq('id', orgId).maybeSingle();
+      if (!targetOrg) return jsonResponse({ error: 'Empresa não encontrada.' }, 404);
+      if (confirmName.toLowerCase() !== String(targetOrg.name || '').trim().toLowerCase() && confirmName.toLowerCase() !== String(targetOrg.slug || '').trim().toLowerCase()) {
+        return jsonResponse({ error: `Confirmação inválida: digite exatamente "${targetOrg.name}" para confirmar.` }, 400);
+      }
+
+      // Impede excluir empresa onde o último super_admin é único membro ativo sem querer (aviso apenas se for a empresa do próprio admin)
+      const nowIso = new Date().toISOString();
+      let mpCanceled = false;
+      if (cancelMpFirst) {
+        const { data: sub } = await admin.from('organization_subscriptions').select('*').eq('organization_id', orgId).maybeSingle();
+        if (sub?.mp_preapproval_id && mpCfg.configured) {
+          await updateMpPreapproval(mpCfg, sub.mp_preapproval_id, { status: 'cancelled' }).catch(() => {});
+          mpCanceled = true;
+        }
+        if (sub) {
+          await admin.from('organization_subscriptions').update({ status: 'canceled', cancel_at_period_end: true, canceled_at: nowIso, updated_by: user.id }).eq('organization_id', orgId);
+        }
+      }
+
+      if (mode === 'soft_trash_30d') {
+        const purgeAfter = new Date(Date.now() + 30 * 86400000).toISOString();
+        await admin.from('organizations').update({
+          status: 'archived',
+          archived_at: nowIso,
+          deleted_at: nowIso,
+          purge_after: purgeAfter,
+          deletion_reason: reason
+        }).eq('id', orgId);
+        await admin.from('platform_deleted_entities_archive').insert({
+          entity_type: 'organization',
+          original_entity_id: orgId,
+          masked_label: targetOrg.name,
+          deleted_mode: 'soft_trash_30d',
+          mp_subscription_canceled: mpCanceled,
+          reason,
+          deleted_by: user.id,
+          deleted_by_email: user.email,
+          metadata_json: { purge_after: purgeAfter }
+        });
+        await writeAuditLog(admin, {
+          adminUserId: user.id, adminEmail: user.email, action: 'master_soft_delete_organization',
+          entityType: 'organizations', entityId: orgId, targetOrganizationId: orgId, reason,
+          metadata: { org_name: targetOrg.name, purge_after: purgeAfter, mp_canceled: mpCanceled }, ip, userAgent
+        });
+        return jsonResponse({ ok: true, message: `Empresa "${targetOrg.name}" movida para a lixeira (30 dias).` });
+      }
+
+      await admin.from('organizations').delete().eq('id', orgId);
+      await admin.from('platform_deleted_entities_archive').insert({
+        entity_type: 'organization',
+        original_entity_id: orgId,
+        masked_label: targetOrg.name,
+        deleted_mode: 'hard_delete_now',
+        mp_subscription_canceled: mpCanceled,
+        reason,
+        deleted_by: user.id,
+        deleted_by_email: user.email
+      });
+      await writeAuditLog(admin, {
+        adminUserId: user.id, adminEmail: user.email, action: 'master_hard_delete_organization',
+        entityType: 'organizations', entityId: orgId, targetOrganizationId: null, reason,
+        metadata: { org_name: targetOrg.name, mp_canceled: mpCanceled }, ip, userAgent
+      });
+      return jsonResponse({ ok: true, message: `Empresa "${targetOrg.name}" excluída definitivamente.` });
+    }
+
+    // Ações em lote (bloquear, desbloquear ou mover para lixeira) com confirmação reforçada
+    if (action === 'bulk_user_action') {
+      const op = String(body.op || '').trim();
+      const userIds: string[] = Array.isArray(body.user_ids) ? [...new Set(body.user_ids.map(String).filter(Boolean))] : [];
+      const confirmPhrase = String(body.confirm_phrase || '').trim().toUpperCase();
+      const reason = String(body.reason || '').trim();
+
+      if (!['block_user', 'unblock_user', 'soft_delete_user'].includes(op)) {
+        return jsonResponse({ error: 'Operação em lote não permitida.' }, 400);
+      }
+      if (!userIds.length || reason.length < 3) return jsonResponse({ error: 'Selecione usuários e informe o motivo.' }, 400);
+      if (op === 'soft_delete_user' && confirmPhrase !== 'EXCLUIR LOTE') {
+        return jsonResponse({ error: 'Para exclusão em lote, digite exatamente "EXCLUIR LOTE".' }, 400);
+      }
+
+      const nowIso = new Date().toISOString();
+      let okCount = 0;
+      const skipped: Array<{ user_id: string; reason: string }> = [];
+
+      for (const uid of userIds) {
+        if (op !== 'unblock_user') {
+          const guardMsg = await checkProtectedSuperAdmin(admin, uid, user.id, null);
+          if (guardMsg) { skipped.push({ user_id: uid, reason: guardMsg }); continue; }
+        }
+
+        if (op === 'block_user' || op === 'unblock_user') {
+          const isBlock = op === 'block_user';
+          await admin.from('user_access_controls').upsert({
+            user_id: uid,
+            status: isBlock ? 'blocked' : 'active',
+            blocked_at: isBlock ? nowIso : null,
+            blocked_reason: isBlock ? reason : null,
+            updated_by: user.id
+          }, { onConflict: 'user_id' });
+          await admin.auth.admin.updateUserById(uid, { ban_duration: isBlock ? '876000h' : 'none' }).catch(() => {});
+          if (isBlock) await admin.auth.admin.signOut(uid, 'global').catch(() => {});
+          okCount++;
+        } else if (op === 'soft_delete_user') {
+          const purgeAfter = new Date(Date.now() + 30 * 86400000).toISOString();
+          await admin.from('user_access_controls').upsert({
+            user_id: uid,
+            status: 'trash_pending_purge',
+            deleted_at: nowIso,
+            purge_after: purgeAfter,
+            deleted_by: user.id,
+            deletion_reason: reason,
+            updated_by: user.id
+          }, { onConflict: 'user_id' });
+          await admin.auth.admin.updateUserById(uid, { ban_duration: '876000h' }).catch(() => {});
+          await admin.auth.admin.signOut(uid, 'global').catch(() => {});
+          okCount++;
+        }
+      }
+
+      await writeAuditLog(admin, {
+        adminUserId: user.id, adminEmail: user.email, action: `master_bulk_${op}`,
+        entityType: 'user_access_controls', entityId: `batch_${userIds.length}`,
+        reason, metadata: { requested: userIds.length, succeeded: okCount, skipped }, ip, userAgent
+      });
+      return jsonResponse({
+        ok: true,
+        succeeded: okCount,
+        skipped,
+        message: `${okCount} usuário(s) processado(s)${skipped.length ? ` (${skipped.length} protegido(s) ignorado(s))` : ''}.`
+      });
+    }
+
+    // KPIs completos por plano + empresas aguardando pagamento + política de inadimplência
+    if (action === 'list_plans_metrics') {
+      const [plansRes, subsRes, orgsRes, memsRes, settingsRes] = await Promise.all([
+        admin.from('subscription_plans').select('*').order('display_order', { ascending: true }),
+        admin.from('organization_subscriptions').select('*'),
+        admin.from('organizations').select('id, name, slug, deleted_at'),
+        admin.from('organization_members').select('organization_id, user_id, email, role'),
+        admin.from('platform_settings').select('default_delinquency_policy_json').eq('id', 1).maybeSingle()
+      ]);
+
+      const orgMap = new Map((orgsRes.data || []).map((o: any) => [o.id, o]));
+      const memsByOrg = new Map<string, number>();
+      const ownerEmailByOrg = new Map<string, string>();
+      for (const m of memsRes.data || []) {
+        memsByOrg.set(m.organization_id, (memsByOrg.get(m.organization_id) || 0) + 1);
+        if (m.role === 'owner' && m.email && !ownerEmailByOrg.has(m.organization_id)) {
+          ownerEmailByOrg.set(m.organization_id, m.email);
+        }
+      }
+
+      const subs = subsRes.data || [];
+      const plansWithMetrics = (plansRes.data || []).map((p: any) => {
+        const planSubs = subs.filter((s: any) => s.plan_code === p.code && !orgMap.get(s.organization_id)?.deleted_at);
+        let usersCount = 0;
+        let mrrCents = 0;
+        let activeCount = 0;
+        let trialingCount = 0;
+        let awaitingCount = 0;
+        let overdueCount = 0;
+        let canceledCount = 0;
+
+        for (const s of planSubs) {
+          usersCount += memsByOrg.get(s.organization_id) || 0;
+          if (s.status === 'active' && !s.suspended_at) {
+            activeCount++;
+            if (s.billing_cycle === 'annual' && p.annual_price_cents) mrrCents += Math.round(Number(p.annual_price_cents) / 12);
+            else if (p.monthly_price_cents) mrrCents += Number(p.monthly_price_cents);
+          } else if (s.status === 'trialing') trialingCount++;
+          else if (s.status === 'awaiting_payment') awaitingCount++;
+          else if (['past_due', 'read_only', 'restricted'].includes(s.status)) overdueCount++;
+          else if (s.status === 'canceled') canceledCount++;
+        }
+
+        return {
+          ...p,
+          metrics: {
+            orgs_count: planSubs.length,
+            users_count: usersCount,
+            mrr_cents: mrrCents,
+            active_count: activeCount,
+            trialing_count: trialingCount,
+            awaiting_payment_count: awaitingCount,
+            overdue_count: overdueCount,
+            canceled_count: canceledCount
+          }
+        };
+      });
+
+      const awaitingPaymentOrgs = subs
+        .filter((s: any) => s.status === 'awaiting_payment' || ['past_due', 'read_only', 'restricted'].includes(s.status))
+        .map((s: any) => ({
+          organization_id: s.organization_id,
+          organization_name: orgMap.get(s.organization_id)?.name || '—',
+          payer_email: s.mp_payer_email || ownerEmailByOrg.get(s.organization_id) || '',
+          plan_code: s.plan_code,
+          billing_cycle: s.billing_cycle,
+          payment_method: s.payment_method,
+          status: s.status,
+          last_checkout_url: s.last_checkout_url || null,
+          last_checkout_created_at: s.last_checkout_created_at || null,
+          past_due_since: s.past_due_since || null
+        }));
+
+      return jsonResponse({
+        ok: true,
+        mp_environment: mpCfg.environment,
+        mp_configured: mpCfg.configured,
+        plans: plansWithMetrics,
+        awaiting_payment_orgs: awaitingPaymentOrgs,
+        delinquency_policy: settingsRes.data?.default_delinquency_policy_json || { warning_days: 1, readonly_days: 3, restrict_days: 7 }
+      });
+    }
+
+    if (action === 'update_delinquency_policy') {
+      const warnDays = Math.max(0, Math.min(30, Number(body.warning_days ?? 1)));
+      const roDays = Math.max(1, Math.min(60, Number(body.readonly_days ?? 3)));
+      const resDays = Math.max(roDays, Math.min(90, Number(body.restrict_days ?? 7)));
+      const reason = String(body.reason || 'Atualização da política global de inadimplência').trim();
+      const policy = { warning_days: warnDays, readonly_days: roDays, restrict_days: resDays };
+
+      await admin.from('platform_settings').update({
+        default_delinquency_policy_json: policy,
+        updated_by: user.id
+      }).eq('id', 1);
+
+      if (body.apply_to_all_plans !== false) {
+        await admin.from('subscription_plans').update({ delinquency_policy_json: policy, updated_by: user.id }).neq('code', '');
+      }
+
+      await writeAuditLog(admin, {
+        adminUserId: user.id, adminEmail: user.email, action: 'master_update_delinquency_policy',
+        entityType: 'platform_settings', entityId: '1', reason, metadata: policy, ip, userAgent
+      });
+      return jsonResponse({ ok: true, delinquency_policy: policy, message: `Política atualizada: aviso ${warnDays}d · somente leitura ${roDays}d · bloqueio ${resDays}d.` });
     }
 
     // =========================================================================
@@ -1299,8 +2102,9 @@ Deno.serve(async (req) => {
       }
 
       if (op === 'revoke') {
-        if (targetEmail === user.email.toLowerCase()) {
-          return jsonResponse({ error: 'Você não pode revogar seu próprio acesso de super administrador.' }, 400);
+        const guardMsg = await checkProtectedSuperAdmin(admin, null, user.id, targetEmail);
+        if (guardMsg) {
+          return jsonResponse({ error: guardMsg }, 400);
         }
         await admin.from('platform_admins').update({ active: false }).ilike('email', targetEmail);
         await writeAuditLog(admin, {

@@ -20,6 +20,7 @@
   const STATUS_META = {
     active: { label: 'Ativa', cls: '' },
     trialing: { label: 'Em teste', cls: 'blue' },
+    awaiting_payment: { label: 'Aguardando pagamento', cls: 'amber' },
     past_due: { label: 'Atrasada (aviso)', cls: 'amber' },
     read_only: { label: 'Somente leitura (3d+)', cls: 'red' },
     restricted: { label: 'Bloqueada (7d+)', cls: 'red' },
@@ -1208,6 +1209,7 @@
               ? '<button type="button" class="btn small" data-org-op="reactivate">Reativar empresa</button>'
               : '<button type="button" class="btn small danger" data-org-op="suspend">Suspender empresa</button>'}
             <button type="button" class="btn small danger" data-org-op="cancel_subscription">Cancelar assinatura</button>
+            <button type="button" class="btn small danger" id="btnDetDeleteOrg">🗑 Excluir empresa</button>
             <button type="button" class="btn small" id="btnDetImp">👁 Ver como empresa</button>
           </div>
 
@@ -1269,6 +1271,7 @@
 
       setTimeout(() => {
         document.getElementById('btnDetImp')?.addEventListener('click', () => openStartImpersonationModal(item));
+        document.getElementById('btnDetDeleteOrg')?.addEventListener('click', () => openDeleteOrganizationModal(o, sub));
 
         document.querySelectorAll('[data-reset-user]').forEach((btn) => {
           btn.onclick = async () => {
@@ -1756,26 +1759,121 @@
     });
   }
 
-  function openMasterEditPlanModal(plan) {
+  function openDeleteOrganizationModal(orgObj, sub) {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    if (!B || !orgObj) return;
+    const hasActiveMp = Boolean(sub?.mp_preapproval_id && ['active', 'trialing', 'past_due'].includes(sub?.status || '') && !sub?.cancel_at_period_end);
+    B.openModal(
+      `Excluir empresa · ${orgObj.name}`,
+      'Ação sensível e auditada. Preferir Lixeira (30 dias) para permitir recuperação.',
+      `
+        <div class="notice" style="margin-bottom:12px;border-color:#fca5a5;background:#fef2f2;color:#991b1b">
+          ⚠️ Esta operação afeta a empresa <b>${B.esc(orgObj.name)}</b>, seus vínculos e assinatura.
+          ${hasActiveMp ? '<br><b>Atenção:</b> há assinatura ativa no Mercado Pago vinculada — recomendamos marcar o cancelamento abaixo para evitar novas cobranças.' : ''}
+        </div>
+        <div class="field">
+          <label for="delOrgMode">Modo de exclusão *</label>
+          <select id="delOrgMode">
+            <option value="soft_trash_30d" selected>Mover para lixeira (recuperável por 30 dias — Recomendado)</option>
+            <option value="hard_delete_now">Excluir definitivamente agora (irreversível)</option>
+          </select>
+        </div>
+        ${hasActiveMp ? '<label class="check" style="margin-bottom:10px"><input type="checkbox" id="delOrgCancelMp" checked><span>Cancelar assinatura ativa no Mercado Pago antes de excluir</span></label>' : ''}
+        <div class="field">
+          <label for="delOrgConfirm">Digite exatamente o nome da empresa (<b>${B.esc(orgObj.name)}</b>) *</label>
+          <input id="delOrgConfirm" placeholder="${B.esc(orgObj.name)}">
+        </div>
+        <div class="field">
+          <label for="delOrgReason">Motivo (obrigatório para auditoria imutável) *</label>
+          <input id="delOrgReason" placeholder="Ex.: Encerramento de conta solicitado pelo proprietário">
+        </div>
+      `,
+      async () => {
+        const mode = document.getElementById('delOrgMode').value;
+        const confirmName = document.getElementById('delOrgConfirm').value.trim();
+        const reason = document.getElementById('delOrgReason').value.trim();
+        const cancelMp = Boolean(document.getElementById('delOrgCancelMp')?.checked);
+        if (confirmName.toLowerCase() !== String(orgObj.name || '').trim().toLowerCase()) {
+          throw new Error(`Digite exatamente "${orgObj.name}" para confirmar.`);
+        }
+        if (reason.length < 3) throw new Error('Informe o motivo da exclusão.');
+        const res = await callMasterApi({
+          action: 'delete_organization',
+          organization_id: orgObj.id,
+          mode,
+          confirm_name: confirmName,
+          cancel_mp_first: cancelMp,
+          reason
+        });
+        B.toast(res.message || 'Empresa processada!');
+        await paintOrganizations();
+      }
+    );
+  }
+
+  function openMasterEditPlanModal(plan, onAfterSave) {
     const B = window.__CALCULAR_APP_BRIDGE__;
     const lim = plan.limits_json || {};
+    const pm = (plan.payment_methods_json && typeof plan.payment_methods_json === 'object')
+      ? plan.payment_methods_json
+      : { credit_card_recurring: true, pix: true, boleto: true, credit_card_installments: true };
+    const delPol = (plan.delinquency_policy_json && typeof plan.delinquency_policy_json === 'object')
+      ? plan.delinquency_policy_json
+      : { warning_days: 1, readonly_days: 3, restrict_days: 7 };
+    const mods = Array.isArray(plan.modules_json) ? plan.modules_json : [];
     const optNum = (v) => (v !== null && v !== undefined && v !== '') ? String(v) : '';
     const optReais = (c) => (c !== null && c !== undefined) ? (Number(c) / 100).toFixed(2) : '';
+    const allModules = [
+      ['dashboard', 'Visão geral'], ['simulator', 'Simulador'], ['units', 'Unidades / Mapa'],
+      ['reservations', 'Reservas'], ['contracts', 'Contratos'], ['media', 'Mídias'],
+      ['crm', 'CRM / Funil'], ['crmInbox', 'WhatsApp / Direct'], ['customers', 'Clientes e Leads'],
+      ['proposals', 'Propostas'], ['finance', 'Financeiro / Boletos'], ['ai_map', 'Mapa IA'],
+      ['multi_org', 'Múltiplas Empresas'], ['priority_support', 'Suporte Prioritário']
+    ];
 
-    B.openModal(`Editar plano (Super Admin) · ${plan.name}`, 'Valores monetários em centavos exatos no banco. Vazio = ilimitado / sob consulta.', `
+    B.openModal(`Editar plano (Super Admin) · ${plan.name}`, 'Preços, limites, módulos, formas de pagamento Mercado Pago e inadimplência salvos no banco.', `
       <div class="grid">
         <div class="field col6"><label>Nome *</label><input id="mpEdName" value="${B.esc(plan.name)}"></div>
-        <div class="field col6"><label>Dias de teste grátis</label><input id="mpEdTrial" type="number" min="0" max="90" value="${Number(plan.trial_days ?? 3)}"></div>
-        <div class="field col6"><label>Preço mensal (R$)</label><input id="mpEdMonth" type="number" step="0.01" value="${optReais(plan.monthly_price_cents)}" placeholder="Ex.: 97.00"></div>
-        <div class="field col6"><label>Preço anual (R$)</label><input id="mpEdYear" type="number" step="0.01" value="${optReais(plan.annual_price_cents)}" placeholder="Ex.: 970.00"></div>
+        <div class="field col6"><label>Público / Subtítulo</label><input id="mpEdAudience" value="${B.esc(plan.audience || '')}"></div>
+        <div class="field col12"><label>Descrição</label><input id="mpEdDesc" value="${B.esc(plan.description || '')}"></div>
+        <div class="field col4"><label>Preço mensal (R$)</label><input id="mpEdMonth" type="number" step="0.01" value="${optReais(plan.monthly_price_cents)}" placeholder="Ex.: 97.00"></div>
+        <div class="field col4"><label>Preço anual (R$)</label><input id="mpEdYear" type="number" step="0.01" value="${optReais(plan.annual_price_cents)}" placeholder="Ex.: 970.00"></div>
+        <div class="field col4"><label>Dias de teste grátis</label><input id="mpEdTrial" type="number" min="0" max="90" value="${Number(plan.trial_days ?? 3)}"></div>
+
+        <div class="col12" style="padding:10px 12px;border:1px solid var(--ds-border);border-radius:10px;background:var(--ds-surface-2)">
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:8px">💳 Formas de pagamento no Mercado Pago (Checkout hospedado)</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px">
+            <label class="check"><input type="checkbox" id="mpPmCardRec" ${pm.credit_card_recurring !== false ? 'checked' : ''}><span>Cartão de crédito recorrente</span></label>
+            <label class="check"><input type="checkbox" id="mpPmPix" ${pm.pix !== false ? 'checked' : ''}><span>Pix à vista (por período)</span></label>
+            <label class="check"><input type="checkbox" id="mpPmBoleto" ${pm.boleto !== false ? 'checked' : ''}><span>Boleto bancário à vista</span></label>
+            <label class="check"><input type="checkbox" id="mpPmCardInst" ${pm.credit_card_installments !== false ? 'checked' : ''}><span>Cartão parcelado (Checkout Pro)</span></label>
+          </div>
+          <div class="grid" style="margin-top:8px">
+            <div class="field col4"><label>Máx. parcelas (cartão parcelado)</label><input id="mpEdMaxInst" type="number" min="1" max="24" value="${Number(plan.max_installments ?? 12)}"></div>
+            <div class="field col4"><label>Venda online ativa</label><select id="mpEdSaleEnabled"><option value="true" ${plan.sale_enabled !== false ? 'selected' : ''}>Ativa (disponível p/ assinar)</option><option value="false" ${plan.sale_enabled === false ? 'selected' : ''}>Desativada (pausada)</option></select></div>
+            <div class="field col4"><label>Tipo de contratação</label><select id="mpEdContactOnly"><option value="false" ${!plan.contact_only ? 'selected' : ''}>Direto pelo Mercado Pago</option><option value="true" ${plan.contact_only ? 'selected' : ''}>Somente sob consulta comercial</option></select></div>
+          </div>
+        </div>
+
         <div class="field col4"><label>Máx. usuários</label><input id="mpEdUsers" type="number" min="1" value="${optNum(lim.max_users)}" placeholder="Ilimitado"></div>
         <div class="field col4"><label>Máx. empreendimentos</label><input id="mpEdDevs" type="number" min="0" value="${optNum(lim.max_developments)}" placeholder="Ilimitado"></div>
         <div class="field col4"><label>Máx. unidades</label><input id="mpEdUnits" type="number" min="0" value="${optNum(lim.max_units)}" placeholder="Ilimitado"></div>
         <div class="field col4"><label>Máx. leads</label><input id="mpEdLeads" type="number" min="0" value="${optNum(lim.max_leads)}" placeholder="Ilimitado"></div>
         <div class="field col4"><label>Máx. WhatsApp</label><input id="mpEdWa" type="number" min="0" value="${optNum(lim.max_whatsapp_numbers)}" placeholder="Ilimitado"></div>
         <div class="field col4"><label>Máx. Storage (GB)</label><input id="mpEdGb" type="number" min="0" value="${optNum(lim.max_storage_gb)}" placeholder="Ilimitado"></div>
-        <div class="field col12"><label class="check"><input type="checkbox" id="mpEdContactOnly" ${plan.contact_only ? 'checked' : ''}><span>Contratação somente sob consulta comercial (não exibir checkout online)</span></label></div>
-        <div class="field col12"><label>Motivo da alteração (auditoria) *</label><input id="mpEdReason" placeholder="Ex.: Definição da tabela comercial 2026"></div>
+
+        <div class="field col4"><label>Inadimplência: Aviso (dias)</label><input id="mpEdDelWarn" type="number" min="0" max="30" value="${Number(delPol.warning_days ?? 1)}"></div>
+        <div class="field col4"><label>Somente leitura (dias)</label><input id="mpEdDelRo" type="number" min="1" max="60" value="${Number(delPol.readonly_days ?? 3)}"></div>
+        <div class="field col4"><label>Bloqueio total (dias)</label><input id="mpEdDelRes" type="number" min="1" max="90" value="${Number(delPol.restrict_days ?? 7)}"></div>
+
+        <div class="col12">
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:6px">🧩 Módulos incluídos neste plano (aplicado no servidor)</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px">
+            ${allModules.map(([k, lbl]) => `<label class="check"><input type="checkbox" class="mpModChk" value="${k}" ${mods.includes(k) ? 'checked' : ''}><span>${B.esc(lbl)}</span></label>`).join('')}
+          </div>
+        </div>
+
+        <div class="field col12"><label>Motivo da alteração (auditoria) *</label><input id="mpEdReason" placeholder="Ex.: Definição de preços e meios de pagamento Mercado Pago"></div>
       </div>
     `, async () => {
       const parseCents = (id) => { const v = document.getElementById(id).value.trim(); return v === '' ? null : Math.round(Number(v) * 100); };
@@ -1783,14 +1881,33 @@
       const reason = document.getElementById('mpEdReason').value.trim();
       if (reason.length < 3) throw new Error('Informe o motivo da alteração para a trilha de auditoria.');
 
+      const checkedMods = [...document.querySelectorAll('.mpModChk:checked')].map((el) => el.value);
+      const isContactOnly = document.getElementById('mpEdContactOnly').value === 'true';
+
       await callMasterApi({
         action: 'update_plan',
         id: plan.id,
         name: document.getElementById('mpEdName').value.trim() || plan.name,
+        audience: document.getElementById('mpEdAudience').value.trim(),
+        description: document.getElementById('mpEdDesc').value.trim(),
         trial_days: Math.max(0, parseInt(document.getElementById('mpEdTrial').value, 10) || 0),
         monthly_price_cents: parseCents('mpEdMonth'),
         annual_price_cents: parseCents('mpEdYear'),
-        contact_only: Boolean(document.getElementById('mpEdContactOnly').checked),
+        contact_only: isContactOnly,
+        sale_enabled: document.getElementById('mpEdSaleEnabled').value === 'true',
+        max_installments: Math.max(1, Math.min(24, parseInt(document.getElementById('mpEdMaxInst').value, 10) || 12)),
+        payment_methods_json: {
+          credit_card_recurring: Boolean(document.getElementById('mpPmCardRec').checked),
+          pix: Boolean(document.getElementById('mpPmPix').checked),
+          boleto: Boolean(document.getElementById('mpPmBoleto').checked),
+          credit_card_installments: Boolean(document.getElementById('mpPmCardInst').checked)
+        },
+        delinquency_policy_json: {
+          warning_days: Math.max(0, parseInt(document.getElementById('mpEdDelWarn').value, 10) || 1),
+          readonly_days: Math.max(1, parseInt(document.getElementById('mpEdDelRo').value, 10) || 3),
+          restrict_days: Math.max(1, parseInt(document.getElementById('mpEdDelRes').value, 10) || 7)
+        },
+        modules_json: checkedMods,
         limits_json: {
           ...lim,
           max_users: parseOptInt('mpEdUsers'),
@@ -1803,7 +1920,8 @@
         reason
       });
       await B.refreshView();
-      await paintBillingOps();
+      if (typeof onAfterSave === 'function') await onAfterSave();
+      else await paintBillingOps();
       B.toast(`Plano "${plan.name}" atualizado e auditado!`);
     }, { wide: true });
   }
@@ -1833,6 +1951,10 @@
     canAccessMasterView,
     renderImpersonationBanner,
     buildAccessCsvString,
+    openMasterEditPlanModal,
+    openStartImpersonationModal,
+    openOrganizationDetailModal,
+    openDeleteOrganizationModal,
     getAdminStatus: () => ({ ...state.adminStatus }),
     getImpersonation: () => state.impersonation
   };

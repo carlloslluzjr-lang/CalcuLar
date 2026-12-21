@@ -31,7 +31,7 @@ function parseExternalRef(ref: string | null | undefined): {
   orgId: string | null;
   planCode: string | null;
   cycle: 'monthly' | 'annual' | null;
-  paymentMethod: 'credit_card' | 'pix' | 'boleto' | null;
+  paymentMethod: 'credit_card' | 'credit_card_installments' | 'pix' | 'boleto' | null;
 } {
   if (!ref) return { orgId: null, planCode: null, cycle: null, paymentMethod: null };
   const parts = String(ref).split('|');
@@ -40,7 +40,9 @@ function parseExternalRef(ref: string | null | undefined): {
     orgId: uuidRegex.test(parts[0] || '') ? parts[0] : null,
     planCode: ['corretor', 'empresas', 'master'].includes(parts[1] || '') ? parts[1] : null,
     cycle: parts[2] === 'annual' ? 'annual' : parts[2] === 'monthly' ? 'monthly' : null,
-    paymentMethod: ['credit_card', 'pix', 'boleto'].includes(parts[3] || '') ? (parts[3] as 'credit_card' | 'pix' | 'boleto') : null
+    paymentMethod: ['credit_card', 'credit_card_installments', 'pix', 'boleto'].includes(parts[3] || '')
+      ? (parts[3] as 'credit_card' | 'credit_card_installments' | 'pix' | 'boleto')
+      : null
   };
 }
 
@@ -173,7 +175,7 @@ Deno.serve(async (req) => {
       let mpStatus = '';
       let mpStatusDetail = '';
       let amountCents = 0;
-      let paymentMethod: 'credit_card' | 'pix' | 'boleto' = 'credit_card';
+      let paymentMethod: 'credit_card' | 'credit_card_installments' | 'pix' | 'boleto' = 'credit_card';
       let planCode: string | null = null;
       let cycle: 'monthly' | 'annual' | null = null;
       let mpPreapprovalId: string | null = null;

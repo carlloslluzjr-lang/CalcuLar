@@ -3,7 +3,7 @@
 
 export type BillingProvider = 'asaas' | 'stripe' | 'mercadopago' | 'pagarme';
 export type BillingCycle = 'monthly' | 'annual';
-export type BillingPaymentMethod = 'credit_card' | 'pix' | 'boleto';
+export type BillingPaymentMethod = 'credit_card' | 'credit_card_installments' | 'pix' | 'boleto';
 
 export interface CreateSubscriptionRequest {
   organizationId: string;

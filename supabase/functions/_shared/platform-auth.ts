@@ -288,6 +288,7 @@ export async function enqueuePlatformEmail(
       | 'payment_approved'
       | 'payment_failed'
       | 'payment_due_soon'
+      | 'payment_link_resend'
       | 'subscription_canceled'
       | 'subscription_refunded'
       | 'webhook_failure_alert'
@@ -297,9 +298,12 @@ export async function enqueuePlatformEmail(
       | 'org_more_info'
       | 'user_suspended'
       | 'user_reactivated'
+      | 'user_deleted'
+      | 'email_confirmation_resent'
       | 'support_ticket_created'
       | 'support_ticket_reply'
-      | 'support_ticket_resolved';
+      | 'support_ticket_resolved'
+      | 'ai_escalation_alert';
     subject: string;
     bodyPreview: string;
     htmlBody?: string;

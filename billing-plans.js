@@ -8,6 +8,7 @@
 
   const PLAN_STATUS_META = {
     trialing: { label: 'Em teste gratuito (3 dias)', cls: 'blue' },
+    awaiting_payment: { label: 'Aguardando pagamento', cls: 'amber' },
     active: { label: 'Assinatura ativa', cls: '' },
     past_due: { label: 'Pagamento em atraso', cls: 'amber' },
     read_only: { label: 'Somente leitura (atraso)', cls: 'red' },
@@ -16,9 +17,10 @@
   };
 
   const PAY_METHOD_LABELS = {
-    credit_card: 'Cartão de crédito (assinatura recorrente MP)',
-    pix: 'Pix (Checkout Pro MP — renovação periódica)',
-    boleto: 'Boleto bancário (Checkout Pro MP)',
+    credit_card: 'Cartão de crédito recorrente (automático MP)',
+    credit_card_installments: 'Cartão de crédito parcelado (Checkout Pro MP)',
+    pix: 'Pix à vista (Checkout Pro MP — renovação por período)',
+    boleto: 'Boleto bancário à vista (Checkout Pro MP)',
     custom: 'Faturamento sob medida'
   };
 
@@ -450,6 +452,15 @@
         <div><strong>Cancelamento agendado:</strong> seu acesso permanece ativo até <b>${fmtBrDate(sub.current_period_end)}</b> (fim do ciclo já pago).</div>
         <button type="button" class="btn small" data-goto-plans>Gerenciar plano</button>
       `;
+    } else if (sub.status === 'awaiting_payment') {
+      banner.className = 'ds-billing-banner warn';
+      banner.innerHTML = `
+        <div><strong>Aguardando pagamento:</strong> finalize o pagamento seguro no Mercado Pago para liberar integralmente o seu plano.</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${sub.last_checkout_url ? `<a class="btn small primary" href="${B.esc(sub.last_checkout_url)}" rel="noopener">Ir para pagamento Mercado Pago</a>` : ''}
+          <button type="button" class="btn small" data-goto-plans>Ver meu plano</button>
+        </div>
+      `;
     } else if (sub.status === 'trialing') {
       banner.className = 'ds-billing-banner info';
       banner.innerHTML = `
@@ -609,9 +620,11 @@
                 </ul>
               </div>
               <div style="margin-top:16px">
-                ${p.contact_only
-                  ? `<button type="button" class="btn full" data-contact-master>Falar com a equipe</button>`
-                  : `<button type="button" class="btn ${p.is_featured ? 'primary' : ''} full" data-choose-plan="${esc(p.code)}" ${isAdmin ? '' : 'disabled'}>${isCur ? 'Gerenciar este plano' : `Mudar para ${esc(p.name)}`}</button>`}
+                ${p.sale_enabled === false
+                  ? `<button type="button" class="btn full" disabled>Vendas temporariamente pausadas</button>`
+                  : (p.contact_only || p.checkout_flow === 'contact_only')
+                    ? `<button type="button" class="btn full" data-contact-master>Falar com a equipe</button>`
+                    : `<button type="button" class="btn ${p.is_featured ? 'primary' : ''} full" data-choose-plan="${esc(p.code)}" ${isAdmin ? '' : 'disabled'}>${isCur ? 'Pagar / gerenciar este plano' : `Assinar ${esc(p.name)}`}</button>`}
               </div>
             </article>
           `;
@@ -819,22 +832,44 @@
     const curSub = (ctx.orgSubscriptions || [])[0];
     const priceCents = cycle === 'annual' ? plan.annual_price_cents : plan.monthly_price_cents;
     const isPlanChange = Boolean(curSub && curSub.status === 'active' && curSub.plan_code !== plan.code);
+    const pm = (plan.payment_methods_json && typeof plan.payment_methods_json === 'object')
+      ? plan.payment_methods_json
+      : { credit_card_recurring: true, pix: true, boleto: true, credit_card_installments: true };
+    const maxInst = Math.max(1, Math.min(24, Number(plan.max_installments || 12)));
+
+    const opts = [];
+    if (pm.credit_card_recurring !== false) opts.push({ v: 'credit_card', lbl: 'Cartão de crédito recorrente (assinatura automática)' });
+    if (pm.pix !== false) opts.push({ v: 'pix', lbl: 'Pix à vista (Checkout Pro — renovação por período)' });
+    if (pm.boleto !== false) opts.push({ v: 'boleto', lbl: 'Boleto bancário à vista (Checkout Pro)' });
+    if (pm.credit_card_installments !== false) opts.push({ v: 'credit_card_installments', lbl: `Cartão de crédito parcelado (até ${maxInst}x no Checkout Pro)` });
+    if (!opts.length) opts.push({ v: 'credit_card', lbl: 'Cartão de crédito recorrente' });
+
+    const instOptions = Array.from({ length: maxInst }, (_, i) => {
+      const n = i + 1;
+      const part = priceCents ? ` · aprox. ${fmtCents(Math.round(priceCents / n))}/mês` : '';
+      return `<option value="${n}" ${n === maxInst ? 'selected' : ''}>${n}x${part}</option>`;
+    }).join('');
 
     B.openModal(`Checkout Mercado Pago · ${plan.name}`, `Ciclo ${cycle === 'annual' ? 'Anual' : 'Mensal'} · ${fmtCents(priceCents) || 'Preço parametrizável no Painel Master'} · ${plan.trial_days} dias grátis.`, `
       <div class="field">
-        <label for="chkPayMethod">Forma de pagamento (Checkout hospedado Mercado Pago)</label>
+        <label for="chkPayMethod">Forma de pagamento (Página segura hospedada pelo Mercado Pago)</label>
         <select id="chkPayMethod">
-          <option value="credit_card">Cartão de crédito (Assinatura recorrente automática)</option>
-          <option value="pix">Pix (Checkout Pro — renovação periódica)</option>
-          <option value="boleto">Boleto bancário (Checkout Pro — renovação periódica)</option>
+          ${opts.map((o) => `<option value="${o.v}">${B.esc(o.lbl)}</option>`).join('')}
         </select>
       </div>
+      <div class="field hidden" id="chkInstWrap">
+        <label for="chkInstallments">Número máximo de parcelas no cartão</label>
+        <select id="chkInstallments">${instOptions}</select>
+      </div>
       <div class="message">
-        🔒 Você será redirecionado à página segura do <b>Mercado Pago</b>. Nenhum dado de cartão passa pelo navegador ou pelo servidor do CalcuLar.
+        🔒 Você será levado diretamente para a página segura do <b>Mercado Pago</b>. Nenhum dado de cartão passa pelo CalcuLar. Após a confirmação, seu plano é liberado automaticamente.
       </div>
     `, async () => {
       const provider = 'mercadopago';
       const paymentMethod = document.getElementById('chkPayMethod').value;
+      const installments = paymentMethod === 'credit_card_installments'
+        ? Math.max(1, Math.min(maxInst, parseInt(document.getElementById('chkInstallments')?.value || String(maxInst), 10)))
+        : 1;
       if (!B.isAdminSession()) {
         const res = await B.callEdgeFunction('billing-checkout-gateway', {
           action: isPlanChange ? 'change_plan' : 'subscribe',
@@ -842,11 +877,16 @@
           plan_code: plan.code,
           billing_cycle: cycle,
           payment_method: paymentMethod,
+          installments,
           provider
         });
-        if (res.checkout_url) window.open(res.checkout_url, '_blank', 'noopener');
+        if (res.checkout_url) {
+          B.toast('Redirecionando para o checkout seguro do Mercado Pago…');
+          window.location.href = res.checkout_url;
+          return;
+        }
         await B.refreshView();
-        B.toast(res.message || 'Checkout Mercado Pago criado!');
+        B.toast(res.message || 'Checkout Mercado Pago registrado!');
       } else {
         await B.rest(`organization_subscriptions?organization_id=eq.${encodeURIComponent(ctx.org.id)}`, {
           method: 'PATCH',
@@ -856,6 +896,7 @@
             provider,
             mp_environment: 'sandbox',
             payment_method: paymentMethod,
+            installments,
             status: 'active',
             past_due_since: null,
             cancel_at_period_end: false,
@@ -880,6 +921,14 @@
         B.toast(`Plano "${plan.name}" ativado no Mercado Pago Sandbox (${PAY_METHOD_LABELS[paymentMethod]})!`);
       }
     });
+
+    setTimeout(() => {
+      const sel = document.getElementById('chkPayMethod');
+      const wrap = document.getElementById('chkInstWrap');
+      const syncInst = () => { if (wrap && sel) wrap.classList.toggle('hidden', sel.value !== 'credit_card_installments'); };
+      sel?.addEventListener('change', syncInst);
+      syncInst();
+    }, 30);
   }
 
   window.__CALCULAR_BILLING__ = {

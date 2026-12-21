@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
     // Ações: subscribe ou change_plan
     const planCode = String(body.plan_code || curSub?.plan_code || '').trim();
     const billingCycle: BillingCycle = body.billing_cycle === 'annual' ? 'annual' : 'monthly';
-    const paymentMethod: BillingPaymentMethod = ['credit_card', 'pix', 'boleto'].includes(body.payment_method)
+    const paymentMethod: BillingPaymentMethod = ['credit_card', 'credit_card_installments', 'pix', 'boleto'].includes(body.payment_method)
       ? body.payment_method
       : 'credit_card';
     const provider: BillingProvider = ['mercadopago', 'asaas', 'stripe', 'pagarme'].includes(body.provider)
@@ -203,7 +203,31 @@ Deno.serve(async (req) => {
 
     const { data: plan } = await admin.from('subscription_plans').select('*').eq('code', planCode).maybeSingle();
     if (!plan) return jsonResponse({ error: 'Plano não encontrado.' }, 404);
-    if (plan.contact_only) return jsonResponse({ error: 'O plano Master é contratado diretamente com a equipe comercial.' }, 400);
+    if (plan.active === false || plan.sale_enabled === false) {
+      return jsonResponse({ error: 'As novas vendas para este plano estão temporariamente desativadas pela plataforma.' }, 400);
+    }
+    if (plan.contact_only || plan.checkout_flow === 'contact_only') {
+      return jsonResponse({ error: 'O plano Master é contratado diretamente com a equipe comercial.' }, 400);
+    }
+
+    // Validação no servidor das formas de pagamento autorizadas para este plano
+    const allowedMethods = (plan.payment_methods_json && typeof plan.payment_methods_json === 'object')
+      ? plan.payment_methods_json
+      : { credit_card_recurring: true, pix: true, boleto: true, credit_card_installments: true };
+    const methodFlagMap: Record<BillingPaymentMethod, string> = {
+      credit_card: 'credit_card_recurring',
+      credit_card_installments: 'credit_card_installments',
+      pix: 'pix',
+      boleto: 'boleto'
+    };
+    if (allowedMethods[methodFlagMap[paymentMethod]] === false) {
+      return jsonResponse({ error: `A forma de pagamento "${paymentMethod}" não está habilitada para o plano ${plan.name}.` }, 400);
+    }
+
+    const planMaxInstallments = Math.max(1, Math.min(24, Number(plan.max_installments || 12)));
+    const requestedInstallments = paymentMethod === 'credit_card_installments'
+      ? Math.max(1, Math.min(planMaxInstallments, Number(body.installments || planMaxInstallments)))
+      : 1;
 
     const { data: org } = await admin.from('organizations').select('name').eq('id', orgId).maybeSingle();
     const amountCents = Number(billingCycle === 'annual' ? plan.annual_price_cents : plan.monthly_price_cents) || 0;
@@ -214,7 +238,7 @@ Deno.serve(async (req) => {
     let mpPreferenceId: string | null = null;
     let message = '';
 
-    // Troca de plano imediata em assinatura de cartão existente no Mercado Pago
+    // Troca de plano imediata em assinatura de cartão recorrente existente no Mercado Pago
     if (action === 'change_plan' && mpCfg.configured && mpPreapprovalId && paymentMethod === 'credit_card' && amountCents > 0) {
       await updateMpPreapproval(mpCfg, mpPreapprovalId, {
         reason: `CalcuLar · Plano ${plan.name} (${billingCycle === 'annual' ? 'Anual' : 'Mensal'})`,
@@ -228,7 +252,7 @@ Deno.serve(async (req) => {
       const webhookUrl = `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/billing-webhook?provider=mercadopago`;
 
       if (paymentMethod === 'credit_card') {
-        // Assinatura recorrente hospedada (Cartão de crédito)
+        // Assinatura recorrente hospedada (Cartão de crédito automático — /preapproval)
         const mpSub = await createMpPreapprovalSubscription(mpCfg, {
           organizationId: orgId,
           organizationName: org?.name || 'Empresa CalcuLar',
@@ -241,9 +265,9 @@ Deno.serve(async (req) => {
         });
         mpPreapprovalId = mpSub.preapprovalId;
         checkoutUrl = mpSub.checkoutUrl || null;
-        message = `Checkout recorrente de cartão criado no Mercado Pago (${mpCfg.environment.toUpperCase()}).`;
+        message = `Redirecionando ao checkout recorrente do Mercado Pago (${mpCfg.environment.toUpperCase()}).`;
       } else {
-        // Pix ou Boleto -> Checkout Pro hospedado (renovação periódica por ciclo)
+        // Pix à vista, Boleto à vista ou Cartão parcelado -> Checkout Pro hospedado (/checkout/preferences)
         const mpPref = await createMpCheckoutPreference(mpCfg, {
           organizationId: orgId,
           organizationName: org?.name || 'Empresa CalcuLar',
@@ -253,11 +277,14 @@ Deno.serve(async (req) => {
           cycle: billingCycle,
           paymentMethod,
           amountCents,
+          maxInstallments: requestedInstallments,
           notificationUrl: webhookUrl
         });
         mpPreferenceId = mpPref.preferenceId;
         checkoutUrl = mpPref.checkoutUrl || null;
-        message = `Checkout Pro (${paymentMethod.toUpperCase()}) criado no Mercado Pago (${mpCfg.environment.toUpperCase()}).`;
+        message = paymentMethod === 'credit_card_installments'
+          ? `Checkout Pro (Cartão parcelado em até ${requestedInstallments}x) criado no Mercado Pago (${mpCfg.environment.toUpperCase()}).`
+          : `Checkout Pro (${paymentMethod.toUpperCase()}) criado no Mercado Pago (${mpCfg.environment.toUpperCase()}).`;
       }
     } else if (amountCents <= 0) {
       message = 'Preço do plano ainda não foi definido no Painel Master. Assinatura registrada em teste gratuito.';
@@ -271,9 +298,13 @@ Deno.serve(async (req) => {
       : (curSub?.trial_ends_at || null);
     const periodEnd = curSub?.current_period_end || (trialEnds || new Date(Date.now() + (billingCycle === 'annual' ? 365 : 30) * 86400000).toISOString());
 
-    const nextStatus = action === 'change_plan' && curSub?.status === 'active'
-      ? 'active'
-      : (curSub?.status || (trialDays > 0 ? 'trialing' : 'active'));
+    // Quem inicia checkout pago sem assinatura ativa fica em 'awaiting_payment' até o webhook confirmar!
+    let nextStatus = curSub?.status || (trialDays > 0 ? 'trialing' : 'awaiting_payment');
+    if (action === 'change_plan' && curSub?.status === 'active' && !checkoutUrl) {
+      nextStatus = 'active';
+    } else if (checkoutUrl && curSub?.status !== 'active') {
+      nextStatus = 'awaiting_payment';
+    }
 
     const { data: savedSub } = await admin.from('organization_subscriptions').upsert({
       organization_id: orgId,
@@ -281,12 +312,16 @@ Deno.serve(async (req) => {
       billing_cycle: billingCycle,
       status: nextStatus,
       payment_method: paymentMethod,
+      installments: requestedInstallments,
       provider,
       mp_environment: mpCfg.environment,
       mp_preapproval_id: mpPreapprovalId,
       mp_preference_id: mpPreferenceId,
       mp_payer_email: payerEmail,
       provider_subscription_id: mpPreapprovalId || mpPreferenceId || curSub?.provider_subscription_id || null,
+      last_checkout_url: checkoutUrl || curSub?.last_checkout_url || null,
+      last_checkout_created_at: checkoutUrl ? nowIso : (curSub?.last_checkout_created_at || null),
+      delinquency_policy_json: plan.delinquency_policy_json || curSub?.delinquency_policy_json || { warning_days: 1, readonly_days: 3, restrict_days: 7 },
       trial_ends_at: trialEnds,
       current_period_start: curSub?.current_period_start || nowIso,
       current_period_end: periodEnd,

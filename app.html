@@ -1874,11 +1874,11 @@
       <div class="navgroup hidden" id="masterNavGroup"><label>Master</label>
         <nav class="nav">
           <button data-view="masterOverview"><span class="ico">◈</span>Visão geral</button>
-          <button data-view="masterAccess"><span class="ico">🛡</span>Logins e acessos</button>
+          <button data-view="masterAccess"><span class="ico">👥</span>Usuários e Logins</button>
+          <button data-view="masterPlansAuth"><span class="ico">💳</span>Planos e Mercado Pago</button>
           <button data-view="masterSupport"><span class="ico">🎧</span>Reclamações e suporte</button>
           <button data-view="masterHelp"><span class="ico">📚</span>Central de ajuda</button>
           <button data-view="masterAiAttendant"><span class="ico">🤖</span>Atendente de IA</button>
-          <button data-view="masterPlansAuth"><span class="ico">💳</span>Planos e empresas</button>
           <button data-view="masterPlatformConfig"><span class="ico">⚙</span>Configurações da plataforma</button>
         </nav>
       </div>
@@ -6470,10 +6470,25 @@ ______________________________________________
             return;
           }
           const signupRedirect = `${location.origin.replace(/\/+$/, '')}/app.html`;
-          d = await auth(`signup?redirect_to=${encodeURIComponent(signupRedirect)}`, { email: emailInput, password: passInput, data: { full_name: fullName || emailInput.split('@')[0], phone: ($('#signupPhone')?.value || '').trim() || null } });
+          const urlParams = new URLSearchParams(location.search || '');
+          const rawPlanParam = (urlParams.get('plano') || '').trim().toLowerCase();
+          const planMap = { corretor: 'corretor', individual: 'corretor', empresas: 'empresas', equipe: 'empresas', master: 'master', enterprise: 'master' };
+          const selectedPlanCode = planMap[rawPlanParam] || 'empresas';
+          const selectedCycle = (urlParams.get('ciclo') || '').toLowerCase() === 'anual' ? 'annual' : 'monthly';
+          d = await auth(`signup?redirect_to=${encodeURIComponent(signupRedirect)}`, {
+            email: emailInput,
+            password: passInput,
+            data: {
+              full_name: fullName || emailInput.split('@')[0],
+              phone: ($('#signupPhone')?.value || '').trim() || null,
+              plan_code: selectedPlanCode,
+              billing_cycle: selectedCycle
+            }
+          });
           if (d?.access_token) {
             setSession(d);
             try { sessionStorage.setItem('calcular_authenticated', '1'); } catch { }
+            window.__CALCULAR_MASTER__?.logAuthAccessEvent?.({ result: 'success', email: emailInput, auth_method: 'signup' });
             await boot();
           } else {
             msg.className = 'ok';
@@ -6611,8 +6626,32 @@ ______________________________________________
         $('#profileCity').value = currentProfile.city || '';
         $('#profileState').value = currentProfile.state || '';
         $('#profileBio').value = currentProfile.bio || '';
-        const orgs = await loadOrganizations();
-        if (orgs.length === 0) { showOrgCreate(); return }
+        // Verifica o papel Master NO SERVIDOR antes de exigir vínculo com empresa:
+        // o super administrador está acima de qualquer empresa cliente.
+        const masterStatus = await window.__CALCULAR_MASTER__?.checkSuperAdminStatus?.();
+        let orgs = await loadOrganizations();
+        if (orgs.length === 0 && !masterStatus?.is_super_admin) {
+          // Tolerância a falhas: tenta auto-provisionar a empresa inicial 1 vez para evitar conta órfã
+          try {
+            const autoName = (currentProfile.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Minha Empresa').trim();
+            if (autoName.length >= 2) {
+              await rest('rpc/create_organization', { method: 'POST', body: JSON.stringify({ p_name: `Espaço ${autoName}` }) });
+              orgs = await loadOrganizations();
+            }
+          } catch { }
+        }
+        if (orgs.length === 0) {
+          if (masterStatus?.is_super_admin) {
+            org = null;
+            $('#orgName').textContent = 'Plataforma Master';
+            $('#appShell').classList.remove('hidden');
+            $('#authScreen').classList.add('hidden');
+            navigate('masterOverview');
+            return;
+          }
+          showOrgCreate();
+          return;
+        }
         org = org || orgs[0];
         if (!orgs.some(x => x.id === org.id)) org = orgs[0];
         renderOrganizations(orgs);
@@ -6633,7 +6672,6 @@ ______________________________________________
         $('#appShell').style.setProperty('--blue', org.brand_color || '#1468d4');
         $('#appShell').classList.remove('hidden');
         $('#authScreen').classList.add('hidden');
-        await window.__CALCULAR_MASTER__?.checkSuperAdminStatus?.();
         await refreshApp();
         const mpParams = new URLSearchParams(location.search);
         const mpSt = mpParams.get('mp_status');
