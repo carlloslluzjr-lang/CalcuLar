@@ -77,3 +77,33 @@ Para ativar a integração real em ambiente de teste ou produção:
    - Faz pull incremental via `syncToken` e trata `410 Gone` automaticamente com *full resync*;
    - **Proteção anti-laço:** compara `etag` e `last_pushed_hash` para que mudanças feitas pelo próprio CalcuLar nunca voltem como novas alterações;
    - **Renovação de canais push e lembretes WhatsApp:** agende uma chamada periódica (ex.: a cada 6h ou 1h via cron) para `POST /functions/v1/google-calendar-webhook` com cabeçalho `x-cron-secret: <GOOGLE_CALENDAR_CRON_SECRET>` para renovar canais próximos de 7 dias e processar lembretes WhatsApp opt-in (template oficial Meta).
+
+---
+
+## 4. Variáveis da Vercel × Secrets do Supabase (Separação Estrita)
+
+| Onde configurar | Variável / Secret | Tipo | Observação |
+|---|---|---|---|
+| **Vercel** (`Project Settings → Environment Variables`) | `CALCULAR_SUPABASE_URL` | Pública | URL do projeto Supabase (`https://dfckbmhbrorfkejufori.supabase.co`) — já configurada |
+| **Vercel** (`Project Settings → Environment Variables`) | `CALCULAR_SUPABASE_KEY` | Pública (`publishable`) | Chave publicável do Supabase — já configurada |
+| **Supabase** (`Edge Functions → Secrets`) | `GOOGLE_CLIENT_ID` | Servidor | Client ID do OAuth Web Client no Google Cloud |
+| **Supabase** (`Edge Functions → Secrets`) | `GOOGLE_CLIENT_SECRET` | **Secreto** | **NUNCA** colocar na Vercel, no GitHub ou no navegador |
+| **Supabase** (`Edge Functions → Secrets`) | `GOOGLE_SECRETS_ENCRYPTION_KEY` | **Secreto** | Chave aleatória forte (32+ caracteres) para AES-256-GCM |
+| **Supabase** (`Edge Functions → Secrets`) | `GOOGLE_WEBHOOK_TOKEN_SECRET` | **Secreto** | Chave aleatória forte para validar `X-Goog-Channel-Token` |
+| **Supabase** (`Edge Functions → Secrets`) | `APP_PUBLIC_URL` | Servidor | `https://calcular-nine-sigma.vercel.app` (ou domínio próprio) |
+
+### Endereços de retorno por ambiente (Google Cloud Console)
+- **Local:** Origem `http://127.0.0.1:8787` · Redirect URI `http://127.0.0.1:8787/app.html`
+- **Preview Vercel:** Origem `https://<url-da-preview>.vercel.app` · Redirect URI `https://<url-da-preview>.vercel.app/app.html`
+- **Produção Vercel:** Origem `https://calcular-nine-sigma.vercel.app` · Redirect URI `https://calcular-nine-sigma.vercel.app/app.html`
+- **Webhook Push 2 vias (Google → Supabase):** `https://dfckbmhbrorfkejufori.supabase.co/functions/v1/google-calendar-webhook`
+
+---
+
+## 5. Publicação Segura na Vercel e Plano de Reversão (Rollback)
+
+- **Compatibilidade retroativa do banco:** a migração `202612210003_crm_google_calendar_visits.sql` é 100% aditiva (apenas cria tabelas novas e adiciona a coluna opcional `visit_id` em `crm_lead_activities`), nunca derrubando o código anterior em produção.
+- **Como reverter rapidamente em caso de problema:**
+  1. **Na Vercel (rollback imediato em segundos):** acesse **Deployments** do projeto `calcular`, localize o deploy anterior estável (ex.: `dpl_AnvfHjRWmufh2SxuEZ7D616oVJnD` ou o último `READY` anterior) e clique em **Instant Rollback / Promote to Production**.
+  2. **No Git (sem reescrever histórico e sem force push):** execute `git revert <hash-do-commit>` na branch `main` e faça `git push origin main`.
+  3. **No banco:** não é necessário apagar tabelas (a coluna e tabelas aditivas são ignoradas pelo código anterior, preservando todas as visitas já salvas).

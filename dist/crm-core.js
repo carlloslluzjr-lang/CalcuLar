@@ -1551,6 +1551,15 @@
         })
       });
 
+      if (assignedId && String(assignedId) !== String(lead.assigned_to || '')) {
+        await window.__CALCULAR_GOOGLE_CALENDAR__?.handleLeadBrokerChanged?.(
+          lead,
+          lead.assigned_to,
+          assignedId,
+          member?.full_name || member?.email || 'Corretor'
+        );
+      }
+
       if (newStageId && String(newStageId) !== String(lead.stage_id)) {
         setTimeout(() => requestMoveLeadToStage(lead.id, newStageId), 60);
       } else {
@@ -1579,6 +1588,7 @@
       const btnAnon = document.getElementById('ldLgpdAnon');
       if (btnAnon) btnAnon.onclick = async () => {
         if (!confirm(`Confirmar anonimização LGPD de "${lead.name}"? Nome, telefone, e-mail e observações serão apagados permanentemente.`)) return;
+        await window.__CALCULAR_GOOGLE_CALENDAR__?.handleLeadDeletedOrAnonymized?.(lead, 'Lead anonimizado (LGPD)');
         await B.rest('rpc/anonymize_crm_lead_lgpd', {
           method: 'POST',
           body: JSON.stringify({ p_organization_id: ctx.org.id, p_customer_id: lead.id, p_reason: 'Solicitação do titular via CRM' })

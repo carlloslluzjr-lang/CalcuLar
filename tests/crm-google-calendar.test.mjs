@@ -192,3 +192,17 @@ test('6. Integração com CRM Funil, Conversas, Perfil e ZERO segredos no front-
     assert.doesNotMatch(src, /ya29\.[A-Za-z0-9\-._]{15,}/);
   }
 });
+
+test('7. Mudança de corretor na Ficha 360°, anonimização de lead e documentação Vercel/Rollback', () => {
+  const crmCore = readText('crm-core.js');
+  const gcalJs = readText('crm-google-calendar.js');
+  const doc = readText('docs/integracao-google-agenda.md');
+
+  assert.match(gcalJs, /async function handleLeadBrokerChanged/);
+  assert.match(gcalJs, /async function handleLeadDeletedOrAnonymized/);
+  assert.match(crmCore, /handleLeadBrokerChanged/);
+  assert.match(crmCore, /handleLeadDeletedOrAnonymized/);
+  assert.match(doc, /Variáveis da Vercel × Secrets do Supabase/);
+  assert.match(doc, /Plano de Reversão \(Rollback\)/);
+  assert.match(doc, /git revert/);
+});

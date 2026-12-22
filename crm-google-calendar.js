@@ -1811,6 +1811,64 @@
     });
   }
 
+  // Ao trocar o corretor responsável de um lead com visita ativa, oferece mover o evento
+  async function handleLeadBrokerChanged(lead, oldBrokerId, newBrokerId, newBrokerLabel) {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    const ctx = B.getContext();
+    if (!lead || !newBrokerId || String(oldBrokerId || '') === String(newBrokerId)) return;
+    const activeVisit = getActiveVisitForLead(ctx, lead.id);
+    if (!activeVisit || String(activeVisit.broker_user_id) === String(newBrokerId)) return;
+
+    if (!confirm(`O lead "${lead.name}" tem uma visita agendada (${fmtDateTimeTz(activeVisit.starts_at, activeVisit.timezone)}). Deseja mover o evento do Google Agenda para a agenda do novo corretor (${newBrokerLabel || 'novo responsável'})?`)) {
+      return;
+    }
+
+    const prevBrokerId = activeVisit.broker_user_id;
+    const prevCalId = activeVisit.google_calendar_id || null;
+    const prevEvtId = activeVisit.google_event_id || null;
+
+    await B.rest(`crm_visits?id=eq.${encodeURIComponent(activeVisit.id)}&organization_id=eq.${encodeURIComponent(ctx.org.id)}`, {
+      method: 'PATCH', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        broker_user_id: newBrokerId,
+        broker_label: newBrokerLabel || 'Corretor',
+        sync_status: 'pending',
+        updated_by: ctx.user.id
+      })
+    });
+
+    if (activeVisit.activity_id) {
+      await B.rest(`crm_lead_activities?id=eq.${encodeURIComponent(activeVisit.activity_id)}&organization_id=eq.${encodeURIComponent(ctx.org.id)}`, {
+        method: 'PATCH', headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ assigned_to: newBrokerId, assigned_label: newBrokerLabel || 'Corretor' })
+      }).catch(() => {});
+    }
+
+    await callGateway({
+      action: 'sync_visit',
+      visit_id: activeVisit.id,
+      operation: 'move_broker',
+      previous_broker_user_id: prevBrokerId,
+      previous_google_calendar_id: prevCalId,
+      previous_google_event_id: prevEvtId
+    }).catch(() => {});
+
+    B.toast(`Visita transferida para ${newBrokerLabel || 'novo corretor'} e sincronizada.`);
+  }
+
+  // Ao excluir ou anonimizar lead com visita ativa, pergunta se deve cancelar o evento no Google
+  async function handleLeadDeletedOrAnonymized(lead, reason) {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    const ctx = B.getContext();
+    if (!lead) return;
+    const activeVisit = getActiveVisitForLead(ctx, lead.id);
+    if (!activeVisit) return;
+
+    if (confirm(`O lead "${lead.name}" possui uma visita agendada (${fmtDateTimeTz(activeVisit.starts_at, activeVisit.timezone)}). Clique em OK para CANCELAR também o evento no Google Agenda, ou Cancelar para manter o evento lá.`)) {
+      await cancelVisit(activeVisit.id, { reason: reason || 'Lead removido/anonimizado', silentRefresh: true });
+    }
+  }
+
   window.__CALCULAR_GOOGLE_CALENDAR__ = {
     getDefaultGoogleCalendarStore,
     handleLocalRest,
@@ -1822,6 +1880,8 @@
     markVisitCompleted,
     interceptStageMove,
     handleLeadMarkedLost,
+    handleLeadBrokerChanged,
+    handleLeadDeletedOrAnonymized,
     renderLeadCardVisitBadge,
     paintVisitsCalendar,
     generateVisitIcsContent,
