@@ -210,7 +210,7 @@
       bar.className = 'int-subtabs';
       bar.setAttribute('role', 'tablist');
       bar.innerHTML = `
-        <button type="button" class="int-subtab active" role="tab" id="tabIntMeta" data-int-subtab="meta">🔗 Meta &amp; WhatsApp</button>
+        <button type="button" class="int-subtab active" role="tab" id="tabIntMeta" data-int-subtab="meta">📅 Google Agenda &amp; Meta / WhatsApp</button>
         <button type="button" class="int-subtab" role="tab" id="tabIntAi" data-int-subtab="ai">✨ Inteligência Artificial</button>
       `;
 

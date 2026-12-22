@@ -509,9 +509,9 @@
     view.innerHTML = `
       <div class="heading">
         <div>
-          <div class="eyebrow">Configuração · Canais Oficiais Meta & CRM</div>
-          <h1>Integrações (WhatsApp, Meta & Lead Ads)</h1>
-          <p>Conecte canais oficiais da Meta por OAuth, configure o webhook, roteie formulários para funis/empreendimentos e gerencie o rodízio de corretores.</p>
+          <div class="eyebrow">Configuração · Google Agenda, Canais Oficiais Meta & CRM</div>
+          <h1>Integrações (Google Agenda, WhatsApp, Meta & Lead Ads)</h1>
+          <p>Conecte seu Google Agenda para visitas do funil, canais oficiais da Meta por OAuth, webhook, roteamento de formulários e rodízio de corretores.</p>
         </div>
         <div class="actions">
           <button type="button" class="btn small" id="btnIntSimLead">🧪 Simular Lead Ads (Teste)</button>

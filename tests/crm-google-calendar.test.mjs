@@ -206,3 +206,82 @@ test('7. Mudança de corretor na Ficha 360°, anonimização de lead e documenta
   assert.match(doc, /Plano de Reversão \(Rollback\)/);
   assert.match(doc, /git revert/);
 });
+
+test('8. Cartão Google Agenda aparece em todos os estados (pendente, desconectado, conectado, atenção, erro, viewer) e cache-busting ativo', () => {
+  const gcal = loadGoogleCalendarModule();
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const bridge = { esc };
+  const baseCtx = {
+    org: { id: 'org-1', role: 'owner' },
+    user: { id: 'u-1', email: 'carlloslluzjr@gmail.com' },
+    members: [{ user_id: 'u-1', role: 'owner', email: 'carlloslluzjr@gmail.com', full_name: 'Carlos' }],
+    crmVisits: [],
+    crmGoogleConnections: []
+  };
+
+  // Estado 1: Configuração pendente (secrets ausentes no servidor) + verificação de saúde Presente/Ausente sem valores
+  gcal.setRuntimeStatusForTest({
+    ok: true,
+    google_configured: false,
+    health: {
+      GOOGLE_CLIENT_ID: 'missing',
+      GOOGLE_CLIENT_SECRET: 'missing',
+      GOOGLE_SECRETS_ENCRYPTION_KEY: 'missing',
+      GOOGLE_WEBHOOK_TOKEN_SECRET: 'missing',
+      APP_PUBLIC_URL: 'present'
+    },
+    webhook_url: 'https://dfckbmhbrorfkejufori.supabase.co/functions/v1/google-calendar-webhook'
+  }, null);
+  const htmlPending = gcal.renderConnectionCardHtml(baseCtx, bridge, { scopePrefix: 'gcalInt', showTeam: true });
+  assert.match(htmlPending, /data-gcal-state="config_pending"/);
+  assert.match(htmlPending, /Configuração pendente/);
+  assert.match(htmlPending, /Verificação de saúde/);
+  assert.match(htmlPending, /GOOGLE_CLIENT_ID/);
+  assert.match(htmlPending, /Ausente/);
+
+  // Estado 2: Não conectado (credenciais presentes no servidor)
+  gcal.setRuntimeStatusForTest({ ok: true, google_configured: true }, null);
+  const htmlDisc = gcal.renderConnectionCardHtml(baseCtx, bridge, { scopePrefix: 'gcalInt', showTeam: true });
+  assert.match(htmlDisc, /data-gcal-state="disconnected"/);
+  assert.match(htmlDisc, /Conectar com o Google Agenda/);
+
+  // Estado 3: Conectado
+  const ctxConn = {
+    ...baseCtx,
+    crmGoogleConnections: [{ user_id: 'u-1', status: 'connected', google_account_email: 'teste@gmail.com', calendar_summary: 'Visitas CalcuLar', timezone: 'America/Sao_Paulo' }]
+  };
+  const htmlConn = gcal.renderConnectionCardHtml(ctxConn, bridge, { scopePrefix: 'gcalInt', showTeam: true });
+  assert.match(htmlConn, /data-gcal-state="connected"/);
+  assert.match(htmlConn, /teste@gmail\.com/);
+  assert.match(htmlConn, /Desconectar/);
+
+  // Estado 4: Atenção (token revogado/expirado)
+  const ctxAtt = {
+    ...baseCtx,
+    crmGoogleConnections: [{ user_id: 'u-1', status: 'revoked', google_account_email: 'teste@gmail.com', last_error: 'Token revogado no Google.' }]
+  };
+  const htmlAtt = gcal.renderConnectionCardHtml(ctxAtt, bridge, { scopePrefix: 'gcalInt', showTeam: true });
+  assert.match(htmlAtt, /data-gcal-state="attention"/);
+  assert.match(htmlAtt, /Reconectar com o Google/);
+
+  // Estado 5: Erro de comunicação na função (cartão continua visível com botão Tentar novamente)
+  gcal.setRuntimeStatusForTest(null, 'Serviço temporariamente indisponível.');
+  const htmlErr = gcal.renderConnectionCardHtml(baseCtx, bridge, { scopePrefix: 'gcalInt', showTeam: true });
+  assert.match(htmlErr, /Tentar novamente/);
+
+  // Estado 6: Papel sem permissão (viewer) vê explicação clara sem botão conectar
+  gcal.setRuntimeStatusForTest({ ok: true, google_configured: true }, null);
+  const ctxViewer = { ...baseCtx, org: { id: 'org-1', role: 'viewer' }, members: [{ user_id: 'u-1', role: 'viewer' }] };
+  const htmlViewer = gcal.renderConnectionCardHtml(ctxViewer, bridge, { scopePrefix: 'gcalInt', showTeam: false });
+  assert.match(htmlViewer, /somente leitura/);
+  assert.doesNotMatch(htmlViewer, /id="gcalIntConnectBtn"/);
+
+  // Proteção contra cache antigo na Vercel e montagem direta no app.html
+  const appHtml = readText('app.html');
+  const vercelJson = readText('vercel.json');
+  assert.match(appHtml, /crm-integrations\.js\?v=20261222/);
+  assert.match(appHtml, /crm-google-calendar\.js\?v=20261222/);
+  assert.match(appHtml, /mountInIntegrationsView/);
+  assert.match(vercelJson, /"public, max-age=0, must-revalidate"/);
+  assert.doesNotMatch(vercelJson, /stale-while-revalidate=86400/);
+});

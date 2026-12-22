@@ -644,24 +644,155 @@
   // --------------------------------------------------------------------------
   // 5. CARTÃO "GOOGLE AGENDA" (CONFIGURAÇÃO > INTEGRAÇÕES + MEU PERFIL)
   // --------------------------------------------------------------------------
+  let statusFetchOrgId = null;
+  let statusFetchInFlight = false;
+  let statusFetchError = null;
+
+  function isPlatformSuperAdmin() {
+    try {
+      return Boolean(window.__CALCULAR_MASTER__?.getState?.()?.isSuperAdmin);
+    } catch {
+      return false;
+    }
+  }
+
   function getMyConnection(ctx) {
     const uid = String(ctx?.user?.id || '');
-    return (ctx.crmGoogleConnections || []).find((c) => String(c.user_id) === uid) || null;
+    const fromServer = uiState.cachedStatus?.connection || null;
+    const fromStore = (ctx.crmGoogleConnections || []).find((c) => String(c.user_id) === uid) || null;
+    return fromServer || fromStore || null;
+  }
+
+  function setRuntimeStatusForTest(statusObj, errMsg) {
+    uiState.cachedStatus = statusObj || null;
+    statusFetchError = errMsg || null;
+  }
+
+  async function refreshServerStatus(force = false) {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    if (!B) return;
+    const ctx = B.getContext();
+    const orgId = String(ctx?.org?.id || '');
+    if (!orgId) return;
+    if (!force && (statusFetchInFlight || (statusFetchOrgId === orgId && (uiState.cachedStatus || statusFetchError)))) return;
+
+    statusFetchInFlight = true;
+    statusFetchOrgId = orgId;
+    statusFetchError = null;
+    try {
+      const res = await callGateway({ action: 'get_status' });
+      uiState.cachedStatus = res || null;
+      statusFetchError = null;
+    } catch (err) {
+      statusFetchError = 'Não foi possível verificar o status do servidor do Google Agenda agora. Tente novamente.';
+    } finally {
+      statusFetchInFlight = false;
+      paintMountedCardsOnly();
+    }
+  }
+
+  function paintMountedCardsOnly() {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    if (!B) return;
+    const ctx = B.getContext();
+    const intHost = document.getElementById('crmGoogleCalendarIntHost');
+    if (intHost) {
+      intHost.innerHTML = renderConnectionCardHtml(ctx, B, { scopePrefix: 'gcalInt', showTeam: true });
+      bindConnectionCardActions('gcalInt');
+    }
+    const profHost = document.getElementById('profileGoogleCalendarHost');
+    if (profHost) {
+      profHost.innerHTML = renderConnectionCardHtml(ctx, B, { scopePrefix: 'gcalProf', showTeam: false });
+      bindConnectionCardActions('gcalProf');
+    }
   }
 
   function renderConnectionCardHtml(ctx, B, opts = {}) {
     const { esc } = B;
     const conn = getMyConnection(ctx);
-    const st = CONN_STATUS_META[conn?.status || 'disconnected'] || CONN_STATUS_META.disconnected;
-    const isConn = conn?.status === 'connected';
+    const srv = uiState.cachedStatus;
+    const isSuper = isPlatformSuperAdmin();
+    const isOrgAdmin = ['owner', 'admin'].includes(getMyRole(ctx));
+    const canSeeHealth = isSuper || isOrgAdmin;
+
+    // Determina estado oficial do cartão:
+    // 1) Configuração pendente (secrets ausentes no servidor)
+    // 2) Atenção (token expirado, revogado ou erro)
+    // 3) Conectado
+    // 4) Não conectado
+    const serverLoaded = Boolean(srv && typeof srv.google_configured === 'boolean');
+    const configPending = serverLoaded && srv.google_configured === false;
+    const rawConnStatus = conn?.status || 'disconnected';
+    const isConn = !configPending && rawConnStatus === 'connected';
+    const isAttention = !configPending && ['attention', 'expired', 'revoked', 'error'].includes(rawConnStatus);
+
+    let badgeLabel = 'Não conectado';
+    let badgeCls = '';
+    let borderColor = '#2563eb';
+    if (configPending) {
+      badgeLabel = 'Configuração pendente';
+      badgeCls = 'warn';
+      borderColor = '#d97706';
+    } else if (isConn) {
+      badgeLabel = 'Conectado';
+      badgeCls = 'ok';
+      borderColor = '#16a34a';
+    } else if (isAttention) {
+      badgeLabel = CONN_STATUS_META[rawConnStatus]?.label || 'Atenção';
+      badgeCls = 'danger';
+      borderColor = '#dc2626';
+    }
+
     const pendingCount = getVisibleVisits(ctx).filter(
       (v) => ['pending', 'error', 'not_connected'].includes(v.sync_status) && ['scheduled', 'rescheduled'].includes(v.status)
     ).length;
     const scopeId = opts.scopePrefix || 'gcalInt';
+    const currentOrigin = (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null')
+      ? window.location.origin
+      : 'https://calcular-nine-sigma.vercel.app';
+    const currentRedirectUri = `${currentOrigin}/app.html`;
+
+    const healthObj = srv?.health || (serverLoaded ? {
+      GOOGLE_CLIENT_ID: srv.google_configured ? 'present' : 'missing',
+      GOOGLE_CLIENT_SECRET: srv.google_configured ? 'present' : 'missing',
+      GOOGLE_SECRETS_ENCRYPTION_KEY: srv.google_configured ? 'present' : 'missing',
+      GOOGLE_WEBHOOK_TOKEN_SECRET: srv.google_configured ? 'present' : 'missing',
+      APP_PUBLIC_URL: srv.recommended_redirect_uri ? 'present' : 'missing',
+      edge_gateway: 'present',
+      edge_webhook: 'present'
+    } : null);
+
+    const healthPanelHtml = canSeeHealth && healthObj ? `
+      <details ${configPending ? 'open' : ''} style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8ef;border-radius:10px;padding:10px 12px">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#0f172a">🩺 Verificação de saúde — Google Agenda (somente presente/ausente, nunca valores)</summary>
+        <div class="tablewrap" style="margin-top:8px">
+          <table class="table">
+            <thead><tr><th>Item / Secret / Função</th><th>Onde configurar</th><th>Situação</th></tr></thead>
+            <tbody>
+              <tr><td><code>GOOGLE_CLIENT_ID</code></td><td>Supabase → Edge Functions → Secrets</td><td><span class="crm-pill ${healthObj.GOOGLE_CLIENT_ID === 'present' ? 'ok' : 'danger'}">${healthObj.GOOGLE_CLIENT_ID === 'present' ? 'Presente' : 'Ausente'}</span></td></tr>
+              <tr><td><code>GOOGLE_CLIENT_SECRET</code></td><td>Supabase → Edge Functions → Secrets</td><td><span class="crm-pill ${healthObj.GOOGLE_CLIENT_SECRET === 'present' ? 'ok' : 'danger'}">${healthObj.GOOGLE_CLIENT_SECRET === 'present' ? 'Presente' : 'Ausente'}</span></td></tr>
+              <tr><td><code>GOOGLE_SECRETS_ENCRYPTION_KEY</code></td><td>Supabase → Edge Functions → Secrets</td><td><span class="crm-pill ${healthObj.GOOGLE_SECRETS_ENCRYPTION_KEY === 'present' ? 'ok' : 'danger'}">${healthObj.GOOGLE_SECRETS_ENCRYPTION_KEY === 'present' ? 'Presente' : 'Ausente'}</span></td></tr>
+              <tr><td><code>GOOGLE_WEBHOOK_TOKEN_SECRET</code></td><td>Supabase → Edge Functions → Secrets</td><td><span class="crm-pill ${healthObj.GOOGLE_WEBHOOK_TOKEN_SECRET === 'present' ? 'ok' : 'warn'}">${healthObj.GOOGLE_WEBHOOK_TOKEN_SECRET === 'present' ? 'Presente' : 'Ausente (opcional 2 vias)'}</span></td></tr>
+              <tr><td><code>APP_PUBLIC_URL</code></td><td>Supabase → Edge Functions → Secrets</td><td><span class="crm-pill ${healthObj.APP_PUBLIC_URL === 'present' ? 'ok' : 'warn'}">${healthObj.APP_PUBLIC_URL === 'present' ? 'Presente' : 'Padrão ativo'}</span></td></tr>
+              <tr><td><code>google-calendar-gateway</code> / <code>webhook</code></td><td>Supabase → Edge Functions</td><td><span class="crm-pill ok">Presente</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="mini" style="margin-top:8px;line-height:1.6">
+          <b>Origem JS autorizada (este ambiente):</b> <code>${esc(currentOrigin)}</code><br>
+          <b>URI de redirecionamento OAuth (este ambiente):</b> <code>${esc(currentRedirectUri)}</code><br>
+          ${srv?.webhook_url ? `<b>Webhook Push 2 vias:</b> <code>${esc(srv.webhook_url)}</code>` : ''}
+        </div>
+      </details>
+    ` : '';
+
+    const teamConnsSource = Array.isArray(srv?.team_connections) && srv.team_connections.length
+      ? srv.team_connections
+      : (ctx.crmGoogleConnections || []);
 
     const teamRows = opts.showTeam && canManageTeam(ctx)
       ? (ctx.members || []).map((m) => {
-          const mc = (ctx.crmGoogleConnections || []).find((c) => String(c.user_id) === String(m.user_id));
+          const mc = teamConnsSource.find((c) => String(c.user_id) === String(m.user_id));
           const mst = CONN_STATUS_META[mc?.status || 'disconnected'] || CONN_STATUS_META.disconnected;
           return `<tr>
             <td><strong>${esc(m.full_name || m.email || 'Membro')}</strong><br><span class="mini">${esc(m.role || 'broker')}</span></td>
@@ -674,17 +805,36 @@
       : '';
 
     return `
-      <div class="card cardpad" style="margin-bottom:16px;border-left:4px solid ${isConn ? '#16a34a' : '#2563eb'}">
+      <div class="card cardpad" data-gcal-card="1" data-gcal-state="${configPending ? 'config_pending' : isConn ? 'connected' : isAttention ? 'attention' : 'disconnected'}" style="margin-bottom:16px;border-left:4px solid ${borderColor}">
         <div class="section-head" style="margin-bottom:10px">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <h2 style="margin:0;font-size:16px">📅 Google Agenda (Visitas do CRM)</h2>
-              <span class="crm-pill ${st.cls}">${esc(st.label)}</span>
+              <span class="crm-pill ${badgeCls}" id="${scopeId}StatusBadge">${esc(badgeLabel)}</span>
               ${conn?.two_way_enabled && isConn ? '<span class="crm-pill ok">⇄ 2 vias ativa</span>' : ''}
             </div>
             <p style="margin:4px 0 0">Conecte sua conta Google pessoal para criar, remarcar e cancelar visitas automaticamente ao mover leads para <b>Visita agendada</b>. Escopos mínimos de Agenda — tokens criptografados exclusivamente no servidor.</p>
           </div>
         </div>
+
+        ${statusFetchError ? `
+          <div class="message warn" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px">
+            <span>⚠️ ${esc(statusFetchError)}</span>
+            <button type="button" class="btn small" id="${scopeId}RetryStatusBtn">Tentar novamente</button>
+          </div>
+        ` : ''}
+
+        ${configPending ? `
+          <div class="message warn" style="margin-bottom:10px;font-size:12.5px">
+            <b>⚙️ Configuração pendente:</b> Falta configurar as credenciais do Google (<code>GOOGLE_CLIENT_ID</code> e <code>GOOGLE_CLIENT_SECRET</code>) nos Secrets do Supabase. ${canSeeHealth ? 'Veja abaixo exatamente quais itens estão ausentes.' : 'Peça ao administrador da plataforma para concluir a ativação.'} Enquanto isso, o agendamento de visitas no CalcuLar e o download de convite <b>.ics</b> funcionam normalmente.
+          </div>
+        ` : ''}
+
+        ${isAttention ? `
+          <div class="message warn" style="margin-bottom:10px;border-color:#fca5a5;background:#fef2f2;color:#991b1b;font-size:12.5px">
+            <b>⚠️ Atenção na conexão Google:</b> ${esc(conn?.last_error || 'O acesso foi expirado ou revogado no Google. Clique em Reconectar para retomar a sincronização.')}
+          </div>
+        ` : ''}
 
         <div class="grid" style="margin-bottom:12px">
           <div class="col6" style="background:#f8fafc;border:1px solid #e2e8ef;border-radius:10px;padding:10px;font-size:12.5px;line-height:1.6">
@@ -695,18 +845,21 @@
           <div class="col6" style="background:#f8fafc;border:1px solid #e2e8ef;border-radius:10px;padding:10px;font-size:12.5px;line-height:1.6">
             <b>Última sincronização:</b> ${conn?.last_synced_at ? fmtDateTimeTz(conn.last_synced_at, conn.timezone) : 'Nunca sincronizado'}<br>
             <b>Visitas pendentes de sincronização:</b> <strong style="${pendingCount ? 'color:#d97706' : ''}">${pendingCount}</strong><br>
-            ${conn?.last_error ? `<span style="color:#dc2626"><b>Atenção:</b> ${esc(conn.last_error)}</span>` : '<span class="mini">Privilégio mínimo: somente eventos e disponibilidade da agenda (sem acesso a Gmail, Drive ou Contatos).</span>'}
+            <span class="mini">Privilégio mínimo: somente eventos e disponibilidade da agenda (sem acesso a Gmail, Drive ou Contatos).</span>
           </div>
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           ${canWrite(ctx) ? `
-            <button type="button" class="btn small primary" id="${scopeId}ConnectBtn">${isConn ? '🔄 Reconectar Google' : '🔗 Conectar com o Google'}</button>
+            <button type="button" class="btn small primary" id="${scopeId}ConnectBtn" ${configPending ? 'title="Credenciais Google pendentes no servidor"' : ''}>${isConn || isAttention ? '🔄 Reconectar com o Google' : '🔗 Conectar com o Google Agenda'}</button>
             ${isConn ? `<button type="button" class="btn small" id="${scopeId}ChooseCalBtn">🗂 Escolher / Criar "Visitas CalcuLar"</button>` : ''}
             ${isConn && pendingCount > 0 ? `<button type="button" class="btn small" id="${scopeId}SyncNowBtn">⚡ Sincronizar pendentes (${pendingCount})</button>` : ''}
-            ${isConn ? `<button type="button" class="btn small danger" id="${scopeId}DisconnectBtn">Desconectar</button>` : ''}
-          ` : '<span class="mini">Perfil somente leitura não conecta contas Google.</span>'}
+            ${(isConn || isAttention) ? `<button type="button" class="btn small danger" id="${scopeId}DisconnectBtn">Desconectar</button>` : ''}
+            <button type="button" class="btn small" id="${scopeId}RefreshBtn">↻ Verificar status</button>
+          ` : '<span class="mini">Seu papel (somente leitura) não permite conectar uma agenda Google. Peça ao gestor caso precise agendar visitas.</span>'}
         </div>
+
+        ${healthPanelHtml}
 
         ${teamRows ? `
           <details style="margin-top:14px">
@@ -729,6 +882,12 @@
 
     const btnConn = document.getElementById(`${scopePrefix}ConnectBtn`);
     if (btnConn) btnConn.onclick = () => startGoogleConnectFlow();
+
+    const btnRetryStatus = document.getElementById(`${scopePrefix}RetryStatusBtn`);
+    if (btnRetryStatus) btnRetryStatus.onclick = () => refreshServerStatus(true);
+
+    const btnRefresh = document.getElementById(`${scopePrefix}RefreshBtn`);
+    if (btnRefresh) btnRefresh.onclick = () => refreshServerStatus(true);
 
     const btnCal = document.getElementById(`${scopePrefix}ChooseCalBtn`);
     if (btnCal) btnCal.onclick = () => openCalendarSelectorModal();
@@ -885,13 +1044,16 @@
       host = document.createElement('div');
       host.id = 'crmGoogleCalendarIntHost';
       const cardsGrid = document.getElementById('crmIntCardsGrid');
+      const metaPane = document.getElementById('crmIntMetaPane');
       if (cardsGrid && cardsGrid.parentNode) cardsGrid.parentNode.insertBefore(host, cardsGrid);
+      else if (metaPane) metaPane.prepend(host);
       else view.prepend(host);
     }
     const B = window.__CALCULAR_APP_BRIDGE__;
     if (!B) return;
     host.innerHTML = renderConnectionCardHtml(B.getContext(), B, { scopePrefix: 'gcalInt', showTeam: true });
     bindConnectionCardActions('gcalInt');
+    refreshServerStatus(false);
   }
 
   function mountInProfileView() {
@@ -908,6 +1070,7 @@
     if (!B) return;
     host.innerHTML = renderConnectionCardHtml(B.getContext(), B, { scopePrefix: 'gcalProf', showTeam: false });
     bindConnectionCardActions('gcalProf');
+    refreshServerStatus(false);
   }
 
   // --------------------------------------------------------------------------
@@ -1875,6 +2038,9 @@
     handleOAuthReturnIfPresent,
     mountInIntegrationsView,
     mountInProfileView,
+    renderConnectionCardHtml,
+    refreshServerStatus,
+    setRuntimeStatusForTest,
     openScheduleVisitModal,
     cancelVisit,
     markVisitCompleted,

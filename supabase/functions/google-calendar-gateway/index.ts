@@ -352,9 +352,20 @@ Deno.serve(async (req) => {
           : Promise.resolve({ data: [] })
       ]);
 
+      const health = {
+        GOOGLE_CLIENT_ID: Deno.env.get('GOOGLE_CLIENT_ID') ? 'present' : 'missing',
+        GOOGLE_CLIENT_SECRET: Deno.env.get('GOOGLE_CLIENT_SECRET') ? 'present' : 'missing',
+        GOOGLE_SECRETS_ENCRYPTION_KEY: (Deno.env.get('GOOGLE_SECRETS_ENCRYPTION_KEY') || Deno.env.get('CRM_SECRETS_ENCRYPTION_KEY')) ? 'present' : 'missing',
+        GOOGLE_WEBHOOK_TOKEN_SECRET: Deno.env.get('GOOGLE_WEBHOOK_TOKEN_SECRET') ? 'present' : 'missing',
+        APP_PUBLIC_URL: Deno.env.get('APP_PUBLIC_URL') ? 'present' : 'missing',
+        edge_gateway: 'present',
+        edge_webhook: 'present'
+      };
+
       return jsonResponse({
         ok: true,
         google_configured: cfg.configured,
+        health,
         webhook_url: cfg.webhookUrl,
         recommended_redirect_uri: `${cfg.appBaseUrl}/app.html`,
         scopes: GOOGLE_CALENDAR_MIN_SCOPES,
