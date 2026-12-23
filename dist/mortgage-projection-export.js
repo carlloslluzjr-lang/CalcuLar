@@ -270,6 +270,18 @@
   async function saveScenarioToDatabase(scenario, proj, indexAssumptionPct) {
     const B = window.__CALCULAR_APP_BRIDGE__;
     const ctx = B.getContext();
+    const summarySnapshot = {
+      ...scenario,
+      schedule: undefined,
+      saved_index_assumption_pct: Number(indexAssumptionPct || 0),
+      saved_first_payment: proj.first.total,
+      saved_last_payment: proj.last.total,
+      saved_total_interest: proj.totalInterest,
+      saved_total_payments: proj.totalPayments,
+      saved_cet_annual_pct: proj.cetAnnualPct
+    };
+
+    // Colunas exatamente alinhadas à tabela public.mortgage_simulation_scenarios (202612100001)
     const snap = {
       organization_id: ctx.org.id,
       created_by: ctx.user.id,
@@ -279,31 +291,32 @@
       bank_id: scenario.bank_id,
       modality_id: scenario.modality_id,
       rule_version_id: scenario.rule_version_id,
-      client_label: scenario.client_label || `${scenario.bank_short_name} · ${scenario.system}`,
-      property_subtype: scenario.property_subtype || null,
+      amortization_system: scenario.system,
       property_profile: scenario.property_profile || 'novo',
+      relationship_tier: scenario.relationship_tier || 'balcao',
       property_value: scenario.property_value,
-      down_payment: scenario.entry_amount,
+      entry_amount: scenario.entry_amount,
       fgts_amount: scenario.fgts_used || 0,
       financed_amount: scenario.financed_amount,
       term_months: scenario.term_months,
-      amortization_system: scenario.system,
-      family_income: scenario.family_income,
-      oldest_age_months: scenario.oldest_age_months,
-      relationship_tier: scenario.relationship_tier || 'balcao',
-      nominal_annual_rate_pct: scenario.nominal_annual_rate_pct,
-      effective_annual_rate_pct: scenario.effective_annual_rate_pct,
-      cet_estimated_annual_pct: proj.cetAnnualPct,
-      index_name: scenario.index_name,
-      index_assumed_annual_pct: Number(indexAssumptionPct || 0),
-      first_payment: proj.first.total,
-      last_payment: proj.last.total,
+      nominal_rate_pct: scenario.nominal_annual_rate_pct ?? 0,
+      effective_rate_pct: scenario.effective_annual_rate_pct ?? 0,
+      cet_estimated_pct: proj.cetAnnualPct,
+      index_name: scenario.index_name || 'NONE',
+      index_annual_rate_pct: Number(indexAssumptionPct || 0),
+      first_installment: proj.first.total,
+      last_installment: proj.last.total,
       total_interest: proj.totalInterest,
-      total_payments: proj.totalPayments,
-      eligible: scenario.eligible,
+      total_paid: proj.totalPayments,
+      eligible: Boolean(scenario.eligible),
       ineligibility_reason: scenario.issues.length ? scenario.issues.join(' | ') : null,
+      gross_family_income: scenario.family_income ?? null,
+      proponents_birth_dates: (scenario.proponents || []).map(p => p.birthDate).filter(Boolean),
       // Snapshot imutável das regras vigentes na data da simulação (nunca muda se admin publicar v2 depois)
       rule_snapshot_json: {
+        client_label: scenario.client_label || `${scenario.bank_short_name} · ${scenario.system}`,
+        property_subtype: scenario.property_subtype || null,
+        oldest_age_months: scenario.oldest_age_months ?? null,
         bank_name: scenario.bank_name,
         bank_short_name: scenario.bank_short_name,
         bank_color: scenario.bank_color,
@@ -318,18 +331,13 @@
         mip_monthly_pct: scenario.mip_monthly_pct,
         dfi_monthly_pct: scenario.dfi_monthly_pct,
         max_ltv_pct: scenario.max_ltv_pct,
-        index_reference_date: scenario.index_reference_date,
-        index_fetched_at: scenario.index_fetched_at
+        scenario_summary: summarySnapshot
       },
-      scenario_summary_json: {
-        ...scenario,
-        schedule: undefined,
-        saved_index_assumption_pct: Number(indexAssumptionPct || 0),
-        saved_first_payment: proj.first.total,
-        saved_last_payment: proj.last.total,
-        saved_total_interest: proj.totalInterest,
-        saved_total_payments: proj.totalPayments,
-        saved_cet_annual_pct: proj.cetAnnualPct
+      indices_snapshot_json: {
+        index_name: scenario.index_name,
+        index_assumed_annual_pct: Number(indexAssumptionPct || 0),
+        index_reference_date: scenario.index_reference_date || null,
+        index_fetched_at: scenario.index_fetched_at || null
       }
     };
 
@@ -687,12 +695,17 @@
           <tbody>
             ${list.map((row, idx) => {
               const snap = row.rule_snapshot_json || {};
+              const entryVal = row.entry_amount ?? row.down_payment ?? 0;
+              const firstVal = row.first_installment ?? row.first_payment ?? 0;
+              const effRate = row.effective_rate_pct ?? row.effective_annual_rate_pct ?? null;
+              const cetRate = row.cet_estimated_pct ?? row.cet_estimated_annual_pct ?? null;
+              const clientName = custMap.get(String(row.customer_id)) || row.client_label || snap.client_label || 'Cliente';
               return `<tr>
                 <td class="mini">${row.created_at ? new Date(row.created_at).toLocaleDateString('pt-BR') : '—'}</td>
-                <td><b>${esc(custMap.get(String(row.customer_id)) || row.client_label || 'Cliente')}</b><br><span class="mini">${esc(devMap.get(String(row.development_id)) || 'Imóvel avulso')}</span></td>
+                <td><b>${esc(clientName)}</b><br><span class="mini">${esc(devMap.get(String(row.development_id)) || 'Imóvel avulso')}</span></td>
                 <td><b>${esc(snap.bank_short_name || 'Banco')} · ${esc(row.amortization_system)}</b><br><span class="mini">${esc(snap.modality_name || '')}</span></td>
-                <td>${currency(row.financed_amount)}<br><span class="mini">${row.term_months}m · Entr. ${currency(row.down_payment)}</span></td>
-                <td><b>${currency(row.first_payment)}</b><br><span class="mini">${fmtPct(row.effective_annual_rate_pct)} · CET ${fmtPct(row.cet_estimated_annual_pct)}</span></td>
+                <td>${currency(row.financed_amount)}<br><span class="mini">${row.term_months}m · Entr. ${currency(entryVal)}</span></td>
+                <td><b>${currency(firstVal)}</b><br><span class="mini">${fmtPct(effRate)} · CET ${fmtPct(cetRate)}</span></td>
                 <td><code>v${snap.rule_version || 1}</code><br><span class="mini">Conf.: ${fmtBrDate(snap.rule_last_verified_at)}</span></td>
                 <td><div style="display:flex;gap:5px;flex-wrap:wrap">
                   <button type="button" class="btn small primary" data-saved-open="${idx}">Abrir</button>
@@ -711,7 +724,8 @@
     document.querySelectorAll('[data-saved-open]').forEach(btn => {
       btn.onclick = () => {
         const row = list[Number(btn.dataset.savedOpen)];
-        if (row?.scenario_summary_json) openScenarioDetailModal(row.scenario_summary_json);
+        const summary = row?.rule_snapshot_json?.scenario_summary || row?.scenario_summary_json;
+        if (summary) openScenarioDetailModal(summary);
       };
     });
     document.querySelectorAll('[data-saved-del]').forEach(btn => {

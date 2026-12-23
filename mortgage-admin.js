@@ -443,6 +443,7 @@
             <p>Ative ou desative bancos para esta empresa ou cadastre bancos regionais/digitais (Inter, Banrisul, BRB, Sicoob, Sicredi).</p>
           </div>
           <div class="actions">
+            ${admin && !banks.length ? `<button type="button" class="btn small cyan" id="btnSeedDefaultMortgageCatalog">⚡ Carregar catálogo inicial (5 bancos — Fase 1)</button>` : ''}
             ${admin ? `<button type="button" class="btn small primary" id="btnAddMortgageBank">＋ Novo Banco</button>` : ''}
             ${admin ? `<button type="button" class="btn small" id="btnAddMortgageModality">＋ Nova Modalidade</button>` : ''}
           </div>
@@ -568,6 +569,18 @@
       await B.refreshView();
       B.toast(chk.checked ? 'Banco ativado para a empresa.' : 'Banco desativado para a empresa.');
     });
+
+    const btnSeed = document.getElementById('btnSeedDefaultMortgageCatalog');
+    if (btnSeed) btnSeed.onclick = async () => {
+      btnSeed.disabled = true;
+      try {
+        await seedDefaultCatalogForCurrentOrg();
+      } catch (e) {
+        B.toast(e.message || 'Erro ao carregar catálogo inicial de bancos.');
+      } finally {
+        btnSeed.disabled = false;
+      }
+    };
 
     const btnBank = document.getElementById('btnAddMortgageBank');
     if (btnBank) btnBank.onclick = () => openNewBankModal();
@@ -792,10 +805,150 @@
     });
   }
 
+  // Carga idempotente do catálogo inicial da Fase 1 (10/12/2026) no Supabase da empresa atual
+  // Não inventa taxas: persiste exatamente as regras pesquisadas na Fase 1 (com pendências explícitas em NULL)
+  // e dispara sync-economic-indices no servidor para buscar TR/IPCA/Selic/SFH/SFI oficiais do BCB.
+  async function seedDefaultCatalogForCurrentOrg() {
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    if (!B) throw new Error('Bridge do CalcuLar indisponível.');
+    const ctx = B.getContext();
+    if (!ctx?.org?.id) throw new Error('Nenhuma empresa ativa encontrada.');
+    if (!isAdmin(ctx)) throw new Error('Somente proprietários e administradores podem carregar o catálogo inicial de bancos.');
+
+    // 1. Tenta primeiro a RPC versionada no servidor (quando a migração 202612230001 estiver aplicada)
+    let seededViaRpc = false;
+    if (!B.isAdminSession()) {
+      try {
+        await B.rest('rpc/seed_default_mortgage_catalog', {
+          method: 'POST',
+          body: JSON.stringify({ p_organization_id: ctx.org.id })
+        });
+        seededViaRpc = true;
+      } catch (rpcErr) {
+        const msg = String(rpcErr?.message || '');
+        if (!/404|not found|could not find the function|does not exist/i.test(msg)) {
+          throw rpcErr;
+        }
+      }
+    }
+
+    // 2. Fallback seguro autenticado via PostgREST + publish_mortgage_rule_version (mesmo RLS de owner/admin)
+    if (!seededViaRpc) {
+      const defaults = getDefaultPhase2MortgageStore('2026-12-10');
+      const existingBanks = await B.rest(`mortgage_banks?select=id,code&organization_id=eq.${encodeURIComponent(ctx.org.id)}`);
+      const bankIdByCode = new Map((existingBanks || []).map(b => [String(b.code), b.id]));
+      const legacyBankCodeById = new Map(defaults.mortgage_banks.map(b => [b.id, b.code]));
+
+      for (const b of defaults.mortgage_banks) {
+        if (!bankIdByCode.has(b.code)) {
+          const inserted = await B.rest('mortgage_banks?select=id,code', {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({
+              organization_id: ctx.org.id,
+              code: b.code,
+              name: b.name,
+              short_name: b.short_name,
+              brand_color: b.brand_color,
+              official_url: b.official_url,
+              active: b.active,
+              display_order: b.display_order
+            })
+          });
+          const row = Array.isArray(inserted) ? inserted[0] : inserted;
+          if (row?.id) bankIdByCode.set(b.code, row.id);
+        }
+      }
+
+      const existingMods = await B.rest(`mortgage_bank_modalities?select=id,bank_id,modality_code&organization_id=eq.${encodeURIComponent(ctx.org.id)}`);
+      const modIdByKey = new Map((existingMods || []).map(m => [`${m.bank_id}::${m.modality_code}`, m.id]));
+      const realModByLegacyId = new Map();
+
+      for (const m of defaults.mortgage_bank_modalities) {
+        const bankCode = legacyBankCodeById.get(m.bank_id);
+        const realBankId = bankIdByCode.get(bankCode);
+        if (!realBankId) continue;
+        const key = `${realBankId}::${m.modality_code}`;
+        let realModId = modIdByKey.get(key);
+        if (!realModId) {
+          const inserted = await B.rest('mortgage_bank_modalities?select=id,bank_id,modality_code', {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({
+              organization_id: ctx.org.id,
+              bank_id: realBankId,
+              modality_code: m.modality_code,
+              name: m.name,
+              funding_source: m.funding_source,
+              index_name: m.index_name,
+              amortization_systems: m.amortization_systems,
+              allows_fgts: m.allows_fgts,
+              active: m.active
+            })
+          });
+          const row = Array.isArray(inserted) ? inserted[0] : inserted;
+          realModId = row?.id;
+          if (realModId) modIdByKey.set(key, realModId);
+        }
+        if (realModId) realModByLegacyId.set(m.id, { bankId: realBankId, modalityId: realModId });
+      }
+
+      const existingRules = await B.rest(`mortgage_rule_versions?select=modality_id&organization_id=eq.${encodeURIComponent(ctx.org.id)}&is_current=eq.true`);
+      const modIdsWithRule = new Set((existingRules || []).map(r => String(r.modality_id)));
+
+      for (const r of defaults.mortgage_rule_versions) {
+        const mapped = realModByLegacyId.get(r.modality_id);
+        if (!mapped || modIdsWithRule.has(String(mapped.modalityId))) continue;
+        const rulePayload = { ...r };
+        delete rulePayload.id;
+        delete rulePayload.organization_id;
+        delete rulePayload.bank_id;
+        delete rulePayload.modality_id;
+        delete rulePayload.version;
+        delete rulePayload.is_current;
+        delete rulePayload.created_at;
+        await B.rest('rpc/publish_mortgage_rule_version', {
+          method: 'POST',
+          body: JSON.stringify({
+            p_organization_id: ctx.org.id,
+            p_bank_id: mapped.bankId,
+            p_modality_id: mapped.modalityId,
+            p_rule: rulePayload
+          })
+        });
+      }
+    }
+
+    // 3. Atualiza cache de índices oficiais no servidor (BCB SGS) se disponível
+    let indicesWarning = '';
+    if (!B.isAdminSession()) {
+      try {
+        await B.callEdgeFunction('sync-economic-indices', {});
+      } catch (e) {
+        indicesWarning = ' (índices BCB pendentes: clique em Atualizar Índices em Taxas e métodos)';
+      }
+    }
+
+    await B.refreshView();
+    B.toast(`Catálogo inicial dos 5 bancos carregado (base 10/12/2026 — revise as taxas vigentes)${indicesWarning}.`);
+    return true;
+  }
+
+  function openBanksTab() {
+    activeSubTab = 'banks';
+    const B = window.__CALCULAR_APP_BRIDGE__;
+    if (B?.navigate) B.navigate('rates');
+    ensureInjectedIntoRatesView();
+    syncTabs();
+    paint();
+  }
+
   window.__CALCULAR_MORTGAGE_ADMIN__ = {
     getDefaultPhase2MortgageStore,
     handleLocalRest,
     paint,
-    daysSince
+    daysSince,
+    seedDefaultCatalogForCurrentOrg,
+    openBanksTab
   };
 })();

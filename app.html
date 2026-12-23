@@ -17,9 +17,9 @@
   <script src="./crm-inbox.js?v=20261222"></script>
   <script src="./crm-analytics-automations.js"></script>
   <script src="./crm-phase5-integrations.js"></script>
-  <script src="./mortgage-admin.js"></script>
-  <script src="./mortgage-auto-sim.js"></script>
-  <script src="./mortgage-projection-export.js"></script>
+  <script src="./mortgage-admin.js?v=20261223"></script>
+  <script src="./mortgage-auto-sim.js?v=20261223"></script>
+  <script src="./mortgage-projection-export.js?v=20261223"></script>
   <link rel="stylesheet" href="./lot-map.css">
   <link rel="stylesheet" href="./lot-map-editor.css">
   <script src="./lot-pricing-engine.js"></script>
@@ -6825,6 +6825,10 @@ ______________________________________________
         if (window.__CALCULAR_GOOGLE_CALENDAR__?.handleOAuthReturnIfPresent) window.__CALCULAR_GOOGLE_CALENDAR__.handleOAuthReturnIfPresent();
         if (window.__CALCULAR_AI_INTEGRATIONS__?.paint) window.__CALCULAR_AI_INTEGRATIONS__.paint();
         if (window.__CALCULAR_CRM_INBOX__?.paint) window.__CALCULAR_CRM_INBOX__.paint();
+      } catch (e) { console.warn('CRM load fallback:', e); }
+
+      // Carga isolada do Simulador Automático Multi-Banco (não depende do fluxo do CRM)
+      try {
         const [mBanks, mMods, mRules, mAgrs, mIdxs, mScens] = await Promise.all([
           safeRest(`mortgage_banks?select=*&${q()}&order=display_order.asc`),
           safeRest(`mortgage_bank_modalities?select=*&${q()}&order=created_at.asc`),
@@ -6841,6 +6845,9 @@ ______________________________________________
         currentMortgageScenarios = mScens;
         if (window.__CALCULAR_MORTGAGE_ADMIN__?.paint) window.__CALCULAR_MORTGAGE_ADMIN__.paint();
         if (window.__CALCULAR_MORTGAGE_AUTO__?.paint) window.__CALCULAR_MORTGAGE_AUTO__.paint();
+      } catch (e) { console.warn('Mortgage load fallback:', e); }
+
+      try {
         const [sPlans, sSubs, sInvs] = await Promise.all([
           safeRest(`subscription_plans?select=*&order=display_order.asc`),
           safeRest(`organization_subscriptions?select=*&${q()}`),
@@ -6850,7 +6857,7 @@ ______________________________________________
         currentOrgSubscriptions = sSubs;
         currentSubscriptionInvoices = sInvs;
         if (window.__CALCULAR_BILLING__?.paint) window.__CALCULAR_BILLING__.paint();
-      } catch (e) { console.warn('CRM load fallback:', e); }
+      } catch (e) { console.warn('Billing load fallback:', e); }
 
       // Carrega e renderiza Módulo Financeiro (Fase 1) apenas para papéis autorizados
       const finAllowed = hasFinancialAccess();
@@ -14831,7 +14838,7 @@ ______________________________________________
         isAdminLocal: isAdminSession(),
         supabaseConfig: cfg()
       }),
-      rest, openModal, refreshView, toast, currency, esc, val, fmtDateBr, getBrasiliaDateIso,
+      rest, openModal, refreshView, toast, currency, esc, val, fmtDateBr, getBrasiliaDateIso, navigate,
       updateSession: (s) => setSession(s),
       hasFinancialAccess, hasFinancialAdmin, isAdminSession, roundMoneyHalfUp,
       getStoredIndexRate, openNewReceivableModal, openReceiveQuickModal,

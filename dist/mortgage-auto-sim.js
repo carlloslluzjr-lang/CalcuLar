@@ -52,11 +52,14 @@
   }
 
   function parseMoney(raw) {
-    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
-    const s = String(raw || '').trim().replace(/[^\d,.-]/g, '');
-    if (!s) return 0;
-    if (s.includes(',')) return Number(s.replace(/\./g, '').replace(',', '.')) || 0;
-    return Number(s) || 0;
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed) return 0;
+    const s = trimmed.replace(/[R$\s]/g, '');
+    if (!/^-?[\d.,]+$/.test(s)) return NaN;
+    if (s.includes(',')) return Number(s.replace(/\./g, '').replace(',', '.'));
+    if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, ''));
+    return Number(s);
   }
 
   // Idade exata em meses completos a partir da data de nascimento
@@ -321,21 +324,49 @@
     const agreements = (ctx.mortgageAgreements || []).filter(a => a.active !== false);
     const indices = ctx.economicIndicesCache || [];
 
-    const propertyValue = Math.max(0, Number(input.propertyValue) || 0);
-    const desiredDown = Math.max(0, Number(input.desiredDownPayment) || 0);
-    const fgtsAmount = Math.max(0, Number(input.fgtsAmount) || 0);
+    const rawPropertyValue = Number(input.propertyValue);
+    const rawDesiredDown = (input.desiredDownPayment === null || input.desiredDownPayment === undefined || input.desiredDownPayment === '')
+      ? 0
+      : Number(input.desiredDownPayment);
+    const rawFgts = (input.fgtsAmount === null || input.fgtsAmount === undefined || input.fgtsAmount === '')
+      ? 0
+      : Number(input.fgtsAmount);
+
+    if (!Number.isFinite(rawPropertyValue) || rawPropertyValue <= 0) {
+      throw new Error('Informe o valor do imóvel maior que zero.');
+    }
+    if (!Number.isFinite(rawDesiredDown) || rawDesiredDown < 0) {
+      throw new Error('A entrada desejada deve ser um valor numérico maior ou igual a zero.');
+    }
+    if (!Number.isFinite(rawFgts) || rawFgts < 0) {
+      throw new Error('O valor de FGTS deve ser um valor numérico maior ou igual a zero.');
+    }
+    if (rawDesiredDown >= rawPropertyValue) {
+      throw new Error('A entrada desejada deve ser menor que o valor do imóvel para financiar a diferença.');
+    }
+    if (round2(rawDesiredDown + rawFgts) >= rawPropertyValue) {
+      throw new Error('A soma da entrada desejada com o FGTS deve ser menor que o valor do imóvel.');
+    }
+
+    const propertyValue = round2(rawPropertyValue);
+    const desiredDown = round2(rawDesiredDown);
+    const fgtsAmount = round2(rawFgts);
     const proponents = Array.isArray(input.proponents) && input.proponents.length
       ? input.proponents
       : [{ birthDate: input.birthDate, income: input.familyIncome }];
 
     const parsedProponents = proponents.map((p, idx) => {
+      const rawInc = (p.income === null || p.income === undefined || p.income === '') ? 0 : Number(p.income);
+      if (!Number.isFinite(rawInc) || rawInc < 0) {
+        throw new Error(`A renda mensal do proponente ${idx + 1} não pode ser negativa.`);
+      }
       const ageMonths = calcAgeMonths(p.birthDate, refDate);
       return {
         index: idx + 1,
         birthDate: p.birthDate || '',
         ageMonths,
         ageYears: ageMonths !== null ? Math.floor(ageMonths / 12) : null,
-        income: Math.max(0, Number(p.income) || 0)
+        income: round2(rawInc)
       };
     });
 
@@ -348,12 +379,37 @@
     const relationshipTier = input.relationshipTier || 'balcao';
     const developmentId = input.developmentId || null;
     const isFgtsCotista3y = Boolean(input.isFgtsCotista3y);
-    const preferredTermMonths = input.preferredTermMonths ? Math.max(1, Number(input.preferredTermMonths)) : null;
 
-    if (propertyValue <= 0) throw new Error('Informe o valor do imóvel maior que zero.');
     if (!oldestProponent) throw new Error('Informe a data de nascimento do proponente.');
     if (oldestProponent.ageYears < 18) throw new Error('O proponente principal precisa ter ao menos 18 anos completos.');
     if (totalFamilyIncome <= 0) throw new Error('Informe a renda bruta familiar mensal maior que zero.');
+
+    let preferredTermMonths = null;
+    if (input.preferredTermMonths !== null && input.preferredTermMonths !== undefined && input.preferredTermMonths !== '') {
+      const rawTerm = Number(input.preferredTermMonths);
+      const minAllowedGlobal = rules.length ? Math.min(...rules.map(r => Number(r.min_term_months || 12))) : 12;
+      const maxAllowedGlobal = rules.length ? Math.max(...rules.map(r => Number(r.max_term_months || 420))) : 420;
+      if (!Number.isFinite(rawTerm) || !Number.isInteger(rawTerm) || rawTerm <= 0) {
+        throw new Error('Informe um prazo desejado válido em meses inteiros positivos.');
+      }
+      if (rawTerm < minAllowedGlobal || rawTerm > maxAllowedGlobal) {
+        throw new Error(`Prazo desejado (${rawTerm} meses) fora do limite permitido (${minAllowedGlobal} a ${maxAllowedGlobal} meses).`);
+      }
+      preferredTermMonths = rawTerm;
+    }
+
+    if (!banks.length || !modalities.length || !rules.length) {
+      return {
+        input: { ...input, propertyValue, desiredDownPayment: desiredDown, fgtsAmount, preferredTermMonths, totalFamilyIncome, oldestAgeMonths: oldestProponent.ageMonths, proponents: parsedProponents },
+        scenarios: [],
+        eligibleCount: 0,
+        noBanksConfigured: true,
+        activeBanksCount: banks.length,
+        activeModalitiesCount: modalities.length,
+        currentRulesCount: rules.length,
+        generatedAt: new Date().toISOString()
+      };
+    }
 
     const scenarios = [];
     const ruleByMod = new Map(rules.map(r => [String(r.modality_id), r]));
@@ -405,8 +461,13 @@
           if (maxTermByAge < maxTermByBank) {
             warnings.push(`Prazo limitado pela idade (${fmtAgeMonths(refAgeMonths)} → máx. ${maxTermByAge} meses até ${Math.floor(maxAgePlusTerm / 12)}a${maxAgePlusTerm % 12}m).`);
           }
-          if (termMonths < minTerm) {
+          if (preferredTermMonths && preferredTermMonths > maxAllowedTerm) {
+            warnings.push(`Prazo ajustado de ${preferredTermMonths}m para ${maxAllowedTerm}m (limite desta modalidade/idade).`);
+          }
+          if (maxTermByAge < minTerm) {
             issues.push(`Prazo máximo permitido pela idade (${maxTermByAge}m) é inferior ao mínimo da modalidade (${minTerm}m).`);
+          } else if (termMonths < minTerm) {
+            issues.push(`Prazo solicitado (${termMonths}m) é inferior ao mínimo desta modalidade (${minTerm}m).`);
           }
 
           // 3. Enquadramento de renda familiar (faixas MCMV / mínimos)
@@ -470,8 +531,12 @@
           }
           const financedAmount = round2(Math.max(0, propertyValue - entryAmount));
 
-          // 6. Taxa de juros
-          const rateInfo = resolveRuleInterestRate(rule, agreement, propertyProfile, relationshipTier);
+          // 6. Taxa de juros (no MCMV/FGTS, cotista com >= 3 anos de FGTS aplica a taxa reduzida cadastrada na regra)
+          const effectiveRelTier =
+            mod.funding_source === 'FGTS' && mod.modality_code !== 'PRO_COTISTA' && isFgtsCotista3y && relationshipTier === 'balcao'
+              ? 'relacionamento'
+              : relationshipTier;
+          const rateInfo = resolveRuleInterestRate(rule, agreement, propertyProfile, effectiveRelTier);
           if (rateInfo.ratePct === null) {
             issues.push('Taxa de juros pendente de cadastro nesta modalidade (preencha em Taxas e métodos → Bancos).');
           }
@@ -704,6 +769,7 @@
     mode: 'manual', // 'manual' | 'auto'
     proponents: [{ birthDate: '1990-05-15', income: 12000 }],
     lastResult: null,
+    lastError: null,
     filterBank: 'all',
     filterSystem: 'all',
     filterEligibility: 'all',
@@ -760,11 +826,18 @@
       btn.onclick = () => {
         const nextMode = btn.dataset.simMode;
         if (nextMode === uiState.mode) return;
-        if (nextMode === 'auto') syncManualToAuto();
-        else syncAutoToManual();
-        uiState.mode = nextMode;
-        syncVisibility();
-        if (uiState.mode === 'auto') renderAutoPanel();
+        if (nextMode === 'auto') {
+          uiState.mode = nextMode;
+          syncVisibility();
+          renderAutoPanel();
+          syncManualToAuto();
+          renderProponentsRows();
+          if (uiState.lastResult || uiState.lastError) renderAutoResults();
+        } else {
+          syncAutoToManual();
+          uiState.mode = nextMode;
+          syncVisibility();
+        }
       };
     });
 
@@ -869,7 +942,7 @@
     if (simForm) simForm.classList.toggle('hidden', showAuto);
     if (simResult && showAuto) simResult.classList.add('hidden');
     if (autoPanel) autoPanel.classList.toggle('hidden', !showAuto);
-    if (autoResults) autoResults.classList.toggle('hidden', !showAuto || !uiState.lastResult);
+    if (autoResults) autoResults.classList.toggle('hidden', !showAuto || (!uiState.lastResult && !uiState.lastError));
   }
 
   function renderProponentsRows() {
@@ -961,7 +1034,7 @@
     const prevCust = document.getElementById('maCustomer')?.value ?? document.getElementById('simCustomer')?.value ?? '';
     const prevLbl = document.getElementById('maClientLabel')?.value ?? document.getElementById('clientLabel')?.value ?? '';
     const prevVal = document.getElementById('maPropertyValue')?.value ?? document.getElementById('simValue')?.value ?? '350.000,00';
-    const prevDown = document.getElementById('maDesiredDown')?.value ?? '';
+    const prevDown = document.getElementById('maDesiredDown')?.value ?? document.getElementById('simDown')?.value ?? '';
     const prevFgts = document.getElementById('maFgtsAmount')?.value ?? '';
     const prevProfile = document.getElementById('maPropertyProfile')?.value ?? 'novo';
     const prevRel = document.getElementById('maRelationship')?.value ?? 'balcao';
@@ -987,6 +1060,19 @@
       </div>
 
       ${anyFallback ? `<div class="message warn" style="margin-bottom:12px">⚠️ <b>Índices BCB desatualizados (modo contingência):</b> usando o último cache salvo no servidor sem travar a simulação.</div>` : ''}
+
+      ${(!activeBanks.length || !rules.length) ? `
+        <div class="message warn" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>
+            <b>🏦 Nenhum banco com regras vigentes cadastrado nesta empresa.</b><br>
+            <span class="mini">O simulador automático lê exclusivamente bancos, modalidades e regras salvos no banco de dados (sem taxas fixas no código). Carregue o catálogo inicial (base 10/12/2026) para revisar as taxas e comparar os bancos.</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${window.__CALCULAR_MORTGAGE_ADMIN__?.seedDefaultCatalogForCurrentOrg ? `<button type="button" class="btn small primary" id="btnAutoSeedDefaultBanks">⚡ Carregar catálogo inicial (5 bancos + BCB)</button>` : ''}
+            <button type="button" class="btn small" id="btnAutoOpenBanksConfig">⚙️ Configurar bancos e taxas</button>
+          </div>
+        </div>
+      ` : ''}
 
       <form id="mortgageAutoForm">
         <!-- Bloco 1: Proponentes -->
@@ -1089,7 +1175,10 @@
     ['maPropertyValue', 'maDesiredDown', 'maFgtsAmount'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('blur', () => {
-        if (el.value.trim()) el.value = fmtMoneyInput(parseMoney(el.value));
+        if (el.value.trim()) {
+          const parsed = parseMoney(el.value);
+          if (Number.isFinite(parsed) && parsed >= 0) el.value = fmtMoneyInput(parsed);
+        }
       });
     });
 
@@ -1148,6 +1237,30 @@
         }
       };
     }
+
+    const seedBtn = document.getElementById('btnAutoSeedDefaultBanks');
+    if (seedBtn) {
+      seedBtn.onclick = async () => {
+        seedBtn.disabled = true;
+        try {
+          await window.__CALCULAR_MORTGAGE_ADMIN__.seedDefaultCatalogForCurrentOrg();
+          renderAutoPanel();
+          runAutoSimulation();
+        } catch (e) {
+          B.toast(e.message || 'Erro ao carregar catálogo inicial de bancos.');
+        } finally {
+          seedBtn.disabled = false;
+        }
+      };
+    }
+    const cfgBanksBtn = document.getElementById('btnAutoOpenBanksConfig');
+    if (cfgBanksBtn) {
+      cfgBanksBtn.onclick = () => {
+        if (window.__CALCULAR_MORTGAGE_ADMIN__?.openBanksTab) {
+          window.__CALCULAR_MORTGAGE_ADMIN__.openBanksTab();
+        }
+      };
+    }
   }
 
   function updateAgreementBanner() {
@@ -1188,7 +1301,7 @@
       city: (document.getElementById('maCity')?.value || '').trim() || null,
       uf: document.getElementById('maUf')?.value || 'SP',
       isFgtsCotista3y: Boolean(document.getElementById('maFgtsCotista')?.checked),
-      proponents: uiState.proponents.map(p => ({ birthDate: p.birthDate, income: Number(p.income) || 0 }))
+      proponents: uiState.proponents.map(p => ({ birthDate: p.birthDate, income: p.income === '' || p.income === null || p.income === undefined ? 0 : Number(p.income) }))
     };
   }
 
@@ -1196,6 +1309,7 @@
     const B = window.__CALCULAR_APP_BRIDGE__;
     if (!B) return;
     try {
+      uiState.lastError = null;
       const input = readAutoInput();
       const ctx = B.getContext();
       uiState.lastResult = evaluateAllBankScenarios(input, ctx);
@@ -1203,7 +1317,11 @@
       syncVisibility();
       renderAutoResults();
     } catch (e) {
-      B.toast(e.message || 'Erro ao calcular simulação automática.');
+      uiState.lastResult = null;
+      uiState.lastError = e.message || 'Erro ao calcular simulação automática.';
+      syncVisibility();
+      renderAutoResults();
+      B.toast(uiState.lastError);
     }
   }
 
@@ -1228,10 +1346,54 @@
   function renderAutoResults() {
     const B = window.__CALCULAR_APP_BRIDGE__;
     const box = document.getElementById('mortgageAutoResults');
-    if (!B || !box || !uiState.lastResult) return;
+    if (!B || !box) return;
     const { esc, currency } = B;
+
+    if (uiState.lastError) {
+      box.innerHTML = `
+        <div class="card cardpad">
+          <div class="message error" style="margin:0">
+            <b>⚠️ Não foi possível calcular a simulação automática:</b> ${esc(uiState.lastError)}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (!uiState.lastResult) return;
     const ctx = B.getContext();
     const res = uiState.lastResult;
+
+    if (res.noBanksConfigured) {
+      box.innerHTML = `
+        <div class="card cardpad">
+          <div class="message warn" style="margin:0 0 12px 0">
+            <b>🏦 Nenhum banco ativo com regras vigentes encontrado para comparar.</b><br>
+            Cadastre os bancos e taxas da empresa em <b>Configuração → Taxas e métodos → Bancos</b> ou carregue o catálogo inicial (Caixa, Santander, Banco do Brasil, Bradesco e Itaú — base 10/12/2026) para revisar e comparar.
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${window.__CALCULAR_MORTGAGE_ADMIN__?.seedDefaultCatalogForCurrentOrg ? `<button type="button" class="btn small primary" id="btnAutoResultSeedBanks">⚡ Carregar catálogo inicial (5 bancos + BCB)</button>` : ''}
+            <button type="button" class="btn small" id="btnAutoResultOpenConfig">⚙️ Ir para Bancos e Taxas</button>
+          </div>
+        </div>
+      `;
+      const sBtn = document.getElementById('btnAutoResultSeedBanks');
+      if (sBtn) sBtn.onclick = async () => {
+        sBtn.disabled = true;
+        try {
+          await window.__CALCULAR_MORTGAGE_ADMIN__.seedDefaultCatalogForCurrentOrg();
+          renderAutoPanel();
+          runAutoSimulation();
+        } catch (e) {
+          B.toast(e.message || 'Erro ao carregar catálogo inicial de bancos.');
+        } finally {
+          sBtn.disabled = false;
+        }
+      };
+      const cBtn = document.getElementById('btnAutoResultOpenConfig');
+      if (cBtn) cBtn.onclick = () => window.__CALCULAR_MORTGAGE_ADMIN__?.openBanksTab?.();
+      return;
+    }
     const list = getFilteredSortedScenarios();
     const uniqueBanks = [];
     const seen = new Set();
@@ -1447,12 +1609,13 @@
     syncVisibility();
     if (getCurrentProduct() === 'imovel' && uiState.mode === 'auto') {
       renderAutoPanel();
-      if (uiState.lastResult) renderAutoResults();
+      if (uiState.lastResult || uiState.lastError) renderAutoResults();
     }
   }
 
   window.__CALCULAR_MORTGAGE_AUTO__ = {
     MANDATORY_DISCLAIMER,
+    parseMoney,
     calcAgeMonths,
     fmtAgeMonths,
     resolveRates,
